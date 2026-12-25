@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { mockApi } from '../../test/api';
-import { city, picked, picks, place } from '../../test/fixtures';
+import { city, picked, picks, pin, place } from '../../test/fixtures';
 import { renderApp } from '../../test/renderApp';
 
 const API = {
@@ -83,4 +83,31 @@ it('leads on from an empty route', async () => {
     'href',
     encodeURI('/city/가상시'),
   );
+});
+
+it('lets the user edit and delete a note, with a way back', async () => {
+  const days = [[pin(1, '탑'), pin(2, '공원')]];
+  const trips = { 가상시: { days, notes: { 1: '9시부터', 2: '무료' } } };
+  localStorage.setItem('aurora-trips', JSON.stringify({ version: 1, trips }));
+  window.dispatchEvent(new StorageEvent('storage'));
+  mockApi(API);
+  const { user } = renderApp('/city/가상시');
+
+  await user.click(await press('탑 메모 수정'));
+  const input = screen.getByRole('textbox', { name: '탑 메모' });
+  expect(input).toHaveFocus();
+  await user.type(input, ', 예약함');
+  await user.click(await press('저장'));
+  expect(screen.getByText('9시부터, 예약함')).toBeVisible();
+  expect(await press('탑 메모 수정')).toHaveFocus();
+
+  await user.click(await press('탑 메모 수정'));
+  await user.keyboard('버릴 글{Escape}');
+  expect(screen.getByText('9시부터, 예약함')).toBeVisible();
+
+  await user.click(await press('탑 메모 삭제'));
+  expect(screen.queryByText('9시부터, 예약함')).not.toBeInTheDocument();
+  expect(screen.getByText('무료')).toBeVisible();
+  await user.click(await press('되돌리기'));
+  expect(screen.getByText('9시부터, 예약함')).toBeVisible();
 });

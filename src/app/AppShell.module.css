@@ -17,14 +17,22 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: none;
+  white-space: nowrap;
   font-weight: 600;
   font-size: 18px;
+}
+.tagline {
+  color: var(--ink3);
+  font-size: 14px;
+  font-weight: 400;
 }
 .logo img {
   border-radius: 50%;
 }
 .nav {
   display: flex;
+  flex: none;
   gap: 24px;
   height: 100%;
 }
@@ -122,10 +130,6 @@
     gap: 16px;
     white-space: nowrap;
   }
-  .logo span {
-    position: absolute;
-    clip-path: inset(50%);
-  }
   .scheme {
     flex: none;
   }
@@ -157,5 +161,46 @@
   .reading .panel {
     margin-top: 0;
     border-radius: 0;
+  }
+}
+/* The name stays at any width; what is less important makes room for it. */
+@media (max-width: 719px) {
+  .tagline {
+    display: none;
+  }
+}
+@media (max-width: 479px) {
+  .header {
+    padding-left: 12px;
+    gap: 12px;
+  }
+  .logo {
+    gap: 6px;
+    font-size: 16px;
+  }
+  .logo img {
+    width: 28px;
+    height: 28px;
+  }
+  .nav {
+    gap: 12px;
+  }
+  .myRoute {
+    margin-left: -12px;
+    padding: 0 8px;
+  }
+}
+@media (max-width: 379px) {
+  .logo img {
+    display: none;
+  }
+}
+@media (max-width: 339px) {
+  .header,
+  .nav {
+    gap: 8px;
+  }
+  .myRoute {
+    margin-left: -8px;
   }
 }

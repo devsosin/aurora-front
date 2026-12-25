@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pin } from '../../test/fixtures';
-import { addPlace, dayKm, isTooFar, joinNextDay, movePlace, removePlace, splitDay } from './days';
+import { addPlace, dayKm, joinNextDay, movePlace, removePlace, splitDay, splitHint } from './days';
 
 const [a, b, c, d] = [pin(1, 'a'), pin(2, 'b'), pin(3, 'c'), pin(4, 'd')];
 const ids = (days: { id: number }[][]) => days.map((day) => day.map((place) => place.id));
@@ -70,11 +70,15 @@ describe('a route', () => {
     expect(ids(joinNextDay([[a], [b], [c]], 0))).toEqual([[1, 2], [3]]);
   });
 
-  it('is too far for one day from 40 km, if there is a place to split at', () => {
+  it('says by its cause why a day should be split', () => {
     const [near, far] = [pin(5, 'near', { lat: 1.01 }), pin(6, 'far', { lat: 1.5 })];
     const start = pin(7, 'start', { lat: 1 });
     expect(dayKm([start, near])).toBeCloseTo(1.11, 2);
-    expect(isTooFar([start, near, far])).toBe(true);
-    expect(isTooFar([start, far])).toBe(false);
+    expect(splitHint([start, near, far])).toMatch(/^하루에 돌기엔 멀어요\./);
+    expect(splitHint([start, far])).toBeNull();
+    const close = [1, 2, 3, 4, 5, 6].map((id) => pin(10 + id, 'close', { lat: 1 }));
+    expect(splitHint(close)).toBeNull();
+    expect(splitHint([...close, near])).toMatch(/^하루에 7곳은 많아요\./);
+    expect(splitHint([...close, far])).toMatch(/^하루에 7곳은 많고 거리도 멀어요\./);
   });
 });

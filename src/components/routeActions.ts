@@ -67,6 +67,16 @@ export function addNotes(city: string, notes: Record<string, string>) {
   );
 }
 
+/** An empty text deletes the note. */
+export function editNote(city: string, id: number, text: string) {
+  const { notes } = tripOf(getTrips(), city);
+  const next = text.trim();
+  if (next === notes[id]) return;
+  const others = Object.fromEntries(Object.entries(notes).filter(([key]) => key !== String(id)));
+  if (next) changeRoute(city, { notes: { ...others, [id]: next } }, '메모를 고쳤어요');
+  else changeRoute(city, { notes: others }, '메모를 지웠어요');
+}
+
 export function toggleSavedPlace(place: SavedPlace) {
   const { places } = getTrips();
   const others = places.filter((saved) => saved.id !== place.id);

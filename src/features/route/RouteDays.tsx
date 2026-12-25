@@ -3,11 +3,17 @@ import { useEffect, useRef } from 'react';
 import { Icon } from '../../components/Icon';
 import { colorVar, dayColor } from '../../components/dayColor';
 import { useHoveredPlace } from '../../components/mapStage';
-import { joinRoute, moveInRoute, removeFromRoute, splitRoute } from '../../components/routeActions';
+import {
+  editNote,
+  joinRoute,
+  moveInRoute,
+  removeFromRoute,
+  splitRoute,
+} from '../../components/routeActions';
 import type { PlacePin } from '../../lib/api/types';
 import { distanceKm, distanceLabel } from '../../lib/geo';
 import type { ListSearch } from '../../lib/search';
-import { dayKm, isTooFar } from '../../lib/trip/days';
+import { dayKm, splitHint } from '../../lib/trip/days';
 import { useTrip } from '../../lib/trip/store';
 import { Note } from './Note';
 import styles from './route.module.css';
@@ -48,9 +54,7 @@ export function RouteDays({ city, search }: RouteDaysProps) {
             {dayIndex + 1}일차
             <span>{day.length > 1 ? `직선거리 ${distanceLabel(dayKm(day))}` : '한 곳'}</span>
           </h3>
-          {isTooFar(day) && (
-            <p className={styles.far}>하루에 돌기엔 멀어요. 중간에서 날을 나눠 보세요.</p>
-          )}
+          <SplitHint day={day} />
           <ol>
             {day.map((place, index) => {
               const next = day[index + 1];
@@ -88,7 +92,17 @@ export function RouteDays({ city, search }: RouteDaysProps) {
                       }}
                     />
                   </div>
-                  {note && <Note text={note} />}
+                  {note && (
+                    <Note
+                      name={place.name}
+                      text={note}
+                      onChange={(text) => {
+                        // Its buttons go with the note.
+                        if (!text.trim()) list.current?.focus({ preventScroll: true });
+                        editNote(city, place.id, text);
+                      }}
+                    />
+                  )}
                   {next && (
                     <div className={styles.gap}>
                       <span>{distanceLabel(distanceKm(place, next))}</span>
@@ -123,6 +137,11 @@ export function RouteDays({ city, search }: RouteDaysProps) {
       ))}
     </div>
   );
+}
+
+function SplitHint({ day }: { day: PlacePin[] }) {
+  const hint = splitHint(day);
+  return hint && <p className={styles.hint}>{hint}</p>;
 }
 
 interface StopButtonsProps {

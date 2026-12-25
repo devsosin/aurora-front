@@ -10,6 +10,7 @@ import { usePageTitle } from '../../components/usePageTitle';
 import { isNotFound } from '../../lib/api/client';
 import { citiesQuery, picksQuery, searchQuery } from '../../lib/api/queries';
 import type { ListSearch } from '../../lib/search';
+import { DEFAULT_CITY } from '../../lib/search';
 import { VIEW_LABEL } from '../../lib/words';
 import { FoundList } from './FoundList';
 import { PickedList } from './PickedList';
@@ -38,7 +39,8 @@ export function CityPage(): ReactNode {
   );
   const shown = q ? (found.data ?? NONE) : picked;
   useShowOnMap({ places: shown, frame: [city, view, themes.join(), q].join('|') });
-  usePageTitle(city);
+  const isStart = city === DEFAULT_CITY && !q && view === 'top' && themes.length === 0;
+  usePageTitle(isStart ? undefined : city);
   usePanelPage(`city|${city}`, true);
 
   const show = (next: ListSearch, replace = false) =>

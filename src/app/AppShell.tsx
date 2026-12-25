@@ -15,6 +15,7 @@ import { EMPTY_STAGE, MapStageContext } from '../components/mapStage';
 import { PanelContext, createPanel } from '../components/panel';
 import { ToastView } from '../components/ToastView';
 import { RouteCard } from '../features/route/RouteCard';
+import { APP_NAME, TAGLINE } from '../components/usePageTitle';
 import { useColorScheme } from '../lib/colorScheme';
 import { DEFAULT_CITY, toRoutesSearch } from '../lib/search';
 import { useTrip } from '../lib/trip/store';
@@ -72,9 +73,10 @@ export function AppShell(): ReactNode {
     <MapStageContext value={mapStage}>
       <div className={styles.shell}>
         <header className={styles.header}>
-          <Link className={styles.logo} to="/">
+          <Link className={styles.logo} to="/" aria-label={`${APP_NAME} 첫 화면`}>
             <img src="/logo.png" alt="" width="32" height="32" />
-            <span>Aurora</span>
+            <span>{APP_NAME}</span>
+            <span className={styles.tagline}>{TAGLINE}</span>
           </Link>
           <nav className={styles.nav} aria-label="메뉴">
             <Link

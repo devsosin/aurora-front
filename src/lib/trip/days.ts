@@ -4,6 +4,11 @@ import { distanceKm } from '../geo';
 type Days = readonly PlacePin[][];
 
 const FAR_KM = 40;
+/**
+ * Six stops of an hour and a half fill nine hours without the way between them. Blog posts of three
+ * days name about eight places in all.
+ */
+const MANY_STOPS = 6;
 
 /** Only what a route needs of a place */
 export const toPin = ({ id, name, category, lat, lng }: PlacePin): PlacePin => ({
@@ -67,5 +72,16 @@ export const joinNextDay = (days: Days, index: number) =>
 export const dayKm = (day: PlacePin[]) =>
   day.slice(1).reduce((sum, place, i) => sum + distanceKm(day[i] ?? place, place), 0);
 
-/** Two places cannot be split any better, however far they are. */
-export const isTooFar = (day: PlacePin[]) => day.length > 2 && dayKm(day) > FAR_KM;
+/** Why the day should be split, or null */
+export function splitHint(day: PlacePin[]): string | null {
+  const isMany = day.length > MANY_STOPS;
+  // Two places cannot be split any better, however far they are.
+  const isFar = day.length > 2 && dayKm(day) > FAR_KM;
+  if (!isMany && !isFar) return null;
+  const cause = !isMany
+    ? '하루에 돌기엔 멀어요.'
+    : isFar
+      ? `하루에 ${day.length}곳은 많고 거리도 멀어요.`
+      : `하루에 ${day.length}곳은 많아요.`;
+  return `${cause} 중간에서 날을 나눠 보세요.`;
+}

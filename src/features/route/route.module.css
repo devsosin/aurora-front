@@ -65,7 +65,7 @@
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
-.far {
+.hint {
   color: var(--ink2);
   font-size: 13px;
   padding: 0 12px 6px 0;
@@ -146,12 +146,37 @@
 }
 .note {
   margin: 0 12px 8px 36px;
-  padding: 8px 10px;
+  padding: 8px 10px 4px;
   border-radius: 8px;
   background: var(--up);
   color: var(--ink2);
   font-size: 13px;
+}
+.noteText {
   white-space: pre-wrap;
+}
+.noteActions {
+  display: flex;
+  gap: 12px;
+}
+.noteActions button {
+  min-height: 28px;
+  color: var(--ink3);
+}
+.noteActions button:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.note textarea {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--tile);
+  color: var(--ink);
+  resize: vertical;
 }
 .note a {
   text-decoration: underline;
@@ -176,7 +201,16 @@
     height: 44px;
   }
   .gap button,
-  .join {
+  .join,
+  .noteActions button {
     min-height: 44px;
+  }
+  .noteActions button {
+    min-width: 44px;
+    text-align: left;
+  }
+  /* Smaller text makes phones zoom in. */
+  .note textarea {
+    font-size: 16px;
   }
 }
