@@ -43,7 +43,7 @@ export function PlaceRow({ place, city, search, reason, meta }: PlaceRowProps) {
         onBlur={leave}
       >
         {photo ? (
-          <img className={styles.thumb} src={photo.url} alt="" loading="lazy" />
+          <img className={styles.thumb} src={photo.small} alt="" loading="lazy" />
         ) : (
           <span className={styles.thumb}>
             <Icon name={categoryIcon(place.category)} />
