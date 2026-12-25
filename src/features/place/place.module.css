@@ -11,6 +11,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 8px;
+  /* The credit comes a moment after the photo: one line waits for it. */
+  min-height: 32px;
 }
 .meta {
   color: var(--ink3);

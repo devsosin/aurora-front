@@ -73,6 +73,23 @@ scripts/verify.sh           # 병합 전: 전체 테스트와 build 까지
 
 - 지도는 MapLibre GL 과 [OpenFreeMap](https://openfreemap.org) 입니다. 출처 표시를 지우지 마세요. Google Maps 는 비용 때문에 쓰지 않습니다.
 - 지도는 첫 목록을 받은 뒤에 불러옵니다(`src/app/useAfterList.ts`). WebGL 이 없거나 지도 파일을 못 받으면 지도 자리에 안내를 보여 주고 나머지는 그대로 동작합니다.
-- 목록과 핀은 `public/photos/small/<장소 ID>.webp`(짧은 변 240px), 장소 화면은 원래 크기를 씁니다. 사진을 더하면 둘 다 넣으세요.
-- `public/photos/` 는 Wikimedia Commons 의 자유 라이선스 사진이고, 작가·라이선스·원본 주소는 `src/components/photos.json` 에 있습니다. 장소 화면에 함께 보여 줍니다. 블로그, 네이버, Google 사진은 쓰지 않습니다.
+- 사진은 `public/photos/<장소 ID>.webp`(800×600 을 덮는 크기, 장소 화면)와 `public/photos/small/<장소 ID>.webp`(짧은 변 240px, 목록과 핀)입니다.
+- 모두 Wikimedia Commons 의 CC0, public domain, CC BY, CC BY-SA 사진입니다. 블로그, 네이버, Google, 공식 사이트, AI 사진은 쓰지 않습니다. 맞는 사진이 없으면 아이콘을 둡니다. 틀린 사진은 없는 것보다 나쁩니다.
+- 작가, 라이선스, 원본 주소, 바꾼 내용은 `src/components/photoCredits.json` 에 있고 장소 화면을 열 때만 받습니다. 첫 화면은 사진이 있는 장소의 ID(`photoIds.json`)만 압니다. 두 파일은 아래 스크립트가 씁니다.
 - 이 저장소는 공개입니다. 수집한 데이터와 키를 넣지 마세요.
+
+### 사진 더하기
+
+```bash
+node scripts/photos.mjs places          # 먼저 보이는 장소를 운영 API 에서 모음(초당 1건)
+# photos.local/queries.json 에 {"장소 ID": "Commons 카테고리 / ?검색어"} 를 적음
+node scripts/photos.mjs search 방콕     # 후보 찾기. 도시를 빼면 전부
+node scripts/photos.mjs sheet 방콕      # photos.local/sheets/ 에 후보를 모은 그림
+# 보고 고른 번호를 photos.local/choices.json 에 {"장소 ID": 3} 으로 적음
+node scripts/photos.mjs add             # 사진 두 크기와 출처를 저장
+node scripts/photos.mjs done 방콕       # photos.local/done/ 에 쓰는 사진을 모은 그림
+```
+
+- `photos.local/` 은 git 에 올라가지 않습니다.
+- 고를 때는 이름, 도시, 거리를 확인하고 Commons 파일 페이지의 설명과 저작물 안내(freedom of panorama)를 읽으세요. 사람이 주인공인 사진, 캐릭터나 작품이 주인공인 사진은 쓰지 않습니다.
+- 후보에 없는 사진이나 일부만 쓸 사진은 `{"file": "File:….jpg", "crop": [왼쪽, 위, 폭, 높이]}` 로 적습니다. crop 은 전체를 1 로 본 비율입니다. 맞는 사진이 없으면 `null` 로 적습니다.

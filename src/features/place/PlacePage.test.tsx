@@ -122,7 +122,7 @@ it('credits the photo', async () => {
   renderApp('/city/가상시/place/73');
 
   expect(await screen.findByRole('img', { name: '높은 탑' })).toBeVisible();
-  expect(screen.getByRole('link', { name: /^사진 / })).toHaveAttribute(
+  expect(await screen.findByRole('link', { name: /^사진 / })).toHaveAttribute(
     'href',
     expect.stringContaining('commons.wikimedia.org'),
   );
