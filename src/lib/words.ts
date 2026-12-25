@@ -1,0 +1,51 @@
+import type { Companion, Reason, View } from './api/types';
+
+export const WITH: Record<Companion, string> = {
+  parents: '부모님과',
+  kids: '아이와',
+  couple: '연인과',
+  friends: '친구와',
+  solo: '혼자',
+};
+
+export const VIEW_LABEL: Record<View, string> = {
+  top: '추천',
+  first: '첫 방문',
+  ...WITH,
+  repeat: '재방문',
+};
+
+export const isView = (value: unknown): value is View =>
+  typeof value === 'string' && Object.hasOwn(VIEW_LABEL, value);
+
+export const isCompanion = (value: unknown): value is Companion =>
+  typeof value === 'string' && Object.hasOwn(WITH, value);
+
+export const companionOf = (view: View): Companion | undefined =>
+  isCompanion(view) ? view : undefined;
+
+/** The API's names have no spaces. */
+export const durationLabel = (duration: string) =>
+  duration.replace(/박(?=\d)/, '박 ').replace('이상', ' 이상');
+
+const CATEGORY_LABEL: Record<string, string> = {
+  관광명소: '명소',
+  쇼핑몰: '쇼핑',
+  교통시설: '교통',
+};
+
+export const categoryLabel = (category: string) => CATEGORY_LABEL[category] ?? category;
+
+export const placeMeta = (category: string, authorCount: number) =>
+  authorCount > 0
+    ? `${categoryLabel(category)}, ${authorCount}명이 다녀감`
+    : categoryLabel(category);
+
+/** Lines come with or without a full stop: show all without. */
+export const line = (text: string) => text.trim().replace(/\.$/, '');
+
+/** "아이와 간 글 보기", of the companion one looks for when the article has several. */
+export const sourceLabel = (reason: Pick<Reason, 'companions'>, wanted?: Companion) => {
+  const who = wanted && reason.companions.includes(wanted) ? wanted : reason.companions[0];
+  return who ? `${WITH[who]} 간 글 보기` : '블로그 글 보기';
+};

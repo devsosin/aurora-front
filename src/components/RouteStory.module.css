@@ -1,0 +1,53 @@
+.story {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 0.15s var(--ease);
+}
+.shown {
+  background: var(--up);
+}
+/* These have the colour of the shown story. */
+.shown .actions > * + * {
+  background: var(--bg);
+}
+.story h2 button {
+  font-weight: inherit;
+  line-height: inherit;
+}
+.story h2 button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.facts {
+  color: var(--ink3);
+  font-size: 13px;
+}
+.film {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+}
+.film img {
+  flex: 1;
+  height: 72px;
+  border-radius: 4px;
+}
+.film img:first-child {
+  border-radius: 10px 4px 4px 10px;
+}
+.film img:last-child {
+  border-radius: 4px 10px 10px 4px;
+}
+.film img:only-child {
+  border-radius: 10px;
+}
+.stops {
+  color: var(--ink2);
+  font-size: 14px;
+  margin: 8px 0 12px;
+}
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 44px;
+  gap: 8px;
+}

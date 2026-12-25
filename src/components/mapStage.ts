@@ -1,0 +1,55 @@
+import { createContext, use, useEffect } from 'react';
+import type { PlacePin } from '../lib/api/types';
+
+/** What the map shows. The page of the panel sets it, the map only draws it. */
+export interface Stage {
+  /** The most important first: they keep their photo when pins are crowded */
+  places: PlacePin[];
+  /** The place whose page is open */
+  selectedId: number | null;
+  /** The map moves to show all places when this changes, not when a page of places is added */
+  frame: string;
+  /** Someone else's route, shown instead of the user's own */
+  preview: PlacePin[] | null;
+  /** All places must be in sight, also on a small screen */
+  whole: boolean;
+}
+
+export const EMPTY_STAGE: Stage = {
+  places: [],
+  selectedId: null,
+  frame: '',
+  preview: null,
+  whole: false,
+};
+
+interface MapStage {
+  setStage: (stage: Stage) => void;
+  hovered: number | null;
+  setHovered: (id: number | null) => void;
+}
+
+export const MapStageContext = createContext<MapStage>({
+  setStage: () => undefined,
+  hovered: null,
+  setHovered: () => undefined,
+});
+
+/** `places` and `preview` must be memoized. */
+export function useShowOnMap({
+  places = EMPTY_STAGE.places,
+  selectedId = null,
+  frame,
+  preview = null,
+  whole = false,
+}: Partial<Stage> & Pick<Stage, 'frame'>) {
+  const { setStage } = use(MapStageContext);
+  useEffect(() => {
+    setStage({ places, selectedId, frame, preview, whole });
+  }, [setStage, places, selectedId, frame, preview, whole]);
+}
+
+export function useHoveredPlace() {
+  const { hovered, setHovered } = use(MapStageContext);
+  return [hovered, setHovered] as const;
+}

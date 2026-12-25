@@ -1,0 +1,206 @@
+.shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.header {
+  height: 60px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 32px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 18px;
+}
+.tagline {
+  color: var(--ink3);
+  font-size: 14px;
+  font-weight: 400;
+}
+.logo img {
+  border-radius: 50%;
+}
+.nav {
+  display: flex;
+  flex: none;
+  gap: 24px;
+  height: 100%;
+}
+.nav a {
+  display: flex;
+  align-items: center;
+  color: var(--ink2);
+  font-weight: 500;
+}
+.nav a[aria-current='page'] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px var(--ink);
+}
+.scheme {
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--ink2);
+}
+.scheme:hover {
+  background: var(--up);
+}
+.myRoute {
+  height: 40px;
+  margin-left: -24px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  background: var(--up);
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.myRoute:hover {
+  background: var(--line);
+}
+.main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.panel {
+  width: 408px;
+  flex: none;
+  overflow: hidden auto;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+}
+.panel:focus {
+  outline: none;
+}
+.map {
+  flex: 1;
+  position: relative;
+  background: var(--map);
+  /* Pins stay under the panel. */
+  isolation: isolate;
+  overflow: hidden;
+}
+.card {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 328px;
+  max-height: calc(100% - 32px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+/* The route floats on the map from here on: `hasRouteCard` in `components/screen.ts`. */
+@media (min-width: 1180px) {
+  .myRoute {
+    display: none;
+  }
+}
+@media (max-width: 1179px) {
+  .card {
+    display: none;
+  }
+}
+@media (max-width: 899px) {
+  .header {
+    height: 56px;
+    padding: 0 12px 0 16px;
+    gap: 16px;
+  }
+  .nav {
+    gap: 16px;
+    white-space: nowrap;
+  }
+  .scheme {
+    flex: none;
+  }
+  .myRoute {
+    height: 44px;
+    margin-left: -16px;
+    padding: 0 10px;
+  }
+  .main {
+    flex-direction: column-reverse;
+  }
+  .map {
+    flex: none;
+    height: 42dvh;
+  }
+  .panel {
+    width: 100%;
+    flex: 1;
+    border: 0;
+    border-radius: 16px 16px 0 0;
+    margin-top: -16px;
+    z-index: 1;
+    position: relative;
+  }
+  /* Writing a question needs the room more than the map. */
+  .reading .map {
+    display: none;
+  }
+  .reading .panel {
+    margin-top: 0;
+    border-radius: 0;
+  }
+}
+/* The name stays at any width; what is less important makes room for it. */
+@media (max-width: 719px) {
+  .tagline {
+    display: none;
+  }
+}
+@media (max-width: 479px) {
+  .header {
+    padding-left: 12px;
+    gap: 12px;
+  }
+  .logo {
+    gap: 6px;
+    font-size: 16px;
+  }
+  .logo img {
+    width: 28px;
+    height: 28px;
+  }
+  .nav {
+    gap: 12px;
+  }
+  .myRoute {
+    margin-left: -12px;
+    padding: 0 8px;
+  }
+}
+@media (max-width: 379px) {
+  .logo img {
+    display: none;
+  }
+}
+@media (max-width: 339px) {
+  .header,
+  .nav {
+    gap: 8px;
+  }
+  .myRoute {
+    margin-left: -8px;
+  }
+}

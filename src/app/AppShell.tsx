@@ -1,0 +1,144 @@
+import {
+  Link,
+  Outlet,
+  useNavigate,
+  useParams,
+  useRouter,
+  useRouterState,
+  useSearch,
+} from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useMemo, useState } from 'react';
+import { Icon } from '../components/Icon';
+import { PREVIEW_COLOR, dayColor } from '../components/dayColor';
+import { EMPTY_STAGE, MapStageContext } from '../components/mapStage';
+import { PanelContext, createPanel } from '../components/panel';
+import { ToastView } from '../components/ToastView';
+import { RouteCard } from '../features/route/RouteCard';
+import { APP_NAME, TAGLINE } from '../components/usePageTitle';
+import { useColorScheme } from '../lib/colorScheme';
+import { DEFAULT_CITY, toRoutesSearch } from '../lib/search';
+import { useTrip } from '../lib/trip/store';
+import styles from './AppShell.module.css';
+
+// The map library is large: the list must not wait for it.
+const MapView = lazy(() => import('../features/map/MapView'));
+
+/** Pages that are not about the places of the city, by route */
+const PAGES: Record<string, 'routes' | 'saved' | 'my-route' | 'check' | undefined> = {
+  '/city/$city/routes': 'routes',
+  '/city/$city/saved': 'saved',
+  '/city/$city/my-route': 'my-route',
+  '/city/$city/check': 'check',
+};
+
+export function AppShell(): ReactNode {
+  const { city: openCity } = useParams({ strict: false });
+  const city = openCity ?? DEFAULT_CITY;
+  const page = useRouterState({ select: (state) => PAGES[state.matches.at(-1)?.routeId ?? ''] });
+  const search = useSearch({ from: '__root__' });
+  const navigate = useNavigate();
+  const router = useRouter();
+  const { dark, toggle } = useColorScheme();
+  const [stage, setStage] = useState(EMPTY_STAGE);
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [panel] = useState(createPanel);
+  // Must stay the same: a new one is detached for a moment while a page opens.
+  const attachPanel = useCallback(
+    (element: HTMLElement | null) => {
+      panel.attach(element);
+    },
+    [panel],
+  );
+
+  const { days } = useTrip(city);
+  const lines = useMemo(
+    () =>
+      stage.preview
+        ? [{ places: stage.preview, color: PREVIEW_COLOR }]
+        : days.map((places, day) => ({ places, color: dayColor(day) })),
+    [stage.preview, days],
+  );
+  const placeCount = days.flat().length;
+
+  const mapStage = useMemo(() => ({ setStage, hovered, setHovered }), [hovered]);
+  const place = (id: number) =>
+    ({
+      to: '/city/$city/place/$placeId',
+      params: { city, placeId: String(id) },
+      search,
+    }) as const;
+
+  return (
+    <MapStageContext value={mapStage}>
+      <div className={styles.shell}>
+        <header className={styles.header}>
+          <Link className={styles.logo} to="/" aria-label={`${APP_NAME} 첫 화면`}>
+            <img src="/logo.png" alt="" width="32" height="32" />
+            <span>{APP_NAME}</span>
+            <span className={styles.tagline}>{TAGLINE}</span>
+          </Link>
+          <nav className={styles.nav} aria-label="메뉴">
+            <Link
+              to="/city/$city"
+              params={{ city }}
+              search={search}
+              activeOptions={{ exact: true }}
+              aria-current={page === undefined ? 'page' : undefined}
+            >
+              장소
+            </Link>
+            <Link to="/city/$city/routes" params={{ city }} search={toRoutesSearch(search)}>
+              다녀온 경로
+            </Link>
+            <Link to="/city/$city/saved" params={{ city }} search={search}>
+              저장
+            </Link>
+          </nav>
+          <button
+            type="button"
+            className={styles.scheme}
+            onClick={toggle}
+            aria-label={dark ? '낮 화면으로 바꾸기' : '밤 화면으로 바꾸기'}
+          >
+            <Icon name={dark ? 'sun' : 'moon'} />
+          </button>
+          <Link
+            className={styles.myRoute}
+            to="/city/$city/my-route"
+            params={{ city }}
+            search={search}
+          >
+            내 경로 {placeCount}
+          </Link>
+        </header>
+        <div className={page === 'check' ? `${styles.main} ${styles.reading}` : styles.main}>
+          <main ref={attachPanel} className={styles.panel} tabIndex={-1}>
+            <PanelContext value={panel}>
+              <Outlet />
+            </PanelContext>
+          </main>
+          <div className={styles.map}>
+            <Suspense>
+              <MapView
+                stage={stage}
+                lines={lines}
+                hovered={hovered}
+                dark={dark}
+                onHover={setHovered}
+                onOpen={(id) => void navigate(place(id))}
+                hrefOf={(id) => router.buildLocation(place(id)).href}
+              />
+            </Suspense>
+            {openCity && page !== 'my-route' && (
+              <aside className={styles.card} aria-label="내 경로">
+                <RouteCard city={city} search={search} onRoutes={page === 'routes'} />
+              </aside>
+            )}
+          </div>
+        </div>
+        <ToastView />
+      </div>
+    </MapStageContext>
+  );
+}

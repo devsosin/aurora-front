@@ -1,0 +1,116 @@
+.head {
+  padding: 24px 24px 0;
+}
+.city {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.city svg {
+  color: var(--ink3);
+}
+.city:hover svg {
+  color: var(--ink);
+}
+.summary {
+  color: var(--ink2);
+  margin-top: 4px;
+}
+.themes {
+  margin-top: 14px;
+}
+.themes h2 {
+  font-size: 15px;
+}
+.themes h2 span {
+  margin-left: 8px;
+  color: var(--ink3);
+  font-size: 13px;
+  font-weight: 400;
+}
+.themeList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+.themeList button {
+  height: 36px;
+  color: var(--ink2);
+  font-weight: 500;
+}
+.themeList button:hover {
+  color: var(--ink);
+}
+.themeList button[aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.find {
+  position: relative;
+  margin-top: 8px;
+  display: block;
+}
+.find svg {
+  position: absolute;
+  left: 14px;
+  top: 13px;
+  color: var(--ink3);
+}
+.find input {
+  width: 100%;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--up);
+  padding: 0 14px 0 42px;
+  font-size: 16px;
+}
+.find input::placeholder {
+  color: var(--ink3);
+}
+.list {
+  padding-top: 8px;
+}
+.group {
+  padding: 24px 24px 4px;
+}
+.more {
+  padding: 12px 24px;
+}
+.foot {
+  padding: 12px 24px 32px;
+  color: var(--ink3);
+  font-size: 13px;
+}
+.region {
+  padding: 24px 24px 0;
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.region h2 {
+  margin-bottom: 8px;
+}
+.region a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 40px;
+  font-size: 16px;
+}
+.region a span + span {
+  color: var(--ink3);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.region a:hover {
+  color: var(--accent);
+}
+@media (max-width: 899px) {
+  .themeList button,
+  .region a {
+    min-height: 44px;
+  }
+}

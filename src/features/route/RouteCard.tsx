@@ -1,0 +1,59 @@
+import { Link } from '@tanstack/react-router';
+import { primaryButton } from '../../components/ui';
+import type { ListSearch } from '../../lib/search';
+import { toRoutesSearch } from '../../lib/search';
+import { useTrip } from '../../lib/trip/store';
+import { RouteDays } from './RouteDays';
+import styles from './route.module.css';
+import { EMPTY_TEXT, countLabel } from './words';
+
+interface RouteCardProps {
+  city: string;
+  search: ListSearch;
+  /** The travellers' routes are open: an empty card need not lead there */
+  onRoutes: boolean;
+}
+
+/** The user's route on top of the map, on wide screens. */
+export function RouteCard({ city, search, onRoutes }: RouteCardProps) {
+  const { days } = useTrip(city);
+  const isEmpty = days.length === 0;
+  return (
+    <>
+      <div className={styles.cardHead}>
+        <h2>내 경로</h2>
+        <span>{isEmpty ? '비어 있어요' : countLabel(days)}</span>
+      </div>
+      <div className={styles.cardBody}>
+        {isEmpty ? (
+          <p className={styles.empty}>{EMPTY_TEXT}</p>
+        ) : (
+          <RouteDays city={city} search={search} />
+        )}
+      </div>
+      {!(isEmpty && onRoutes) && (
+        <div className={styles.cardFoot}>
+          {isEmpty ? (
+            <Link
+              className={primaryButton}
+              to="/city/$city/routes"
+              params={{ city }}
+              search={toRoutesSearch(search)}
+            >
+              다녀온 경로 보기
+            </Link>
+          ) : (
+            <Link
+              className={primaryButton}
+              to="/city/$city/check"
+              params={{ city }}
+              search={search}
+            >
+              AI로 확인하기
+            </Link>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

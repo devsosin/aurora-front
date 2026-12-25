@@ -1,0 +1,263 @@
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Link, useParams, useSearch } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { useMemo } from 'react';
+import { Icon } from '../../components/Icon';
+import { PlaceRow } from '../../components/PlaceRow';
+import { AddButton, SaveButton } from '../../components/routeButtons';
+import { toggleSavedPlace } from '../../components/routeActions';
+import { useShowOnMap } from '../../components/mapStage';
+import { usePanelPage } from '../../components/panel';
+import { photoOf } from '../../components/photos';
+import {
+  Button,
+  ButtonLink,
+  LoadError,
+  LoadingRows,
+  Notice,
+  SourceLink,
+  backLink,
+  sourceLink,
+} from '../../components/ui';
+import { usePageTitle } from '../../components/usePageTitle';
+import { isNotFound } from '../../lib/api/client';
+import { picksQuery, placeQuery } from '../../lib/api/queries';
+import type { Companion, CompanionStat, PickedPlace, PlaceDetail } from '../../lib/api/types';
+import { distanceKm, distanceLabel } from '../../lib/geo';
+import type { ListSearch } from '../../lib/search';
+import { toPin } from '../../lib/trip/days';
+import { useTrips } from '../../lib/trip/store';
+import { WITH, companionOf, line, placeMeta } from '../../lib/words';
+import styles from './place.module.css';
+import { usePlaceReasons } from './usePlaceReasons';
+
+/** From here on a companion names the place clearly more often: the rule of the API's views. */
+const OFTEN = 1.3;
+const NEARBY_COUNT = 3;
+const NEARBY_KM = 10;
+const NO_THEMES: never[] = [];
+
+export function PlacePage(): ReactNode {
+  const { city, placeId } = useParams({ from: '/city/$city/place/$placeId' });
+  const search = useSearch({ from: '__root__' });
+  const { view = 'top', theme: themes = NO_THEMES } = search;
+  const companion = companionOf(view);
+  const id = Number(placeId);
+  const place = useQuery({ ...placeQuery(id, companion), enabled: Number.isInteger(id) });
+
+  // The list that was left stays on the map; the city's best places are there for a shared link.
+  const list = useInfiniteQuery(picksQuery(city, view, themes));
+  const best = useInfiniteQuery(picksQuery(city, 'top', NO_THEMES));
+  const around = useMemo(() => {
+    const all = [list, best].flatMap((q) => q.data?.pages.flatMap((page) => page.places) ?? []);
+    return [...new Map(all.map((p) => [p.id, p])).values()];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the data counts
+  }, [list.data, best.data]);
+
+  const pins = useMemo(() => {
+    const others = around.filter((p) => p.id !== place.data?.id);
+    return place.data ? [place.data, ...others] : others;
+  }, [place.data, around]);
+  useShowOnMap({ places: pins, selectedId: place.data?.id, frame: `place|${placeId}` });
+  usePageTitle(place.data?.name ?? city);
+  usePanelPage(`place|${placeId}`);
+
+  const missing = !Number.isInteger(id) || isNotFound(place.error);
+  return (
+    <>
+      <Link className={backLink} to="/city/$city" params={{ city }} search={search}>
+        <Icon name="back" />
+        목록
+      </Link>
+      {missing ? (
+        <Notice alert title="없는 장소예요">
+          주소가 바뀌었거나 지워졌을 수 있어요. 목록에서 다시 찾아보세요.
+        </Notice>
+      ) : place.isError ? (
+        <LoadError what="장소를" onRetry={() => void place.refetch()} />
+      ) : place.data ? (
+        <PlaceBody
+          key={`${place.data.id}|${companion ?? ''}`}
+          place={place.data}
+          city={city}
+          search={search}
+          companion={companion}
+          around={around}
+        />
+      ) : (
+        <LoadingRows count={3} />
+      )}
+    </>
+  );
+}
+
+interface PlaceBodyProps {
+  place: PlaceDetail;
+  city: string;
+  search: ListSearch;
+  companion?: Companion;
+  around: PickedPlace[];
+}
+
+function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
+  const { reasons, warnings, hasMore, isLoadingMore, isMoreError, loadMore } = usePlaceReasons(
+    place,
+    companion,
+  );
+  const photo = photoOf(place.id);
+  const isSaved = useTrips().places.some((saved) => saved.id === place.id);
+  const [lead, ...others] = reasons;
+  const warned = warnings.map((warning) => warning.reason);
+  const quotes = others.filter(
+    (r) => !warned.some((w) => w.articleId === r.articleId && w.text === r.text),
+  );
+  const naver = new URLSearchParams({ query: `${city} ${place.name}` });
+
+  return (
+    <>
+      {photo && <img className={styles.hero} src={photo.url} alt={place.name} />}
+      <div className={styles.head}>
+        {photo && (
+          <p className={styles.credit}>
+            <a className={sourceLink} href={photo.source} target="_blank" rel="noopener">
+              사진 {photo.author}
+            </a>
+            <a className={sourceLink} href={photo.licenceUrl} target="_blank" rel="noopener">
+              {photo.licence}, 크기 조정
+            </a>
+          </p>
+        )}
+        <h1 tabIndex={-1}>{place.name}</h1>
+        <p className={styles.meta}>
+          {placeMeta(place.category, place.inCity?.authorCount ?? place.authorCount)}
+        </p>
+        {lead && (
+          <>
+            <p className={styles.lead}>{line(lead.text)}</p>
+            <SourceLink reason={lead} wanted={companion} />
+          </>
+        )}
+        <div className={styles.action}>
+          <AddButton city={city} place={place} />
+          <SaveButton
+            name={place.name}
+            saved={isSaved}
+            onToggle={() => {
+              toggleSavedPlace({
+                ...toPin(place),
+                city,
+                authorCount: place.inCity?.authorCount ?? place.authorCount,
+                reason: lead?.text ?? null,
+              });
+            }}
+          />
+        </div>
+        <div className={styles.search}>
+          <ButtonLink href={`https://search.naver.com/search.naver?${naver}`}>
+            네이버에서 찾아보기
+          </ButtonLink>
+        </div>
+      </div>
+      {warnings.map((warning) => (
+        <section key={warning.companion} className={styles.warning}>
+          <h2>{WITH[warning.companion]} 간다면</h2>
+          <p>{line(warning.reason.text)}</p>
+          <SourceLink reason={warning.reason} wanted={warning.companion} />
+        </section>
+      ))}
+      <Companions stats={place.inCity?.companions ?? []} />
+      {quotes.length > 0 && (
+        <section className={styles.section}>
+          <h2>다녀온 글에서</h2>
+          <ul className={styles.quotes}>
+            {quotes.map((reason) => (
+              <li key={`${reason.articleId}|${reason.text}`}>
+                <p>{line(reason.text)}</p>
+                <SourceLink reason={reason} wanted={companion} />
+              </li>
+            ))}
+          </ul>
+          {isMoreError && <p role="alert">더 불러오지 못했어요. 다시 눌러 주세요.</p>}
+          {hasMore && (
+            <div className={styles.more}>
+              <Button onClick={loadMore} disabled={isLoadingMore}>
+                {isLoadingMore ? '불러오는 중이에요' : '더 보기'}
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
+      {reasons.length === 0 && place.articles.length > 0 && (
+        <section className={styles.section}>
+          <h2>이곳이 나온 글</h2>
+          <ul className={styles.quotes}>
+            {place.articles.slice(0, 10).map((article) => (
+              <li key={article.id}>
+                <a href={article.sourceUrl} target="_blank" rel="noopener">
+                  {article.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <Nearby place={place} city={city} search={search} around={around} />
+    </>
+  );
+}
+
+function Companions({ stats }: { stats: CompanionStat[] }) {
+  const known = stats
+    .filter((stat) => stat.authorCount > 0)
+    .toSorted((a, b) => b.authorCount - a.authorCount);
+  if (known.length === 0) return null;
+  const most = known.toSorted((a, b) => (b.lift ?? 0) - (a.lift ?? 0))[0];
+  const often = most?.lift && most.lift >= OFTEN ? most : undefined;
+  return (
+    <section className={styles.section}>
+      <h2>
+        {often
+          ? `${WITH[often.companion]} 간 글에 평균보다 ${often.lift?.toFixed(1)}배 자주 나와요`
+          : '누구와 다녀왔나요'}
+      </h2>
+      <ul>
+        {known.map((stat) => (
+          <li
+            key={stat.companion}
+            className={stat === often ? `${styles.companion} ${styles.often}` : styles.companion}
+          >
+            <span>{WITH[stat.companion]}</span>
+            <span>{stat.authorCount}명</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Nearby({ place, city, search, around }: Omit<PlaceBodyProps, 'companion'>) {
+  const nearest = around
+    .filter((other) => other.id !== place.id)
+    .map((other) => ({ other, km: distanceKm(place, other) }))
+    .filter(({ km }) => km <= NEARBY_KM)
+    .sort((a, b) => a.km - b.km)
+    .slice(0, NEARBY_COUNT);
+  if (nearest.length === 0) return null;
+  return (
+    <section className={styles.section}>
+      <h2>가까운 곳</h2>
+      <ul className={styles.nearby}>
+        {nearest.map(({ other, km }) => (
+          <PlaceRow
+            key={other.id}
+            place={other}
+            city={city}
+            search={search}
+            reason={other.reason?.text}
+            meta={`직선 ${distanceLabel(km)}`}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
