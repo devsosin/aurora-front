@@ -16,7 +16,8 @@
 
 고른 것은 URL 에 남아 그대로 공유할 수 있습니다. 예: `/city/타이베이?theme=food,night&view=parents`, `/city/타이베이?q=101`
 
-- `theme`: `sights`, `food`, `night`, `nature`, `cafe`, `shopping`, `culture`, `activity`, `rest`. 여러 개면 **하나라도 맞는 곳**을 많이 맞는 순서로 보여 줍니다(API 규칙). API 이름과의 짝은 `src/lib/themes.ts` 에 있습니다.
+- `theme`: `sights`, `food`, `night`, `nature`, `cafe`, `shopping`, `culture`, `activity`, `rest`. 여러 개면 **하나라도 맞는 곳**을, 많이 맞는 곳과 그 테마를 말한 사람이 많은 곳부터 보여 줍니다(API 규칙). API 이름과의 짝은 `src/lib/themes.ts` 에 있습니다.
+- 고른 도시와 보기에 장소가 없는 테마는 숨깁니다(`picks` 의 `themes[].placeCount`). 이미 고른 테마는 보기를 바꿔 0곳이 되어도 남깁니다. `themes` 가 비었거나 없으면(배포 전 서버) 수를 모르는 것이라 모두 보여 주고, 목록의 순서도 말하지 않습니다.
 - 고른 목록에 그 테마가 없으면 다음 page(글 하나에만 테마가 나온 곳)를 대신 보여 주고 그렇다고 알립니다.
 - `with`, `topic`, `duration`: 다녀온 경로의 동행, 테마(하나), 기간. API 에 기간 조건이 없어서 기간은 받은 경로 안에서 거릅니다.
 
@@ -30,6 +31,10 @@
 - 하루가 6곳을 넘거나 직선거리로 40km 를 넘으면 날을 나눠 보라고 알립니다(`src/lib/trip/days.ts`).
 - 메모 번호는 질문을 복사할 때의 순서를 따릅니다. 복사한 뒤 순서를 바꿔도 답이 맞는 장소에 붙습니다.
 - 앱이 AI 를 부르지 않습니다. 사용자가 질문을 복사해 자기 AI 에 붙여 넣습니다.
+
+## 배포
+
+Release 워크플로가 정적 파일을 GitHub Release 에 올리고, 서버가 받아서 바꿉니다. 절차, nginx 규칙, 되돌리기는 [DEPLOY.md](DEPLOY.md) 에 있습니다.
 
 ## 실행
 
@@ -49,7 +54,7 @@ scripts/verify.sh --quick   # PR 마다: format, lint, type, origin/main 이후 
 scripts/verify.sh           # 병합 전: 전체 테스트와 build 까지
 ```
 
-서로 상관없는 검사라 동시에 돕니다. CI 는 PR 마다 `scripts/verify.sh` 를 실행합니다. 테스트는 직접 만든 작은 fixture 만 쓰고 네트워크에 나가지 않습니다. jsdom 에는 WebGL 이 없어서 지도 자체는 테스트하지 않습니다. 지도를 고치면 브라우저에서 직접 확인하세요.
+서로 상관없는 검사라 동시에 돕니다. CI 는 PR 마다, 그리고 `main` 에 병합할 때 `scripts/verify.sh` 를 실행합니다. 테스트는 직접 만든 작은 fixture 만 쓰고 네트워크에 나가지 않습니다. jsdom 에는 WebGL 이 없어서 지도 자체는 테스트하지 않습니다. 지도를 고치면 브라우저에서 직접 확인하세요.
 
 ## 구조
 
@@ -67,5 +72,7 @@ scripts/verify.sh           # 병합 전: 전체 테스트와 build 까지
 ## 지도와 사진
 
 - 지도는 MapLibre GL 과 [OpenFreeMap](https://openfreemap.org) 입니다. 출처 표시를 지우지 마세요. Google Maps 는 비용 때문에 쓰지 않습니다.
+- 지도는 첫 목록을 받은 뒤에 불러옵니다(`src/app/useAfterList.ts`). WebGL 이 없거나 지도 파일을 못 받으면 지도 자리에 안내를 보여 주고 나머지는 그대로 동작합니다.
+- 목록과 핀은 `public/photos/small/<장소 ID>.webp`(짧은 변 240px), 장소 화면은 원래 크기를 씁니다. 사진을 더하면 둘 다 넣으세요.
 - `public/photos/` 는 Wikimedia Commons 의 자유 라이선스 사진이고, 작가·라이선스·원본 주소는 `src/components/photos.json` 에 있습니다. 장소 화면에 함께 보여 줍니다. 블로그, 네이버, Google 사진은 쓰지 않습니다.
 - 이 저장소는 공개입니다. 수집한 데이터와 키를 넣지 마세요.
