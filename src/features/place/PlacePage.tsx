@@ -8,7 +8,7 @@ import { AddButton, SaveButton } from '../../components/routeButtons';
 import { toggleSavedPlace } from '../../components/routeActions';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
-import { photoOf } from '../../components/photos';
+import { creditQuery, licenceLabel, licenceUrl, photoOf } from '../../components/photos';
 import {
   Button,
   ButtonLink,
@@ -104,7 +104,9 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
     place,
     companion,
   );
-  const photo = photoOf(place.id);
+  const { data: credit, isError: isCreditMissing } = useQuery(creditQuery(place.id));
+  // The licence asks for the credit: without it the photo goes too.
+  const photo = isCreditMissing ? undefined : photoOf(place.id);
   const isSaved = useTrips().places.some((saved) => saved.id === place.id);
   const [lead, ...others] = reasons;
   const warned = warnings.map((warning) => warning.reason);
@@ -119,12 +121,21 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
       <div className={styles.head}>
         {photo && (
           <p className={styles.credit}>
-            <a className={sourceLink} href={photo.source} target="_blank" rel="noopener">
-              사진 {photo.author}
-            </a>
-            <a className={sourceLink} href={photo.licenceUrl} target="_blank" rel="noopener">
-              {photo.licence}, 크기 조정
-            </a>
+            {credit && (
+              <>
+                <a className={sourceLink} href={credit.source} target="_blank" rel="noopener">
+                  사진 {credit.author}
+                </a>
+                <a
+                  className={sourceLink}
+                  href={licenceUrl(credit.licence)}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {licenceLabel(credit.licence)}, {credit.changes}
+                </a>
+              </>
+            )}
           </p>
         )}
         <h1 tabIndex={-1}>{place.name}</h1>
