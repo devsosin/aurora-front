@@ -182,6 +182,13 @@ async function places(cities) {
 const wanted = (cities) =>
   readJson(`${WORK}places.json`, []).filter((p) => cities.length === 0 || cities.includes(p.city));
 
+/** The places still without a photo and without a choice. */
+function undecided(cities) {
+  const credits = readJson(CREDITS, {});
+  const choices = readJson(`${WORK}choices.json`, {});
+  return wanted(cities).filter(({ id }) => !credits[id] && choices[id] === undefined);
+}
+
 /** The best first: assessed as good at Commons, used in articles, and then the largest. */
 function rank(files, place) {
   const seen = new Set();
@@ -232,7 +239,7 @@ async function search(cities) {
   const queries = readJson(`${WORK}queries.json`, {});
   const found = readJson(`${WORK}found.json`, {});
   const names = (query = '') => query.split(' / ').filter(Boolean);
-  const todo = wanted(cities).filter(({ id }) => found[id]?.query !== queries[id]);
+  const todo = undecided(cities).filter(({ id }) => found[id]?.query !== queries[id]);
   const known = await existing(
     [...new Set(todo.flatMap(({ id }) => names(queries[id])))].filter(
       (name) => !name.startsWith('?'),
@@ -241,12 +248,17 @@ async function search(cities) {
   const isKnown = (name) => name.startsWith('?') || known.has(name);
   // The thumbnails come from another server than the lists: neither waits for the other.
   const thumbs = [];
-  for (const place of wanted(cities)) {
+  // Word searches last: Commons often refuses them for a while, then the next run tries again.
+  const places = undecided(cities).toSorted(
+    (a, b) => Number(/\?/.test(queries[a.id])) - Number(/\?/.test(queries[b.id])),
+  );
+  for (const place of places) {
     // Names of Commons categories, or words to search for after a "?", separated by " / "
     const query = queries[place.id];
     if (!query) continue;
     if (found[place.id]?.query !== query) {
       const files = [];
+      let refused = false;
       for (const category of names(query).filter(isKnown)) {
         const generator = category.startsWith('?')
           ? {
@@ -261,9 +273,18 @@ async function search(cities) {
               gcmtype: 'file',
               gcmlimit: '200',
             };
-        const { query: result } = await commons({ action: 'query', ...generator, ...FILE_PROPS });
+        const { query: result } = await commons({
+          action: 'query',
+          ...generator,
+          ...FILE_PROPS,
+        }).catch((error) => {
+          refused = true;
+          console.log(`${place.id} ${place.name}: ${error.message}`);
+          return {};
+        });
         files.push(...(result?.pages ?? []).filter((page) => page.imageinfo).map(toFile));
       }
+      if (refused) continue;
       found[place.id] = { query, files: rank(files, place) };
       writeJson(`${WORK}found.json`, found);
       console.log(`${place.city} ${place.name}: ${found[place.id].files.length}`);
@@ -333,10 +354,8 @@ async function drawSheets(dir, rows, perSheet) {
 
 async function sheet(cities) {
   const found = readJson(`${WORK}found.json`, {});
-  const credits = readJson(CREDITS, {});
-  const choices = readJson(`${WORK}choices.json`, {});
-  const rows = wanted(cities)
-    .filter(({ id }) => found[id]?.files.length > 0 && !credits[id] && choices[id] === undefined)
+  const rows = undecided(cities)
+    .filter(({ id }) => found[id]?.files.length > 0)
     .filter(({ id }) => found[id].files.every((file) => existsSync(thumbPath(file.title))))
     .map((place) => ({
       city: place.city,
