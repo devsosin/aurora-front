@@ -51,9 +51,18 @@ export interface PickedPlace extends PlacePin {
   companions: CompanionStat[];
 }
 
+export interface ThemeCount {
+  /** One of the names in `lib/themes.ts` */
+  name: string;
+  /** Places the chosen list of the view has with only this theme */
+  placeCount: number;
+}
+
 export interface PicksPage {
   city: string;
   view: ViewStatus;
+  /** Whatever theme was asked for. Empty = not known; missing on servers from before the counts */
+  themes?: ThemeCount[];
   places: PickedPlace[];
   hasMore: boolean;
   /** Places on all pages, whatever the view */

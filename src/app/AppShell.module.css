@@ -96,6 +96,14 @@
   isolation: isolate;
   overflow: hidden;
 }
+/* The notice in place of a map that cannot be drawn */
+.map > [role='status'] {
+  max-width: 440px;
+}
+.map > [role='status'] button {
+  flex: none;
+  background: var(--bg);
+}
 .card {
   position: absolute;
   top: 16px;
@@ -153,6 +161,11 @@
     margin-top: -16px;
     z-index: 1;
     position: relative;
+  }
+  /* Nothing to see there: the list gets the room. */
+  .map:has(> [role='status']) {
+    height: auto;
+    padding-bottom: 32px;
   }
   /* Writing a question needs the room more than the map. */
   .reading .map {

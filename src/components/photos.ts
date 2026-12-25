@@ -2,6 +2,8 @@ import credits from './photos.json';
 
 export interface Photo {
   url: string;
+  /** For lists and pins: the shorter side has 240 pixels */
+  small: string;
   author: string;
   licence: string;
   licenceUrl: string;
@@ -25,6 +27,7 @@ export function photoOf(placeId: number): Photo | undefined {
     credit && {
       ...credit,
       url: `/photos/${placeId}.jpg`,
+      small: `/photos/small/${placeId}.webp`,
       licenceUrl: licenceUrl(credit.licence),
     }
   );

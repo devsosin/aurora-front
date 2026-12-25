@@ -53,7 +53,13 @@ export function RouteStory({ route, wanted, shown, onShow }: RouteStoryProps) {
       {photos.length > 0 && (
         <div className={styles.film}>
           {photos.map((photo) => (
-            <img key={photo.url} src={photo.url} alt="" loading="lazy" />
+            <img
+              key={photo.url}
+              // One photo alone is as wide as the panel.
+              src={photos.length > 1 ? photo.small : photo.url}
+              alt=""
+              loading="lazy"
+            />
           ))}
         </div>
       )}

@@ -13,6 +13,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, categoryIcon } from '../../components/Icon';
 import { colorVar } from '../../components/dayColor';
+import { MapBare, MapLoading } from '../../components/MapMessage';
 import type { Stage } from '../../components/mapStage';
 import { hasRouteCard } from '../../components/screen';
 import { photoOf } from '../../components/photos';
@@ -22,7 +23,7 @@ import type { PinLook } from './pins';
 import { inCityItself, pinLabel, pinLooks, sameLooks } from './pins';
 import type { DayLine } from './ribbon';
 import { ribbons } from './ribbon';
-import { ROUTE_SOURCE, mapStyle } from './style';
+import { ROUTE_SOURCE, TILE_SOURCE, mapStyle } from './style';
 
 setWorkerUrl(workerUrl);
 
@@ -58,31 +59,26 @@ function createMap(
   dark: boolean,
   lines: DayLine[],
   first?: PlacePin,
-): MapLibre | null {
-  try {
-    const map = new MapLibreMap({
-      container,
-      style: mapStyle(dark, lines),
-      center: first ? [first.lng, first.lat] : [121.56, 25.06],
-      zoom: 10,
-      maxZoom: 18,
-      attributionControl: false,
-      dragRotate: false,
-      pitchWithRotate: false,
-      localIdeographFontFamily: '"Pretendard Variable", Pretendard, sans-serif',
-    });
-    map.touchZoomRotate.disableRotation();
-    map.keyboard.disableRotation();
-    map.addControl(new AttributionControl({ compact: false }), 'bottom-left');
-    map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
-    return map;
-  } catch (error) {
-    console.error(error); // No WebGL
-    return null;
-  }
+): MapLibre {
+  const map = new MapLibreMap({
+    container,
+    style: mapStyle(dark, lines),
+    center: first ? [first.lng, first.lat] : [121.56, 25.06],
+    zoom: 10,
+    maxZoom: 18,
+    attributionControl: false,
+    dragRotate: false,
+    pitchWithRotate: false,
+    localIdeographFontFamily: '"Pretendard Variable", Pretendard, sans-serif',
+  });
+  map.touchZoomRotate.disableRotation();
+  map.keyboard.disableRotation();
+  map.addControl(new AttributionControl({ compact: false }), 'bottom-left');
+  map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
+  return map;
 }
 
-/** The map under the pages. It stays while pages change. */
+/** The map under the pages. It stays while pages change. Without WebGL it throws. */
 export default function MapView({
   stage,
   lines,
@@ -94,7 +90,7 @@ export default function MapView({
 }: MapViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'bare'>('loading');
   const [looks, setLooks] = useState<ReadonlyMap<number, PinLook>>(new Map());
   const { places, selectedId, frame, preview, whole } = stage;
 
@@ -108,18 +104,22 @@ export default function MapView({
 
   const start = useEffectEvent((element: HTMLElement) => {
     const created = createMap(element, dark, lines, (preview ?? places)[0]);
-    if (!created) setStatus('failed');
     setMap(created);
     return created;
   });
   useEffect(() => {
     if (!container.current) return;
     const created = start(container.current);
-    void created?.once('load', () => {
-      setStatus('ready');
+    // Not `load`: the map also reports that when no tile could be reached.
+    created.on('sourcedata', (event) => {
+      if (event.sourceId === TILE_SOURCE && event.tile) setStatus('ready');
+    });
+    // Before anything was drawn: the tiles cannot be reached. The pins do not need them.
+    created.on('error', () => {
+      setStatus((now) => (now === 'loading' ? 'bare' : now));
     });
     return () => {
-      created?.remove();
+      created.remove();
     };
   }, []);
 
@@ -209,12 +209,10 @@ export default function MapView({
   }, [map, places, preview, whole, selectedId, frame]);
 
   return (
-    <>
+    <div className={styles.frame}>
+      {status === 'bare' && <MapBare />}
       <div ref={container} className={styles.map} role="region" aria-label="지도" />
-      {status === 'loading' && <p className={styles.message}>지도를 불러오는 중이에요.</p>}
-      {status === 'failed' && (
-        <p className={styles.message}>이 브라우저에서는 지도를 그릴 수 없어요.</p>
-      )}
+      {status === 'loading' && pins.length === 0 && <MapLoading />}
       {map &&
         pins.map((place, rank) => (
           <Pin
@@ -235,7 +233,7 @@ export default function MapView({
             onOpen={onOpen}
           />
         ))}
-    </>
+    </div>
   );
 }
 
@@ -317,7 +315,7 @@ function Pin({ map, place, look, order, active, depth, href, onHover, onOpen }: 
         onHover(null);
       }}
     >
-      <span className={styles.photo} style={photo && { backgroundImage: `url(${photo.url})` }}>
+      <span className={styles.photo} style={photo && { backgroundImage: `url(${photo.small})` }}>
         {!photo && <Icon name={categoryIcon(place.category)} />}
         {order && (
           <span className={styles.order} style={colorVar(order.color)}>

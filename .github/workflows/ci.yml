@@ -2,6 +2,9 @@ name: CI
 
 on:
   pull_request:
+  # The merge commit is what gets released: it needs a run of its own.
+  push:
+    branches: [main]
 
 permissions:
   contents: read
