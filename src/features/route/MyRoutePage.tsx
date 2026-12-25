@@ -1,0 +1,51 @@
+import { Link, useParams, useSearch } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { useMemo } from 'react';
+import { useShowOnMap } from '../../components/mapStage';
+import { usePanelPage } from '../../components/panel';
+import { primaryButton, secondaryButton } from '../../components/ui';
+import { usePageTitle } from '../../components/usePageTitle';
+import { toRoutesSearch } from '../../lib/search';
+import { useTrip } from '../../lib/trip/store';
+import { RouteDays } from './RouteDays';
+import styles from './route.module.css';
+import { EMPTY_TEXT, countLabel } from './words';
+
+/** The user's route where the map has no room for the card. */
+export function MyRoutePage(): ReactNode {
+  const { city } = useParams({ from: '/city/$city/my-route' });
+  const search = useSearch({ from: '__root__' });
+  const { days } = useTrip(city);
+  const places = useMemo(() => days.flat(), [days]);
+  useShowOnMap({ places, frame: `my-route|${city}`, whole: true });
+  usePageTitle('내 경로');
+  usePanelPage(`my-route|${city}`);
+
+  const isEmpty = days.length === 0;
+  return (
+    <div className={styles.page}>
+      <h1 tabIndex={-1}>내 경로</h1>
+      <p className={styles.summary}>{isEmpty ? EMPTY_TEXT : countLabel(days)}</p>
+      {!isEmpty && <RouteDays city={city} search={search} />}
+      <div className={styles.links}>
+        {isEmpty ? (
+          <Link className={primaryButton} to="/city/$city" params={{ city }} search={search}>
+            장소 고르기
+          </Link>
+        ) : (
+          <Link className={primaryButton} to="/city/$city/check" params={{ city }} search={search}>
+            AI로 확인하기
+          </Link>
+        )}
+        <Link
+          className={secondaryButton}
+          to="/city/$city/routes"
+          params={{ city }}
+          search={toRoutesSearch(search)}
+        >
+          다녀온 경로
+        </Link>
+      </div>
+    </div>
+  );
+}

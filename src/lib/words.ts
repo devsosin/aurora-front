@@ -18,8 +18,15 @@ export const VIEW_LABEL: Record<View, string> = {
 export const isView = (value: unknown): value is View =>
   typeof value === 'string' && Object.hasOwn(VIEW_LABEL, value);
 
+export const isCompanion = (value: unknown): value is Companion =>
+  typeof value === 'string' && Object.hasOwn(WITH, value);
+
 export const companionOf = (view: View): Companion | undefined =>
-  Object.hasOwn(WITH, view) ? (view as Companion) : undefined;
+  isCompanion(view) ? view : undefined;
+
+/** The API's names have no spaces. */
+export const durationLabel = (duration: string) =>
+  duration.replace(/박(?=\d)/, '박 ').replace('이상', ' 이상');
 
 const CATEGORY_LABEL: Record<string, string> = {
   관광명소: '명소',

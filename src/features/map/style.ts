@@ -4,6 +4,11 @@ import type {
   LayerSpecification,
   StyleSpecification,
 } from 'maplibre-gl';
+import type { DayLine } from './ribbon';
+import { ribbons } from './ribbon';
+
+/** The source with a line per day */
+export const ROUTE_SOURCE = 'route';
 
 const PALETTE = {
   light: {
@@ -54,8 +59,8 @@ const width = (from: number, to: number): ExpressionSpecification => [
   to,
 ];
 
-/** A quiet map: land, water, roads, and town names in Korean, else in English. */
-export function mapStyle(dark: boolean): StyleSpecification {
+/** A quiet map: land, water, roads, the route, and town names in Korean, else in English. */
+export function mapStyle(dark: boolean, lines: DayLine[]): StyleSpecification {
   const color = PALETTE[dark ? 'dark' : 'light'];
   const from = (layer: string) => ({ source: 'tiles', 'source-layer': layer });
   const line = (
@@ -71,6 +76,13 @@ export function mapStyle(dark: boolean): StyleSpecification {
     filter,
     paint: { 'line-color': lineColor, 'line-width': lineWidth },
   });
+  const ribbon = (id: string, lineWidth: number, opacity: number): LayerSpecification => ({
+    id,
+    type: 'line',
+    source: ROUTE_SOURCE,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': ['get', 'color'], 'line-width': lineWidth, 'line-opacity': opacity },
+  });
   const majorRoads = classes('motorway', 'trunk', 'primary', 'secondary');
 
   return {
@@ -82,6 +94,7 @@ export function mapStyle(dark: boolean): StyleSpecification {
         url: 'https://tiles.openfreemap.org/planet',
         attribution: ATTRIBUTION,
       },
+      [ROUTE_SOURCE]: { type: 'geojson', data: ribbons(lines) },
     },
     layers: [
       { id: 'land', type: 'background', paint: { 'background-color': color.land } },
@@ -115,6 +128,8 @@ export function mapStyle(dark: boolean): StyleSpecification {
       line('road-edge', 'transportation', majorRoads, color.edge, width(1.8, 17)),
       line('road', 'transportation', majorRoads, color.major, width(1, 14)),
       line('rail', 'transportation', classes('rail', 'transit'), color.rail, width(0.8, 2)),
+      ribbon('route-ribbon', 16, dark ? 0.32 : 0.2),
+      ribbon('route-line', 3.5, 1),
       {
         id: 'town-name',
         type: 'symbol',

@@ -9,9 +9,19 @@ export interface Stage {
   selectedId: number | null;
   /** The map moves to show all places when this changes, not when a page of places is added */
   frame: string;
+  /** Someone else's route, shown instead of the user's own */
+  preview: PlacePin[] | null;
+  /** All places must be in sight, also on a small screen */
+  whole: boolean;
 }
 
-export const EMPTY_STAGE: Stage = { places: [], selectedId: null, frame: '' };
+export const EMPTY_STAGE: Stage = {
+  places: [],
+  selectedId: null,
+  frame: '',
+  preview: null,
+  whole: false,
+};
 
 interface MapStage {
   setStage: (stage: Stage) => void;
@@ -25,12 +35,18 @@ export const MapStageContext = createContext<MapStage>({
   setHovered: () => undefined,
 });
 
-/** `places` must be memoized. */
-export function useShowOnMap(places: PlacePin[], selectedId: number | null, frame: string) {
+/** `places` and `preview` must be memoized. */
+export function useShowOnMap({
+  places = EMPTY_STAGE.places,
+  selectedId = null,
+  frame,
+  preview = null,
+  whole = false,
+}: Partial<Stage> & Pick<Stage, 'frame'>) {
   const { setStage } = use(MapStageContext);
   useEffect(() => {
-    setStage({ places, selectedId, frame });
-  }, [setStage, places, selectedId, frame]);
+    setStage({ places, selectedId, frame, preview, whole });
+  }, [setStage, places, selectedId, frame, preview, whole]);
 }
 
 export function useHoveredPlace() {

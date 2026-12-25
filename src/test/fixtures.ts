@@ -1,7 +1,9 @@
 // Small and made up: no collected data in this public repository.
 import type {
   City,
+  CityRoute,
   PickedPlace,
+  PlacePin,
   PicksPage,
   PlaceDetail,
   Reason,
@@ -47,6 +49,28 @@ export const picked = (id: number, name: string, over: Partial<PickedPlace> = {}
   authorCount: 12,
   reason: reason(`${name}에 가는 이유.`),
   companions: [],
+  ...over,
+});
+
+export const pin = (id: number, name: string, over: Partial<PlacePin> = {}): PlacePin => ({
+  id,
+  name,
+  category: '관광명소',
+  lat: 1 + id / 1000,
+  lng: 1,
+  ...over,
+});
+
+export const cityRoute = (
+  articleId: number,
+  stops: (PlacePin | null)[],
+  over: Partial<CityRoute> = {},
+): CityRoute => ({
+  articleId,
+  sourceUrl: `https://blog.example/${articleId}`,
+  companions: [],
+  duration: null,
+  stops: stops.map((place) => ({ place })),
   ...over,
 });
 

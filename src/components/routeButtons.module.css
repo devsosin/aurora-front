@@ -1,0 +1,29 @@
+.icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--ink2);
+}
+.icon:hover {
+  background: var(--bg);
+}
+.on {
+  color: var(--accent);
+}
+.save {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--up);
+}
+.save:hover {
+  background: var(--line);
+}
+.filled svg {
+  fill: currentColor;
+}

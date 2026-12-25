@@ -1,4 +1,7 @@
 .row {
+  display: flex;
+  align-items: flex-start;
+  padding: 8px 14px 0 0;
   transition: background-color 0.15s var(--ease);
 }
 .row:hover,
@@ -8,8 +11,9 @@
 .link {
   display: grid;
   grid-template-columns: 80px 1fr;
+  flex: 1;
   gap: 0 16px;
-  padding: 12px 24px;
+  padding: 4px 4px 12px 24px;
 }
 .link:focus-visible {
   outline-offset: -2px;

@@ -4,6 +4,7 @@ import { themeNames } from '../themes';
 import { get } from './client';
 import type {
   City,
+  CityRoutesPage,
   Companion,
   FoundPlace,
   PicksPage,
@@ -27,6 +28,27 @@ export const picksQuery = (city: string, view: View, themes: ThemeKey[]) =>
       get<PicksPage>(
         `/v1/cities/${encodeURIComponent(city)}/picks`,
         { view, themes: themeNames(themes), page: pageParam },
+        signal,
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (last, _pages, page) => (last.hasMore ? page + 1 : undefined),
+  });
+
+/** The most the API sends: the duration is filtered here, which it cannot do. */
+const ROUTES_PER_PAGE = 50;
+
+export const routesQuery = (city: string, companion?: Companion, theme?: ThemeKey) =>
+  infiniteQueryOptions({
+    queryKey: ['routes', city, companion ?? null, theme ?? null],
+    queryFn: ({ pageParam, signal }) =>
+      get<CityRoutesPage>(
+        `/v1/cities/${encodeURIComponent(city)}/routes`,
+        {
+          companion,
+          themes: themeNames(theme ? [theme] : []),
+          page: pageParam,
+          pageSize: ROUTES_PER_PAGE,
+        },
         signal,
       ),
     initialPageParam: 0,

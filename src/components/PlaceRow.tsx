@@ -1,13 +1,15 @@
 import { Link } from '@tanstack/react-router';
+import type { PlacePin } from '../lib/api/types';
 import type { ListSearch } from '../lib/search';
 import { line } from '../lib/words';
 import { Icon, categoryIcon } from './Icon';
 import { useHoveredPlace } from './mapStage';
 import { photoOf } from './photos';
+import { AddIconButton } from './routeButtons';
 import styles from './PlaceRow.module.css';
 
 interface PlaceRowProps {
-  place: { id: number; name: string; category: string };
+  place: PlacePin;
   city: string;
   search: ListSearch;
   reason?: string;
@@ -53,6 +55,7 @@ export function PlaceRow({ place, city, search, reason, meta }: PlaceRowProps) {
           <span className={styles.meta}>{meta}</span>
         </span>
       </Link>
+      <AddIconButton city={city} place={place} />
     </li>
   );
 }

@@ -1,4 +1,5 @@
 import type { PlacePin } from '../../lib/api/types';
+import { distanceKm } from '../../lib/geo';
 import { categoryLabel } from '../../lib/words';
 
 export interface PinPoint {
@@ -7,22 +8,81 @@ export interface PinPoint {
   y: number;
 }
 
+/** A photo with its name, only the number in the route, or a dot */
+export interface PinLook {
+  kind: 'photo' | 'number' | 'dot';
+  /** Pixels to the right, for numbers that would cover each other */
+  shift: number;
+}
+
 /** Closest that two photos may be, in pixels: a photo with its name under it */
 const GAP = 72;
+/** The same between a photo and a number */
+const NUMBER_GAP = { x: 40, y: 36 };
+const NUMBER = { width: 24, height: 22 };
+const SHIFT = 25;
+/** Farther away a number would point at another place: it waits as a dot until one zooms in. */
+const MAX_SHIFT = 2 * SHIFT;
+
+/** Around the middle of the places, at least this far, they are in the city itself. */
+const CITY_KM = 8;
 
 /**
- * The places that keep their photo and name; the others shrink to dots. `points` are in order of
- * importance. The active ones (hovered, opened) are always large.
+ * Which places keep their photo and name. `points` are in order of importance. The active ones
+ * (hovered, opened) are always large, and those of the route (`numbered`) keep their number while there is room.
  */
-export function largePins(points: PinPoint[], active: ReadonlySet<number>): Set<number> {
-  const large: PinPoint[] = [];
+export function pinLooks(
+  points: PinPoint[],
+  active: ReadonlySet<number>,
+  numbered: ReadonlySet<number>,
+): Map<number, PinLook> {
+  const looks = new Map<number, PinLook>();
+  const photos: PinPoint[] = [];
+  const numbers: PinPoint[] = [];
+  const isNear = (a: PinPoint, b: PinPoint, x: number, y: number) =>
+    Math.abs(a.x - b.x) < x && Math.abs(a.y - b.y) < y;
+
   for (const point of points) {
-    const crowded = large.some(
-      (other) => Math.abs(other.x - point.x) < GAP && Math.abs(other.y - point.y) < GAP,
-    );
-    if (!crowded || active.has(point.id)) large.push(point);
+    const crowded =
+      photos.some((other) => isNear(other, point, GAP, GAP)) ||
+      numbers.some((other) => isNear(other, point, NUMBER_GAP.x, NUMBER_GAP.y));
+    if (!crowded || active.has(point.id)) {
+      photos.push(point);
+      looks.set(point.id, { kind: 'photo', shift: 0 });
+    } else if (numbered.has(point.id)) {
+      let shift = 0;
+      const covers = (other: PinPoint) =>
+        isNear(other, { ...point, x: point.x + shift }, NUMBER.width, NUMBER.height);
+      while (shift < MAX_SHIFT && numbers.some(covers)) shift += SHIFT;
+      if (numbers.some(covers)) {
+        looks.set(point.id, { kind: 'dot', shift: 0 });
+      } else {
+        numbers.push({ ...point, x: point.x + shift });
+        looks.set(point.id, { kind: 'number', shift });
+      }
+    } else {
+      looks.set(point.id, { kind: 'dot', shift: 0 });
+    }
   }
-  return new Set(large.map((point) => point.id));
+  return looks;
+}
+
+export const sameLooks = (a: ReadonlyMap<number, PinLook>, b: ReadonlyMap<number, PinLook>) =>
+  a.size === b.size &&
+  [...a].every(([id, look]) => {
+    const other = b.get(id);
+    return other?.kind === look.kind && other.shift === look.shift;
+  });
+
+const median = (numbers: number[]) =>
+  numbers.toSorted((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? 0;
+
+/** Without day trips: they would push the places of the city together on a small screen. */
+export function inCityItself(places: PlacePin[]): PlacePin[] {
+  const middle = { lat: median(places.map((p) => p.lat)), lng: median(places.map((p) => p.lng)) };
+  const distances = places.map((place) => distanceKm(middle, place));
+  const limit = Math.max(CITY_KM, 2 * median(distances));
+  return places.filter((_, i) => (distances[i] ?? 0) <= limit);
 }
 
 /** The name without its Chinese part, as for the towns on the map. */

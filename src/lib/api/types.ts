@@ -90,3 +90,19 @@ export interface ReasonsPage {
   hasMore: boolean;
   total: number;
 }
+
+/** The order of places in one article. The API sends more: these are the parts in use. */
+export interface CityRoute {
+  articleId: number;
+  sourceUrl: string;
+  companions: Companion[];
+  duration: string | null;
+  /** `place` is null when it is unknown where the stop is */
+  stops: { place: PlacePin | null }[];
+}
+
+export interface CityRoutesPage {
+  routes: CityRoute[];
+  hasMore: boolean;
+  total: number;
+}

@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { Icon } from '../../components/Icon';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
-import { Notice, sourceLink } from '../../components/ui';
+import { Notice, sourceLink, tabs } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
 import { isNotFound } from '../../lib/api/client';
 import { citiesQuery, picksQuery, searchQuery } from '../../lib/api/queries';
@@ -37,7 +37,7 @@ export function CityPage(): ReactNode {
     [picked],
   );
   const shown = q ? (found.data ?? NONE) : picked;
-  useShowOnMap(shown, null, [city, view, themes.join(), q].join('|'));
+  useShowOnMap({ places: shown, frame: [city, view, themes.join(), q].join('|') });
   usePageTitle(city);
   usePanelPage(`city|${city}`, true);
 
@@ -97,7 +97,7 @@ export function CityPage(): ReactNode {
         />
       </div>
       {openViews.length > 0 && (
-        <div className={styles.tabs} role="group" aria-label="보기">
+        <div className={tabs} role="group" aria-label="보기">
           {openViews.map((status) => (
             <button
               key={status.view}

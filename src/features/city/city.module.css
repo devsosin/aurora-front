@@ -71,32 +71,6 @@
 .find input::placeholder {
   color: var(--ink3);
 }
-.tabs {
-  display: flex;
-  gap: 20px;
-  margin-top: 8px;
-  border-bottom: 1px solid var(--line);
-  padding: 0 24px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.tabs button {
-  flex: none;
-  height: 44px;
-  color: var(--ink2);
-  font-weight: 500;
-}
-.tabs button:hover {
-  color: var(--ink);
-}
-.tabs button:focus-visible {
-  outline-offset: -2px;
-}
-.tabs button[aria-pressed='true'] {
-  color: var(--ink);
-  font-weight: 600;
-  box-shadow: inset 0 -2px var(--ink);
-}
 .list {
   padding-top: 8px;
 }

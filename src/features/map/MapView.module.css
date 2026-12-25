@@ -1,6 +1,8 @@
 .map {
   position: absolute;
   inset: 0;
+  /* Pins stay under the route card. */
+  isolation: isolate;
 }
 .message {
   position: absolute;
@@ -52,6 +54,7 @@
   width: auto;
 }
 .dot .name,
+.dot .order,
 .dot .photo svg {
   display: none;
 }
@@ -62,8 +65,41 @@
   background: var(--ink3) !important;
   box-shadow: none;
 }
+.order {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  min-width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--tile);
+  border-radius: 7px;
+  background: var(--day);
+  color: #fff;
+  font-size: 12px;
+}
+.number {
+  width: auto;
+}
+.number .name,
+.number .photo > svg {
+  display: none;
+}
+.number .photo {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: none !important;
+  box-shadow: none;
+}
+.number .order {
+  inset: 0;
+  height: 24px;
+}
 /* A dot is small to look at, not to press. */
-.dot .photo::after {
+.dot .photo::after,
+.number .photo::after {
   content: '';
   position: absolute;
   inset: -7px;

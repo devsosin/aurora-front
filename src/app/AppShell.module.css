@@ -50,6 +50,21 @@
 .scheme:hover {
   background: var(--up);
 }
+.myRoute {
+  height: 40px;
+  margin-left: -24px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  background: var(--up);
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.myRoute:hover {
+  background: var(--line);
+}
 .main {
   flex: 1;
   min-height: 0;
@@ -73,6 +88,30 @@
   isolation: isolate;
   overflow: hidden;
 }
+.card {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 328px;
+  max-height: calc(100% - 32px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+/* The route floats on the map from here on: `hasRouteCard` in `components/screen.ts`. */
+@media (min-width: 1180px) {
+  .myRoute {
+    display: none;
+  }
+}
+@media (max-width: 1179px) {
+  .card {
+    display: none;
+  }
+}
 @media (max-width: 899px) {
   .header {
     height: 56px;
@@ -81,10 +120,19 @@
   }
   .nav {
     gap: 16px;
+    white-space: nowrap;
   }
   .logo span {
     position: absolute;
     clip-path: inset(50%);
+  }
+  .scheme {
+    flex: none;
+  }
+  .myRoute {
+    height: 44px;
+    margin-left: -16px;
+    padding: 0 10px;
   }
   .main {
     flex-direction: column-reverse;
@@ -101,5 +149,13 @@
     margin-top: -16px;
     z-index: 1;
     position: relative;
+  }
+  /* Writing a question needs the room more than the map. */
+  .reading .map {
+    display: none;
+  }
+  .reading .panel {
+    margin-top: 0;
+    border-radius: 0;
   }
 }

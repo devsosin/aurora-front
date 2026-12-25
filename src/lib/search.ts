@@ -1,13 +1,17 @@
-import type { View } from './api/types';
+import type { Companion, View } from './api/types';
 import type { ThemeKey } from './themes';
 import { parseThemes } from './themes';
-import { isView } from './words';
+import { companionOf, isCompanion, isView } from './words';
 
-/** What the list shows, in the URL: `?theme=night,food&view=parents&q=101`. Defaults are left out. */
+/** What the lists show, in the URL: `?theme=night,food&view=parents&q=101`. Defaults are left out. */
 export interface ListSearch {
   theme?: ThemeKey[];
   view?: View;
   q?: string;
+  /** Of the travellers' routes: with whom, one theme, how long */
+  with?: Companion;
+  topic?: ThemeKey;
+  duration?: string;
 }
 
 export function validateSearch(raw: Record<string, unknown>): ListSearch {
@@ -19,8 +23,24 @@ export function validateSearch(raw: Record<string, unknown>): ListSearch {
   const theme = parseThemes(list);
   const view = isView(raw.view) && raw.view !== 'top' ? raw.view : undefined;
   const q = typeof raw.q === 'string' ? raw.q : '';
-  return { ...(theme.length && { theme }), ...(view && { view }), ...(q && { q }) };
+  const companion = isCompanion(raw.with) ? raw.with : undefined;
+  const [topic] = parseThemes(typeof raw.topic === 'string' ? [raw.topic] : []);
+  const duration = typeof raw.duration === 'string' ? raw.duration : '';
+  return {
+    ...(theme.length && { theme }),
+    ...(view && { view }),
+    ...(q && { q }),
+    ...(companion && { with: companion }),
+    ...(topic && { topic }),
+    ...(duration && { duration }),
+  };
 }
+
+/** For the travellers' routes: the companion of the view that was open, if none was chosen yet. */
+export const toRoutesSearch = (search: ListSearch): ListSearch => ({
+  ...search,
+  with: search.with ?? companionOf(search.view ?? 'top'),
+});
 
 // The router's own format is JSON, which would put quotes around a search for "101".
 export const parseSearch = (text: string): Record<string, unknown> =>

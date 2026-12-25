@@ -23,7 +23,13 @@
   margin-top: 8px;
 }
 .action {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  gap: 8px;
   margin-top: 12px;
+}
+.search {
+  margin-top: 8px;
 }
 .warning {
   margin: 20px 24px 0;

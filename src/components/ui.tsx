@@ -7,11 +7,21 @@ interface ButtonProps {
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
+  /** The one thing to do next */
+  primary?: boolean;
+  /** For a button that stays on */
+  pressed?: boolean;
 }
 
-export function Button({ children, onClick, disabled }: ButtonProps) {
+export function Button({ children, onClick, disabled, primary, pressed }: ButtonProps) {
   return (
-    <button type="button" className={styles.button} onClick={onClick} disabled={disabled}>
+    <button
+      type="button"
+      className={primary ? primaryButton : secondaryButton}
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={pressed}
+    >
       {children}
     </button>
   );
@@ -83,5 +93,10 @@ export function LoadingRows({ count = 5 }: { count?: number }) {
   );
 }
 
+/** For links inside of the app that look like a button */
+export const secondaryButton = styles.button;
+export const primaryButton = `${styles.button} ${styles.primary}`;
+export const field = styles.field;
+export const tabs = styles.tabs;
 export const backLink = styles.back;
 export const sourceLink = styles.source;

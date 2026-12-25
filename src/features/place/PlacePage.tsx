@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { Icon } from '../../components/Icon';
 import { PlaceRow } from '../../components/PlaceRow';
+import { AddButton, SaveButton } from '../../components/routeButtons';
+import { toggleSavedPlace } from '../../components/routeActions';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
 import { photoOf } from '../../components/photos';
@@ -23,6 +25,8 @@ import { picksQuery, placeQuery } from '../../lib/api/queries';
 import type { Companion, CompanionStat, PickedPlace, PlaceDetail } from '../../lib/api/types';
 import { distanceKm, distanceLabel } from '../../lib/geo';
 import type { ListSearch } from '../../lib/search';
+import { toPin } from '../../lib/trip/days';
+import { useTrips } from '../../lib/trip/store';
 import { WITH, companionOf, line, placeMeta } from '../../lib/words';
 import styles from './place.module.css';
 import { usePlaceReasons } from './usePlaceReasons';
@@ -54,7 +58,7 @@ export function PlacePage(): ReactNode {
     const others = around.filter((p) => p.id !== place.data?.id);
     return place.data ? [place.data, ...others] : others;
   }, [place.data, around]);
-  useShowOnMap(pins, place.data?.id ?? null, `place|${placeId}`);
+  useShowOnMap({ places: pins, selectedId: place.data?.id, frame: `place|${placeId}` });
   usePageTitle(place.data?.name ?? city);
   usePanelPage(`place|${placeId}`);
 
@@ -101,6 +105,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
     companion,
   );
   const photo = photoOf(place.id);
+  const isSaved = useTrips().places.some((saved) => saved.id === place.id);
   const [lead, ...others] = reasons;
   const warned = warnings.map((warning) => warning.reason);
   const quotes = others.filter(
@@ -133,6 +138,21 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
           </>
         )}
         <div className={styles.action}>
+          <AddButton city={city} place={place} />
+          <SaveButton
+            name={place.name}
+            saved={isSaved}
+            onToggle={() => {
+              toggleSavedPlace({
+                ...toPin(place),
+                city,
+                authorCount: place.inCity?.authorCount ?? place.authorCount,
+                reason: lead?.text ?? null,
+              });
+            }}
+          />
+        </div>
+        <div className={styles.search}>
           <ButtonLink href={`https://search.naver.com/search.naver?${naver}`}>
             네이버에서 찾아보기
           </ButtonLink>

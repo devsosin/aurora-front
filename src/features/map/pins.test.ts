@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { largePins, pinLabel } from './pins';
+import { pin } from '../../test/fixtures';
+import { inCityItself, pinLabel, pinLooks } from './pins';
 
 const points = [
   { id: 1, x: 0, y: 0 },
@@ -7,12 +8,37 @@ const points = [
   { id: 3, x: 80, y: 0 },
 ];
 
+const none = new Set<number>();
+const kinds = (active: Set<number>, numbered: Set<number>) =>
+  [...pinLooks(points, active, numbered).values()].map((look) => look.kind);
+
 it('shrinks a pin next to a more important one', () => {
-  expect([...largePins(points, new Set())]).toEqual([1, 3]);
+  expect(kinds(none, none)).toEqual(['photo', 'dot', 'photo']);
 });
 
 it('keeps the active pin large, and gives it the room', () => {
-  expect([...largePins(points, new Set([2]))]).toEqual([1, 2]);
+  expect(kinds(new Set([2]), none)).toEqual(['photo', 'photo', 'dot']);
+});
+
+it('keeps the numbers of the route, side by side while there is room', () => {
+  const crowd = [1, 2, 3, 4, 5, 6].map((id) => ({ id, x: 0, y: 0 }));
+  expect([...pinLooks(crowd, none, new Set([1, 2, 3, 4, 5])).values()]).toEqual([
+    { kind: 'photo', shift: 0 },
+    { kind: 'number', shift: 0 },
+    { kind: 'number', shift: 25 },
+    { kind: 'number', shift: 50 },
+    { kind: 'dot', shift: 0 },
+    { kind: 'dot', shift: 0 },
+  ]);
+});
+
+it('tells the city itself from its day trips', () => {
+  const city = [1, 2, 3].map((id) => pin(id, 'near', { lat: 25 + id / 100 }));
+  const trip = pin(4, 'far', { lat: 25.3 });
+  expect(inCityItself([trip, ...city])).toEqual(city);
+  // A list of far places only is framed as a whole.
+  const spread = [25, 25.2, 25.4].map((lat, id) => pin(id, 'far', { lat }));
+  expect(inCityItself(spread)).toEqual(spread);
 });
 
 it.each([

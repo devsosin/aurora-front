@@ -1,0 +1,182 @@
+.page {
+  padding: 24px 24px 32px;
+}
+.summary {
+  color: var(--ink2);
+  margin-top: 4px;
+}
+.page .days {
+  margin: 12px -12px 0 0;
+}
+.links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 16px;
+}
+.cardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 64px;
+  padding: 12px 20px;
+}
+.cardHead h2 {
+  font-size: 18px;
+}
+.cardHead span {
+  color: var(--ink3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cardBody {
+  flex: 1;
+  overflow: auto;
+  padding: 0 8px 8px 20px;
+}
+.cardFoot {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
+}
+.empty {
+  color: var(--ink2);
+  padding: 0 12px 16px 0;
+}
+.days:focus {
+  outline: none;
+}
+.days section {
+  margin-bottom: 12px;
+}
+.day {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px 4px 0;
+  color: var(--day);
+  font-size: 14px;
+  font-weight: 600;
+}
+:global(.dark) .day {
+  color: color-mix(in srgb, var(--day) 45%, #fff);
+}
+.day span {
+  color: var(--ink3);
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.far {
+  color: var(--ink2);
+  font-size: 13px;
+  padding: 0 12px 6px 0;
+}
+.stop {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: 0 12px;
+  align-items: center;
+  min-height: 40px;
+}
+.stop a {
+  padding: 6px 0;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.stop a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.number {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--day);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.controls {
+  display: flex;
+}
+.controls button {
+  width: 28px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--ink3);
+}
+.controls button:hover:enabled {
+  background: var(--up);
+  color: var(--ink);
+}
+.controls button:disabled {
+  opacity: 0.3;
+}
+.controls svg {
+  width: 16px;
+  height: 16px;
+}
+.gap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+  margin-left: 11px;
+  padding-left: 24px;
+  border-left: 2px solid var(--day);
+  color: var(--ink3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.gap button {
+  min-height: 28px;
+}
+.join {
+  min-height: 32px;
+  color: var(--ink3);
+  font-size: 13px;
+}
+.gap button:hover,
+.join:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.note {
+  margin: 0 12px 8px 36px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--up);
+  color: var(--ink2);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.note a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+/* With a mouse the buttons of a place come when it is pointed at. */
+@media (min-width: 900px) and (hover: hover) {
+  .controls {
+    opacity: 0;
+  }
+  .stop:hover .controls,
+  .stop:focus-within .controls {
+    opacity: 1;
+  }
+}
+@media (max-width: 899px), (hover: none) {
+  .stop {
+    min-height: 48px;
+  }
+  .controls button {
+    width: 40px;
+    height: 44px;
+  }
+  .gap button,
+  .join {
+    min-height: 44px;
+  }
+}

@@ -1,0 +1,164 @@
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { RouteStory } from '../../components/RouteStory';
+import { useShowOnMap } from '../../components/mapStage';
+import { usePanelPage } from '../../components/panel';
+import { Button, LoadError, LoadingRows, Notice, field, tabs } from '../../components/ui';
+import { usePageTitle } from '../../components/usePageTitle';
+import { isNotFound } from '../../lib/api/client';
+import { routesQuery } from '../../lib/api/queries';
+import type { Companion } from '../../lib/api/types';
+import type { ListSearch } from '../../lib/search';
+import { THEMES, parseThemes } from '../../lib/themes';
+import { WITH, durationLabel } from '../../lib/words';
+import styles from './routes.module.css';
+import { toTravellerRoute } from './travellerRoute';
+
+const COMPANIONS = Object.entries(WITH) as [Companion, string][];
+
+/** Orders of places from real blog posts, to look at and to start from. */
+export function RoutesPage(): ReactNode {
+  const { city } = useParams({ from: '/city/$city/routes' });
+  const search = useSearch({ from: '__root__' });
+  const { with: companion, topic, duration } = search;
+  const navigate = useNavigate();
+  const pages = useInfiniteQuery(routesQuery(city, companion, topic));
+  const { data, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = pages;
+
+  const routes = useMemo(
+    () =>
+      data?.pages.flatMap((page) =>
+        page.routes.flatMap((route) => toTravellerRoute(city, route) ?? []),
+      ) ?? [],
+    [data, city],
+  );
+  const durations = [
+    ...new Set([...(duration ? [duration] : []), ...routes.flatMap((r) => r.duration ?? [])]),
+  ].sort();
+  const matching = duration ? routes.filter((route) => route.duration === duration) : routes;
+
+  // The API does not know the duration: look on until there is one.
+  const looksOn = matching.length === 0 && hasNextPage && !isFetchNextPageError;
+  useEffect(() => {
+    if (looksOn && !isFetchingNextPage) void fetchNextPage();
+  }, [looksOn, isFetchingNextPage, fetchNextPage]);
+
+  const filter = [city, companion, topic, duration].join('|');
+  const [shown, setShown] = useState({ filter, id: 0, moved: 0 });
+  const current =
+    (shown.filter === filter && matching.find((route) => route.articleId === shown.id)) ||
+    matching[0];
+  useShowOnMap({
+    preview: current?.stops ?? NONE,
+    frame: ['routes', filter, shown.filter === filter ? shown.moved : 0].join('|'),
+    whole: true,
+  });
+  usePageTitle(`${city} 다녀온 경로`);
+  usePanelPage(`routes|${city}`, true);
+
+  const show = (change: ListSearch) =>
+    void navigate({
+      to: '/city/$city/routes',
+      params: { city },
+      search: { ...search, ...change },
+      replace: true,
+    });
+
+  return (
+    <>
+      <div className={styles.head}>
+        <h1 tabIndex={-1}>다녀온 사람의 순서로 시작하기</h1>
+        <p>블로그 글에 적힌 방문 순서예요. 가져온 뒤 빼고, 바꾸고, 날을 나누세요.</p>
+      </div>
+      <div className={tabs} role="group" aria-label="동행">
+        {[[undefined, '전체'] as const, ...COMPANIONS].map(([key, label]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={companion === key}
+            onClick={() => {
+              show({ with: key });
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className={styles.filters}>
+        <select
+          className={field}
+          aria-label="테마"
+          value={topic ?? ''}
+          onChange={(event) => {
+            show({ topic: parseThemes([event.target.value])[0] });
+          }}
+        >
+          <option value="">모든 테마</option>
+          {THEMES.map(({ key, label }) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <select
+          className={field}
+          aria-label="여행 기간"
+          value={duration ?? ''}
+          onChange={(event) => {
+            show({ duration: event.target.value || undefined });
+          }}
+        >
+          <option value="">모든 기간</option>
+          {durations.map((name) => (
+            <option key={name} value={name}>
+              {durationLabel(name)}
+            </option>
+          ))}
+        </select>
+      </div>
+      {isNotFound(pages.error) ? (
+        <Notice title={`${city}의 경로는 아직 없어요`}>장소를 직접 골라 담아 보세요.</Notice>
+      ) : pages.isError && !data ? (
+        <LoadError what="경로를" onRetry={() => void pages.refetch()} />
+      ) : !data || looksOn ? (
+        <LoadingRows count={3} />
+      ) : (
+        <>
+          {matching.length === 0 && !isFetchNextPageError && (
+            <Notice title="조건에 맞는 경로가 아직 없어요">동행, 테마나 기간을 바꿔 보세요.</Notice>
+          )}
+          {matching.map((route) => (
+            <RouteStory
+              key={route.articleId}
+              route={route}
+              wanted={companion}
+              shown={route === current}
+              onShow={(moves) => {
+                setShown((old) => ({
+                  filter,
+                  id: route.articleId,
+                  moved: moves ? route.articleId : old.filter === filter ? old.moved : 0,
+                }));
+              }}
+            />
+          ))}
+          {isFetchNextPageError ? (
+            <LoadError what="다음 경로를" onRetry={() => void fetchNextPage()} />
+          ) : (
+            hasNextPage && (
+              <div className={styles.more}>
+                <Button onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
+                  {isFetchingNextPage ? '불러오는 중이에요' : '더 보기'}
+                </Button>
+              </div>
+            )
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+const NONE: never[] = [];
