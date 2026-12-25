@@ -10,6 +10,7 @@ import { SavedPage } from '../features/saved/SavedPage';
 import type { ListSearch } from '../lib/search';
 import { DEFAULT_CITY, parseSearch, stringifySearch, validateSearch } from '../lib/search';
 import { AppShell } from './AppShell';
+import { ErrorPage } from './ErrorPage';
 import { NotFoundPage } from './NotFoundPage';
 
 const rootRoute = createRootRoute({ component: AppShell, validateSearch });
@@ -18,6 +19,18 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   beforeLoad: openDefaultCity,
+});
+// Addresses of the site before this one: the end of its login, and the page as a file. What came with
+// the login is left out of the address.
+const oldLoginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/auth/callback',
+  beforeLoad: openStart,
+});
+const indexFileRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/index.html',
+  beforeLoad: openStart,
 });
 const citiesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -61,8 +74,14 @@ function openDefaultCity({ search }: { search: ListSearch }): never {
   throw redirect({ to: '/city/$city', params: { city: DEFAULT_CITY }, search, replace: true });
 }
 
+function openStart(): never {
+  throw redirect({ to: '/', replace: true });
+}
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  oldLoginRoute,
+  indexFileRoute,
   citiesRoute,
   cityRoute,
   placeRoute,
@@ -79,6 +98,7 @@ export const createAppRouter = (history?: RouterHistory) =>
     parseSearch,
     stringifySearch,
     defaultNotFoundComponent: NotFoundPage,
+    defaultErrorComponent: ErrorPage,
   });
 
 declare module '@tanstack/react-router' {

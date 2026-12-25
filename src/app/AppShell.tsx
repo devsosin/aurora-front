@@ -1,4 +1,5 @@
 import {
+  CatchBoundary,
   Link,
   Outlet,
   useNavigate,
@@ -19,9 +20,10 @@ import { APP_NAME, TAGLINE } from '../components/usePageTitle';
 import { useColorScheme } from '../lib/colorScheme';
 import { DEFAULT_CITY, toRoutesSearch } from '../lib/search';
 import { useTrip } from '../lib/trip/store';
+import { MapUnavailable } from './MapUnavailable';
+import { useAfterList } from './useAfterList';
 import styles from './AppShell.module.css';
 
-// The map library is large: the list must not wait for it.
 const MapView = lazy(() => import('../features/map/MapView'));
 
 /** Pages that are not about the places of the city, by route */
@@ -40,6 +42,7 @@ export function AppShell(): ReactNode {
   const navigate = useNavigate();
   const router = useRouter();
   const { dark, toggle } = useColorScheme();
+  const showsMap = useAfterList();
   const [stage, setStage] = useState(EMPTY_STAGE);
   const [hovered, setHovered] = useState<number | null>(null);
   const [panel] = useState(createPanel);
@@ -119,17 +122,21 @@ export function AppShell(): ReactNode {
             </PanelContext>
           </main>
           <div className={styles.map}>
-            <Suspense>
-              <MapView
-                stage={stage}
-                lines={lines}
-                hovered={hovered}
-                dark={dark}
-                onHover={setHovered}
-                onOpen={(id) => void navigate(place(id))}
-                hrefOf={(id) => router.buildLocation(place(id)).href}
-              />
-            </Suspense>
+            <CatchBoundary getResetKey={() => 'map'} errorComponent={MapUnavailable}>
+              <Suspense>
+                {showsMap && (
+                  <MapView
+                    stage={stage}
+                    lines={lines}
+                    hovered={hovered}
+                    dark={dark}
+                    onHover={setHovered}
+                    onOpen={(id) => void navigate(place(id))}
+                    hrefOf={(id) => router.buildLocation(place(id)).href}
+                  />
+                )}
+              </Suspense>
+            </CatchBoundary>
             {openCity && page !== 'my-route' && (
               <aside className={styles.card} aria-label="내 경로">
                 <RouteCard city={city} search={search} onRoutes={page === 'routes'} />

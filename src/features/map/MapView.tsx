@@ -58,31 +58,26 @@ function createMap(
   dark: boolean,
   lines: DayLine[],
   first?: PlacePin,
-): MapLibre | null {
-  try {
-    const map = new MapLibreMap({
-      container,
-      style: mapStyle(dark, lines),
-      center: first ? [first.lng, first.lat] : [121.56, 25.06],
-      zoom: 10,
-      maxZoom: 18,
-      attributionControl: false,
-      dragRotate: false,
-      pitchWithRotate: false,
-      localIdeographFontFamily: '"Pretendard Variable", Pretendard, sans-serif',
-    });
-    map.touchZoomRotate.disableRotation();
-    map.keyboard.disableRotation();
-    map.addControl(new AttributionControl({ compact: false }), 'bottom-left');
-    map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
-    return map;
-  } catch (error) {
-    console.error(error); // No WebGL
-    return null;
-  }
+): MapLibre {
+  const map = new MapLibreMap({
+    container,
+    style: mapStyle(dark, lines),
+    center: first ? [first.lng, first.lat] : [121.56, 25.06],
+    zoom: 10,
+    maxZoom: 18,
+    attributionControl: false,
+    dragRotate: false,
+    pitchWithRotate: false,
+    localIdeographFontFamily: '"Pretendard Variable", Pretendard, sans-serif',
+  });
+  map.touchZoomRotate.disableRotation();
+  map.keyboard.disableRotation();
+  map.addControl(new AttributionControl({ compact: false }), 'bottom-left');
+  map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
+  return map;
 }
 
-/** The map under the pages. It stays while pages change. */
+/** The map under the pages. It stays while pages change. Without WebGL it throws. */
 export default function MapView({
   stage,
   lines,
@@ -94,7 +89,7 @@ export default function MapView({
 }: MapViewProps) {
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'bare'>('loading');
   const [looks, setLooks] = useState<ReadonlyMap<number, PinLook>>(new Map());
   const { places, selectedId, frame, preview, whole } = stage;
 
@@ -108,18 +103,21 @@ export default function MapView({
 
   const start = useEffectEvent((element: HTMLElement) => {
     const created = createMap(element, dark, lines, (preview ?? places)[0]);
-    if (!created) setStatus('failed');
     setMap(created);
     return created;
   });
   useEffect(() => {
     if (!container.current) return;
     const created = start(container.current);
-    void created?.once('load', () => {
+    void created.once('load', () => {
       setStatus('ready');
     });
+    // Before anything was drawn: the tiles cannot be reached. The pins do not need them.
+    created.on('error', () => {
+      setStatus((now) => (now === 'loading' ? 'bare' : now));
+    });
     return () => {
-      created?.remove();
+      created.remove();
     };
   }, []);
 
@@ -212,8 +210,8 @@ export default function MapView({
     <>
       <div ref={container} className={styles.map} role="region" aria-label="지도" />
       {status === 'loading' && <p className={styles.message}>지도를 불러오는 중이에요.</p>}
-      {status === 'failed' && (
-        <p className={styles.message}>이 브라우저에서는 지도를 그릴 수 없어요.</p>
+      {status === 'bare' && (
+        <p className={styles.message}>지도 배경을 불러오지 못했어요. 장소 위치만 보여 드려요.</p>
       )}
       {map &&
         pins.map((place, rank) => (
@@ -317,7 +315,7 @@ function Pin({ map, place, look, order, active, depth, href, onHover, onOpen }: 
         onHover(null);
       }}
     >
-      <span className={styles.photo} style={photo && { backgroundImage: `url(${photo.url})` }}>
+      <span className={styles.photo} style={photo && { backgroundImage: `url(${photo.small})` }}>
         {!photo && <Icon name={categoryIcon(place.category)} />}
         {order && (
           <span className={styles.order} style={colorVar(order.color)}>
