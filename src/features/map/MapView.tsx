@@ -13,6 +13,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, categoryIcon } from '../../components/Icon';
 import { colorVar } from '../../components/dayColor';
+import { MapBare, MapLoading } from '../../components/MapMessage';
 import type { Stage } from '../../components/mapStage';
 import { hasRouteCard } from '../../components/screen';
 import { photoOf } from '../../components/photos';
@@ -22,7 +23,7 @@ import type { PinLook } from './pins';
 import { inCityItself, pinLabel, pinLooks, sameLooks } from './pins';
 import type { DayLine } from './ribbon';
 import { ribbons } from './ribbon';
-import { ROUTE_SOURCE, mapStyle } from './style';
+import { ROUTE_SOURCE, TILE_SOURCE, mapStyle } from './style';
 
 setWorkerUrl(workerUrl);
 
@@ -109,8 +110,9 @@ export default function MapView({
   useEffect(() => {
     if (!container.current) return;
     const created = start(container.current);
-    void created.once('load', () => {
-      setStatus('ready');
+    // Not `load`: the map also reports that when no tile could be reached.
+    created.on('sourcedata', (event) => {
+      if (event.sourceId === TILE_SOURCE && event.tile) setStatus('ready');
     });
     // Before anything was drawn: the tiles cannot be reached. The pins do not need them.
     created.on('error', () => {
@@ -207,12 +209,10 @@ export default function MapView({
   }, [map, places, preview, whole, selectedId, frame]);
 
   return (
-    <>
+    <div className={styles.frame}>
+      {status === 'bare' && <MapBare />}
       <div ref={container} className={styles.map} role="region" aria-label="지도" />
-      {status === 'loading' && <p className={styles.message}>지도를 불러오는 중이에요.</p>}
-      {status === 'bare' && (
-        <p className={styles.message}>지도 배경을 불러오지 못했어요. 장소 위치만 보여 드려요.</p>
-      )}
+      {status === 'loading' && pins.length === 0 && <MapLoading />}
       {map &&
         pins.map((place, rank) => (
           <Pin
@@ -233,7 +233,7 @@ export default function MapView({
             onOpen={onOpen}
           />
         ))}
-    </>
+    </div>
   );
 }
 

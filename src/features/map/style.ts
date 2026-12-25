@@ -7,6 +7,8 @@ import type {
 import type { DayLine } from './ribbon';
 import { ribbons } from './ribbon';
 
+/** The source with the map itself */
+export const TILE_SOURCE = 'tiles';
 /** The source with a line per day */
 export const ROUTE_SOURCE = 'route';
 
@@ -62,7 +64,7 @@ const width = (from: number, to: number): ExpressionSpecification => [
 /** A quiet map: land, water, roads, the route, and town names in Korean, else in English. */
 export function mapStyle(dark: boolean, lines: DayLine[]): StyleSpecification {
   const color = PALETTE[dark ? 'dark' : 'light'];
-  const from = (layer: string) => ({ source: 'tiles', 'source-layer': layer });
+  const from = (layer: string) => ({ source: TILE_SOURCE, 'source-layer': layer });
   const line = (
     id: string,
     layer: string,
@@ -89,7 +91,7 @@ export function mapStyle(dark: boolean, lines: DayLine[]): StyleSpecification {
     version: 8,
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
-      tiles: {
+      [TILE_SOURCE]: {
         type: 'vector',
         url: 'https://tiles.openfreemap.org/planet',
         attribution: ATTRIBUTION,

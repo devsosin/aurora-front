@@ -1,0 +1,12 @@
+.loading {
+  position: absolute;
+  left: 24px;
+  bottom: 40px;
+  color: var(--ink2);
+}
+.bare {
+  padding: 8px 24px;
+  background: var(--bg);
+  color: var(--ink2);
+  font-size: 13px;
+}

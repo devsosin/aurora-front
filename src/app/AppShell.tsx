@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { Suspense, lazy, useCallback, useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { PREVIEW_COLOR, dayColor } from '../components/dayColor';
+import { MapLoading } from '../components/MapMessage';
 import { EMPTY_STAGE, MapStageContext } from '../components/mapStage';
 import { PanelContext, createPanel } from '../components/panel';
 import { ToastView } from '../components/ToastView';
@@ -123,8 +124,8 @@ export function AppShell(): ReactNode {
           </main>
           <div className={styles.map}>
             <CatchBoundary getResetKey={() => 'map'} errorComponent={MapUnavailable}>
-              <Suspense>
-                {showsMap && (
+              <Suspense fallback={<MapLoading />}>
+                {showsMap ? (
                   <MapView
                     stage={stage}
                     lines={lines}
@@ -134,6 +135,8 @@ export function AppShell(): ReactNode {
                     onOpen={(id) => void navigate(place(id))}
                     hrefOf={(id) => router.buildLocation(place(id)).href}
                   />
+                ) : (
+                  <MapLoading />
                 )}
               </Suspense>
             </CatchBoundary>
