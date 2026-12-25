@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
@@ -27,6 +27,11 @@ export function CityPage(): ReactNode {
 
   const cities = useQuery(citiesQuery);
   const picks = useInfiniteQuery(picksQuery(city, view, themes));
+  // The same request. While another list loads, the themes stay as they were instead of blinking.
+  const known = useInfiniteQuery({
+    ...picksQuery(city, view, themes),
+    placeholderData: keepPreviousData,
+  });
   const found = useQuery(searchQuery(city, q));
 
   const picked = useMemo(
@@ -64,7 +69,7 @@ export function CityPage(): ReactNode {
   const openViews = cities.data?.find((c) => c.city === city)?.views.filter((v) => v.open) ?? [];
   const line = q
     ? found.data && `‘${q}’ 검색 결과 ${found.data.length}곳`
-    : first?.view.open && summary(first.view, first.places.length, themes);
+    : first?.view.open && summary(first, themes);
 
   return (
     <>
@@ -85,6 +90,7 @@ export function CityPage(): ReactNode {
         </p>
         <ThemePicker
           chosen={themes}
+          counts={known.data?.pages[0]?.themes}
           onChange={(theme) => {
             show({ theme, view });
           }}

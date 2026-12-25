@@ -1,3 +1,5 @@
+import type { ThemeCount } from './api/types';
+
 /**
  * The themes that the API accepts (`THEMES` in aurora-back `src/services/theme.rs`): the key for
  * URLs, the name for the API, and a short label. In the order they are offered.
@@ -15,6 +17,15 @@ export const THEMES = [
 ] as const;
 
 export type ThemeKey = (typeof THEMES)[number]['key'];
+
+/**
+ * Themes that lead to a place, and the chosen ones: a change of the view must not take away the
+ * button that turns them off. Without counts it is not known which are empty.
+ */
+export const offeredThemes = (counts: ThemeCount[] = [], keys: readonly ThemeKey[] = []) => {
+  const empty = counts.filter((count) => count.placeCount === 0).map((count) => count.name);
+  return THEMES.filter(({ key, name }) => keys.includes(key) || !empty.includes(name));
+};
 
 const chosen = (keys: readonly string[]) => THEMES.filter((theme) => keys.includes(theme.key));
 
