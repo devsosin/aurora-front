@@ -28,7 +28,9 @@ it('knows the photos that have a credit, no more and no less', () => {
 it.each(entries)('credits photo %s completely, with a licence that allows it', (_, credit) => {
   expect(credit.author.trim()).not.toBe('');
   expect(credit.licence).toMatch(/^(CC0|Public domain|CC BY(-SA)? \d\.\d( [a-z]{2})?)$/);
-  expect(credit.source).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/);
+  expect(credit.source).toMatch(
+    /^https:\/\/(commons\.wikimedia\.org\/wiki\/File:|www\.flickr\.com\/photos\/[^/]+\/\d+\/$)/,
+  );
   expect(['크기 조정', '잘라 냄, 크기 조정']).toContain(credit.changes);
 });
 

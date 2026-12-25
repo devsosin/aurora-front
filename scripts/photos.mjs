@@ -21,6 +21,7 @@ const IDS = `${ROOT}src/components/photoIds.json`;
 
 const AURORA = { base: 'https://aurora.sosin.biz/v1', gapMs: 1050 };
 const COMMONS = { base: 'https://commons.wikimedia.org/w/api.php', gapMs: 50 };
+const FLICKR = 'https://www.flickr.com/';
 /** Commons asks every client to say what it is and where its code is. */
 const HEADERS = {
   'User-Agent': 'aurora-front-photos/1.0 (https://github.com/devsosin/aurora-front)',
@@ -387,7 +388,7 @@ async function done(cities) {
 
 /**
  * choices.json: { "<place ID>": 3 } for the third candidate, or { "file": "File:….jpg", "crop":
- * [left, top, width, height] } with the crop in parts of 1. null keeps the icon. The licence is read again from Commons.
+ * [left, top, width, height] } with the crop in parts of 1. "file" can be the page of a Flickr photo. null keeps the icon. The licence is read again from Commons.
  */
 async function add() {
   const found = readJson(`${WORK}found.json`, {});
@@ -407,17 +408,22 @@ async function add() {
   );
   for (let i = 0; i < todo.length; i += 50) {
     const batch = todo.slice(i, i + 50);
-    const { query } = await commons({
-      action: 'query',
-      titles: batch.map(({ title }) => title).join('|'),
-      ...FILE_PROPS,
-      iiurlwidth: '1920',
-    });
-    const files = query.pages.filter((page) => page.imageinfo).map(toFile);
+    const titles = batch.map(({ title }) => title);
+    const files = await Promise.all(titles.filter(isFlickr).map(flickrFile));
+    const onCommons = titles.filter((title) => !isFlickr(title)).join('|');
+    if (onCommons) {
+      const { query } = await commons({
+        action: 'query',
+        titles: onCommons,
+        ...FILE_PROPS,
+        iiurlwidth: '1920',
+      });
+      files.push(...query.pages.filter((page) => page.imageinfo).map(toFile));
+    }
     // While one photo is encoded, the next is on its way.
     const save = async ({ id, title, crop }) => {
       const file = files.find(({ source }) => isFrom(source, title));
-      if (!file) throw new Error(`${id}: Commons has no ${title}`);
+      if (!file) throw new Error(`${id}: not found: ${title}`);
       if (!FREE.test(file.licence) || !file.author) {
         throw new Error(`${id}: ${file.licence} ${title}`);
       }
@@ -438,7 +444,21 @@ async function add() {
 
 const isFrom = (source, title) =>
   source !== undefined &&
-  decodeURIComponent(source).endsWith(`/wiki/${title.replaceAll(' ', '_')}`);
+  (source === title || decodeURIComponent(source).endsWith(`/wiki/${title.replaceAll(' ', '_')}`));
+
+const isFlickr = (title) => title.startsWith(FLICKR);
+
+/** The photo of a Flickr page, with the licence Flickr states for it now. */
+async function flickrFile(page) {
+  const url = `${FLICKR}services/oembed?${new URLSearchParams({ format: 'json', url: page })}`;
+  const answer = await (await request(url, COMMONS.gapMs)).json();
+  return {
+    source: page,
+    author: answer.author_name,
+    licence: answer.license,
+    thumb: answer.url,
+  };
+}
 
 async function encode(id, original, crop) {
   let image = sharp(original).rotate();
