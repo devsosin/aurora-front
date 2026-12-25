@@ -1,0 +1,75 @@
+// Small and made up: no collected data in this public repository.
+import type {
+  City,
+  PickedPlace,
+  PicksPage,
+  PlaceDetail,
+  Reason,
+  View,
+  ViewStatus,
+} from '../lib/api/types';
+
+const VIEWS: View[] = ['top', 'first', 'parents', 'kids', 'couple', 'friends', 'solo', 'repeat'];
+
+export const status = (view: View, open = true): ViewStatus => ({
+  view,
+  open,
+  closedReason: open ? null : { code: 'NOT_ENOUGH_AUTHORS', message: '작성자가 적습니다.' },
+  authorCount: 40,
+  placeCount: 2,
+});
+
+export const city = (name: string, country: string, open: View[]): City => ({
+  city: name,
+  country,
+  lat: 1,
+  lng: 1,
+  articleCount: 50,
+  authorCount: 40,
+  placeCount: 30,
+  views: VIEWS.map((view) => status(view, open.includes(view))),
+});
+
+export const reason = (text: string, over: Partial<Reason> = {}): Reason => ({
+  text,
+  articleId: 1,
+  sourceUrl: 'https://blog.example/1',
+  companions: [],
+  ...over,
+});
+
+export const picked = (id: number, name: string, over: Partial<PickedPlace> = {}): PickedPlace => ({
+  id,
+  name,
+  category: '관광명소',
+  lat: 1 + id / 1000,
+  lng: 1,
+  authorCount: 12,
+  reason: reason(`${name}에 가는 이유.`),
+  companions: [],
+  ...over,
+});
+
+export const picks = (places: PickedPlace[], over: Partial<PicksPage> = {}): PicksPage => ({
+  city: '가상시',
+  view: status('top'),
+  places,
+  hasMore: false,
+  total: places.length,
+  ...over,
+});
+
+export const place = (over: Partial<PlaceDetail> = {}): PlaceDetail => ({
+  id: 9001,
+  name: '바람 언덕',
+  aliases: [],
+  category: '관광명소',
+  lat: 1,
+  lng: 1,
+  themes: [],
+  authorCount: 20,
+  inCity: null,
+  reasons: [reason('바람이 시원해요.')],
+  articles: [],
+  ...over,
+});

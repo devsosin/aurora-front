@@ -1,0 +1,111 @@
+.map {
+  position: absolute;
+  inset: 0;
+}
+.message {
+  position: absolute;
+  left: 24px;
+  bottom: 40px;
+  color: var(--ink2);
+}
+.pin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 92px;
+  color: var(--ink);
+  /* Not the font of the map library */
+  font:
+    600 12px/1.25 'Pretendard Variable',
+    Pretendard,
+    sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+.pin > * {
+  pointer-events: auto;
+}
+.photo {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  border: 2px solid var(--tile);
+  background: var(--tile) center / cover;
+  box-shadow: 0 1px 3px #0f1c1f40;
+  display: grid;
+  place-items: center;
+  color: var(--ink2);
+  position: relative;
+  transition: transform 0.16s var(--ease);
+}
+.name {
+  text-shadow:
+    0 0 3px var(--bg),
+    0 0 3px var(--bg),
+    0 0 2px var(--bg),
+    0 1px 2px var(--bg);
+  max-height: 30px;
+  overflow: hidden;
+}
+.dot {
+  width: auto;
+}
+.dot .name,
+.dot .photo svg {
+  display: none;
+}
+.dot .photo {
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+  background: var(--ink3) !important;
+  box-shadow: none;
+}
+/* A dot is small to look at, not to press. */
+.dot .photo::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.on {
+  z-index: 9 !important;
+}
+.on .photo {
+  transform: scale(1.18);
+  border-color: var(--accent);
+}
+.map :global(.maplibregl-ctrl-attrib) {
+  font:
+    11px/1.6 'Pretendard Variable',
+    Pretendard,
+    sans-serif;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  color: var(--ink2);
+}
+.map :global(.maplibregl-ctrl-attrib a) {
+  color: inherit;
+}
+.map :global(.maplibregl-ctrl-group) {
+  background: var(--bg);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.map :global(.maplibregl-ctrl-group button) {
+  width: 40px;
+  height: 40px;
+  border-color: var(--line);
+}
+:global(.dark) .map :global(.maplibregl-ctrl-icon) {
+  filter: invert(1);
+}
+@media (max-width: 899px) {
+  .map :global(.maplibregl-ctrl-top-left) {
+    display: none;
+  }
+  /* Above the round corners of the panel, which covers the edge of the map */
+  .map :global(.maplibregl-ctrl-bottom-left) {
+    bottom: 16px;
+  }
+}

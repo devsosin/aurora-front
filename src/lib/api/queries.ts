@@ -1,0 +1,53 @@
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import type { ThemeKey } from '../themes';
+import { themeNames } from '../themes';
+import { get } from './client';
+import type {
+  City,
+  Companion,
+  FoundPlace,
+  PicksPage,
+  PlaceDetail,
+  ReasonsPage,
+  View,
+} from './types';
+
+export const REASONS_PER_PAGE = 10;
+
+export const citiesQuery = queryOptions({
+  queryKey: ['cities'],
+  queryFn: ({ signal }) => get<City[]>('/v1/cities', {}, signal),
+});
+
+/** Page 0 is the chosen list, the pages after it have the other places. */
+export const picksQuery = (city: string, view: View, themes: ThemeKey[]) =>
+  infiniteQueryOptions({
+    queryKey: ['picks', city, view, themes],
+    queryFn: ({ pageParam, signal }) =>
+      get<PicksPage>(
+        `/v1/cities/${encodeURIComponent(city)}/picks`,
+        { view, themes: themeNames(themes), page: pageParam },
+        signal,
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (last, _pages, page) => (last.hasMore ? page + 1 : undefined),
+  });
+
+export const searchQuery = (city: string, name: string) =>
+  queryOptions({
+    queryKey: ['search', city, name],
+    queryFn: ({ signal }) => get<FoundPlace[]>('/v1/places/search', { name, city }, signal),
+    enabled: name !== '',
+  });
+
+export const placeQuery = (id: number, companion: Companion | undefined) =>
+  queryOptions({
+    queryKey: ['place', id, companion ?? null],
+    queryFn: ({ signal }) => get<PlaceDetail>(`/v1/places/${id}`, { companion }, signal),
+  });
+
+export const getReasons = (
+  id: number,
+  params: { companion?: Companion; page: number; pageSize: number },
+  signal: AbortSignal,
+) => get<ReasonsPage>(`/v1/places/${id}/reasons`, params, signal);

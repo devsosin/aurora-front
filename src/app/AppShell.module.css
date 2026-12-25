@@ -1,0 +1,105 @@
+.shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.header {
+  height: 60px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 32px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 18px;
+}
+.logo img {
+  border-radius: 50%;
+}
+.nav {
+  display: flex;
+  gap: 24px;
+  height: 100%;
+}
+.nav a {
+  display: flex;
+  align-items: center;
+  color: var(--ink2);
+  font-weight: 500;
+}
+.nav a[aria-current='page'] {
+  color: var(--ink);
+  box-shadow: inset 0 -2px var(--ink);
+}
+.scheme {
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--ink2);
+}
+.scheme:hover {
+  background: var(--up);
+}
+.main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.panel {
+  width: 408px;
+  flex: none;
+  overflow: hidden auto;
+  border-right: 1px solid var(--line);
+  background: var(--bg);
+}
+.panel:focus {
+  outline: none;
+}
+.map {
+  flex: 1;
+  position: relative;
+  background: var(--map);
+  /* Pins stay under the panel. */
+  isolation: isolate;
+  overflow: hidden;
+}
+@media (max-width: 899px) {
+  .header {
+    height: 56px;
+    padding: 0 12px 0 16px;
+    gap: 16px;
+  }
+  .nav {
+    gap: 16px;
+  }
+  .logo span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .main {
+    flex-direction: column-reverse;
+  }
+  .map {
+    flex: none;
+    height: 42dvh;
+  }
+  .panel {
+    width: 100%;
+    flex: 1;
+    border: 0;
+    border-radius: 16px 16px 0 0;
+    margin-top: -16px;
+    z-index: 1;
+    position: relative;
+  }
+}

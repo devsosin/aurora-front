@@ -1,0 +1,54 @@
+import type { RouterHistory } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { CitiesPage } from '../features/city/CitiesPage';
+import { CityPage } from '../features/city/CityPage';
+import { PlacePage } from '../features/place/PlacePage';
+import type { ListSearch } from '../lib/search';
+import { DEFAULT_CITY, parseSearch, stringifySearch, validateSearch } from '../lib/search';
+import { AppShell } from './AppShell';
+import { NotFoundPage } from './NotFoundPage';
+
+const rootRoute = createRootRoute({ component: AppShell, validateSearch });
+
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  beforeLoad: openDefaultCity,
+});
+const citiesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/cities',
+  component: CitiesPage,
+});
+const cityRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/city/$city',
+  component: CityPage,
+});
+const placeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/city/$city/place/$placeId',
+  component: PlacePage,
+});
+
+// Apart from the routes: a redirect knows all of them, so its type inside of one would be circular.
+function openDefaultCity({ search }: { search: ListSearch }): never {
+  throw redirect({ to: '/city/$city', params: { city: DEFAULT_CITY }, search, replace: true });
+}
+
+const routeTree = rootRoute.addChildren([indexRoute, citiesRoute, cityRoute, placeRoute]);
+
+export const createAppRouter = (history?: RouterHistory) =>
+  createRouter({
+    routeTree,
+    history,
+    parseSearch,
+    stringifySearch,
+    defaultNotFoundComponent: NotFoundPage,
+  });
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: ReturnType<typeof createAppRouter>;
+  }
+}

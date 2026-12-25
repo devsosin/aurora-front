@@ -1,0 +1,77 @@
+.hero {
+  width: calc(100% - 32px);
+  height: 240px;
+  border-radius: 12px;
+  margin: 0 16px;
+}
+.head {
+  padding: 0 24px;
+}
+.credit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.meta {
+  color: var(--ink3);
+  font-size: 13px;
+}
+.lead {
+  font-size: 18px;
+  line-height: 1.55;
+  font-weight: 500;
+  margin-top: 8px;
+}
+.action {
+  margin-top: 12px;
+}
+.warning {
+  margin: 20px 24px 0;
+  padding: 14px 16px 6px;
+  border-radius: 12px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.warning h2 {
+  font-size: 15px;
+}
+.warning a {
+  color: inherit;
+}
+.section {
+  padding: 24px 24px 0;
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.section:last-child {
+  padding-bottom: 40px;
+}
+.section h2 {
+  margin-bottom: 8px;
+}
+.companion {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
+.often {
+  color: var(--ink);
+  font-weight: 600;
+}
+.quotes li {
+  padding: 8px 0;
+}
+.more {
+  margin-top: 8px;
+}
+.nearby {
+  margin: 0 -24px;
+}
+@media (max-width: 899px) {
+  /* The reason must be in sight without scrolling. */
+  .hero {
+    height: 168px;
+  }
+}

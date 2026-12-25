@@ -1,0 +1,48 @@
+.row {
+  transition: background-color 0.15s var(--ease);
+}
+.row:hover,
+.on {
+  background: var(--up);
+}
+.link {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 0 16px;
+  padding: 12px 24px;
+}
+.link:focus-visible {
+  outline-offset: -2px;
+}
+.thumb {
+  width: 80px;
+  height: 80px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--up);
+  color: var(--ink3);
+}
+.row:hover .thumb,
+.on .thumb {
+  background-color: var(--bg);
+}
+.name {
+  display: block;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.reason {
+  display: block;
+  color: var(--ink2);
+  font-size: 14px;
+  line-height: 1.5;
+  margin-top: 2px;
+}
+.meta {
+  display: block;
+  color: var(--ink3);
+  font-size: 13px;
+  margin-top: 4px;
+}

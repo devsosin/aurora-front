@@ -1,0 +1,67 @@
+import type { ReactNode } from 'react';
+
+const SHAPES = {
+  back: <path d="m15 18-6-6 6-6" />,
+  down: <path d="m6 9 6 6 6-6" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m21 21-4.3-4.3" />
+    </>
+  ),
+  moon: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </>
+  ),
+  food: <path d="M4 3v6a3 3 0 0 0 6 0V3M7 3v18M19 21V3c-2.5 1-4 4-4 7v3h4" />,
+  cafe: (
+    <path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5ZM16 10h2a2.5 2.5 0 0 1 0 5h-2M8 3v2M12 3v2" />
+  ),
+  shop: <path d="M5 8h14l1 13H4ZM9 11V7a3 3 0 0 1 6 0v4" />,
+  transit: (
+    <>
+      <rect x="5" y="3" width="14" height="14" rx="3" />
+      <path d="M5 11h14M8 21l2-4M16 21l-2-4" />
+    </>
+  ),
+  sight: <path d="M3 21h18M5 21V10M19 21V10M9.5 21V10M14.5 21V10M3 10l9-6 9 6Z" />,
+  place: (
+    <>
+      <path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11Z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </>
+  ),
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof SHAPES;
+
+const CATEGORY_ICON: Record<string, IconName> = {
+  식당: 'food',
+  카페: 'cafe',
+  쇼핑몰: 'shop',
+  교통시설: 'transit',
+  관광명소: 'sight',
+};
+
+export const categoryIcon = (category: string): IconName => CATEGORY_ICON[category] ?? 'place';
+
+export function Icon({ name }: { name: IconName }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {SHAPES[name]}
+    </svg>
+  );
+}
