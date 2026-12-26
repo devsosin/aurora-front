@@ -186,7 +186,7 @@ it('has one section per season, with the lines it comes from', async () => {
   const winter = screen.getByRole('heading', { name: '겨울에 간다면' })
     .parentElement as HTMLElement;
   expect(winter).toHaveTextContent(
-    '여행자 3명이 크리스마스 마켓, 2명이 겨울 일루미네이션 이야기를 남겼어요. 일정은 해마다 다르니 가기 전에 확인하세요.',
+    '여행자 3명이 크리스마스 마켓, 2명이 겨울 일루미네이션 이야기를 남겼어요. 행사 기간은 해마다 다르니 가기 전에 확인하세요.',
   );
   expect(within(winter).getAllByRole('listitem')).toHaveLength(2);
   expect(within(winter).getByRole('link', { name: '아이와 간 후기 보기' })).toHaveAttribute(

@@ -35,12 +35,12 @@ export const seasonName = (key: string) => LABELS[key]?.name ?? key;
 /** Always ends with "곳". */
 export const seasonPlaces = (key: string) => LABELS[key]?.places ?? `${key} 즐기기 좋은 곳`;
 
-/** One line: "3명이 벚꽃 이야기를 남김", or "크리스마스 마켓 3명, 겨울 일루미네이션 2명". */
+/** One line: "3명이 벚꽃 이야기를 남겼어요", or "크리스마스 마켓 3명, 겨울 일루미네이션 2명". */
 export function seasonLine(seasons: SeasonLabel[]) {
   const [first] = seasons;
   if (!first) return '';
   if (seasons.length === 1) {
-    return `${first.authorCount}명이 ${seasonName(seasonKey(first))} 이야기를 남김`;
+    return `${first.authorCount}명이 ${seasonName(seasonKey(first))} 이야기를 남겼어요`;
   }
   return seasons
     .map((label) => `${seasonName(seasonKey(label))} ${label.authorCount}명`)
@@ -51,7 +51,7 @@ export function seasonLine(seasons: SeasonLabel[]) {
 const NOTES: [RegExp, string][] = [
   [/벚꽃/, '개화 시기는 해마다 다르니 가기 전에 확인하세요.'],
   [/단풍/, '단풍 시기는 해마다 다르니 가기 전에 확인하세요.'],
-  [/일루미네이션|마켓|불꽃놀이|축제/, '일정은 해마다 다르니 가기 전에 확인하세요.'],
+  [/일루미네이션|마켓|불꽃놀이|축제/, '행사 기간은 해마다 다르니 가기 전에 확인하세요.'],
   [/망고/, '제철이 아니면 냉동 망고가 나올 수 있어요.'],
 ];
 const OTHER_NOTE = '시기는 해마다 다르니 가기 전에 확인하세요.';
