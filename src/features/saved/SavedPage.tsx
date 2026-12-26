@@ -24,7 +24,7 @@ export function SavedPage(): ReactNode {
     preview: shown?.stops,
     frame: `saved|${city}|${(shown && shownId?.moved) ?? ''}`,
   });
-  usePageTitle('저장한 곳');
+  usePageTitle('저장한 장소와 코스');
   usePanelPage(`saved|${city}`, true);
 
   const cities = [...new Set([city, ...places.map((p) => p.city), ...routes.map((r) => r.city)])]
@@ -39,11 +39,11 @@ export function SavedPage(): ReactNode {
   return (
     <>
       <div className={styles.head}>
-        <h1 tabIndex={-1}>저장한 곳</h1>
+        <h1 tabIndex={-1}>저장한 장소와 코스</h1>
         <p>
           {cities.length > 0
-            ? `장소 ${places.length}곳, 경로 ${routes.length}개`
-            : '장소나 경로에서 저장을 누르면 여기에 모여요.'}
+            ? `장소 ${places.length}곳, 여행 코스 ${routes.length}개`
+            : '장소나 여행 코스를 저장하면 여기에 모여요.'}
         </p>
       </div>
       {cities.map((group) => (

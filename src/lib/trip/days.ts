@@ -83,5 +83,5 @@ export function splitHint(day: PlacePin[]): string | null {
     : isFar
       ? `하루에 ${day.length}곳은 많고 거리도 멀어요.`
       : `하루에 ${day.length}곳은 많아요.`;
-  return `${cause} 중간에서 날을 나눠 보세요.`;
+  return `${cause} 이틀로 나눠 보세요.`;
 }

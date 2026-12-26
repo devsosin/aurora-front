@@ -43,7 +43,7 @@ it('puts the places of a season on top, each once, and back', async () => {
   const group = within(await screen.findByRole('group', { name: '특별 시즌' }));
   expect(group.getAllByRole('button').map((b) => b.textContent)).toEqual(['벚꽃 2곳', '단풍 3곳']);
   expect(listed()).toEqual(ALL);
-  expect(screen.getByText('4명이 단풍 이야기를 남김')).toBeVisible();
+  expect(screen.getByText('4명이 단풍 이야기를 남겼어요')).toBeVisible();
 
   (await button('벚꽃 2곳')).focus();
   await user.keyboard('{Enter}');
@@ -144,7 +144,7 @@ it.each([
   expect(await screen.findByText('탑에 가는 이유')).toBeVisible();
   expect(listed()).toEqual(['탑', '강']);
   expect(screen.queryByText('특별 시즌')).not.toBeInTheDocument();
-  expect(screen.queryByText(/이야기를 남김/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/이야기를 남겼어요/)).not.toBeInTheDocument();
 });
 
 it.each([

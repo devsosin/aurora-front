@@ -8,9 +8,9 @@ import type { ListSearch } from '../../lib/search';
 import { placesInSeason, seasonKey, seasonNote, seasonPlaces } from '../../lib/seasons';
 import type { ThemeKey } from '../../lib/themes';
 import { themeLabel } from '../../lib/themes';
-import { VIEW_LABEL, placeMeta } from '../../lib/words';
+import { placeMeta } from '../../lib/words';
 import styles from './city.module.css';
-import { emptyTitle } from './summary';
+import { closedTitle, emptyTitle } from './summary';
 
 interface PickedListProps {
   city: string;
@@ -47,7 +47,7 @@ export function PickedList({ city, view, themes, season, onChange }: PickedListP
   if (!chosen.view.open) {
     return (
       <Notice
-        title={`${city}에는 ${VIEW_LABEL[view]} 보기가 아직 없어요`}
+        title={closedTitle(city, view)}
         actions={
           view !== 'top' && (
             <Button
@@ -55,12 +55,12 @@ export function PickedList({ city, view, themes, season, onChange }: PickedListP
                 onChange({ theme: themes });
               }}
             >
-              추천 보기
+              추천 탭에서 보기
             </Button>
           )
         }
       >
-        다녀온 글이 더 모이면 열려요.
+        후기가 더 모이면 볼 수 있어요.
       </Notice>
     );
   }
@@ -115,7 +115,7 @@ export function PickedList({ city, view, themes, season, onChange }: PickedListP
                     onChange({ theme: themes });
                   }}
                 >
-                  추천에서 보기
+                  추천 탭에서 보기
                 </Button>
               )}
               <Button
@@ -129,7 +129,7 @@ export function PickedList({ city, view, themes, season, onChange }: PickedListP
           }
         >
           {chosen.total > 0
-            ? '대신 이 테마의 글에 나온 곳을 아래에 모았어요.'
+            ? '대신 이 테마의 후기에 나온 곳을 아래에 모았어요.'
             : '다른 테마를 골라 보세요.'}
         </Notice>
       ) : (
@@ -142,7 +142,7 @@ export function PickedList({ city, view, themes, season, onChange }: PickedListP
                   onChange({ theme: themes });
                 }}
               >
-                추천에서 {label} 장소 보기
+                추천 탭에서 &apos;{label}&apos; 더 보기
               </Button>
             </div>
           )}
@@ -151,7 +151,9 @@ export function PickedList({ city, view, themes, season, onChange }: PickedListP
       {othersRest.length > 0 && (
         <>
           {/* These pages are looser: one article with the theme is enough. */}
-          {themes.length > 0 && <h2 className={styles.group}>{label} 글에 나온 다른 곳</h2>}
+          {themes.length > 0 && (
+            <h2 className={styles.group}>&apos;{label}&apos; 후기에 나온 다른 곳</h2>
+          )}
           <ul>{rows(othersRest)}</ul>
         </>
       )}
@@ -170,8 +172,8 @@ export function PickedList({ city, view, themes, season, onChange }: PickedListP
       )}
       <p className={styles.foot}>
         {themes.length > 0
-          ? `${label} 글에 나온 곳까지 모두 ${chosen.total}곳이에요.`
-          : `${city}에는 모두 ${chosen.total}곳이 있어요. 자주 찾는 곳부터 보여 드려요.`}
+          ? `'${label}' 후기에 나온 곳까지 모두 ${chosen.total}곳이에요.`
+          : `${city} 장소 ${chosen.total}곳을 많이 찾는 순서로 보여 드려요.`}
       </p>
     </>
   );

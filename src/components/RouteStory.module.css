@@ -48,6 +48,11 @@
 }
 .actions {
   display: grid;
-  grid-template-columns: 1fr 1fr 44px;
+  grid-template-columns: auto 1fr 44px;
   gap: 8px;
+}
+/* Two long names side by side on a phone */
+.actions > * {
+  padding: 0 8px;
+  white-space: nowrap;
 }

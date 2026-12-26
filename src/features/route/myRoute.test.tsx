@@ -11,7 +11,7 @@ const API = {
 };
 const press = (name: string) => screen.findByRole('button', { name });
 /** The card is always in the page: only CSS hides it. */
-const card = () => within(screen.getByRole('complementary', { name: '내 경로' }));
+const card = () => within(screen.getByRole('complementary', { name: '내 일정' }));
 const names = () =>
   card()
     .getAllByRole('link')
@@ -21,12 +21,12 @@ const names = () =>
 it('adds from the list, and removes with a way back', async () => {
   mockApi(API);
   const { user } = renderApp('/city/가상시');
-  await user.click(await press('탑 경로에 담기'));
+  await user.click(await press('탑 일정에 담기'));
   expect(screen.getByText('1일차에 담았어요')).toBeVisible();
-  await user.click(await press('공원 경로에 담기'));
+  await user.click(await press('공원 일정에 담기'));
   expect(names()).toEqual(['탑', '공원']);
   expect(card().getByText('1일, 2곳')).toBeVisible();
-  expect(screen.getByRole('link', { name: '내 경로 2' })).toBeVisible();
+  expect(screen.getByRole('link', { name: '내 일정 2' })).toBeVisible();
 
   await user.click(await press('탑 빼기'));
   expect(names()).toEqual(['공원']);
@@ -37,8 +37,8 @@ it('adds from the list, and removes with a way back', async () => {
 it('moves places across days and keeps the focus on the button', async () => {
   mockApi(API);
   const { user } = renderApp('/city/가상시');
-  for (const name of ['탑', '공원', '시장']) await user.click(await press(`${name} 경로에 담기`));
-  await user.click(await press('탑까지 하루로 나누기'));
+  for (const name of ['탑', '공원', '시장']) await user.click(await press(`${name} 일정에 담기`));
+  await user.click(await press('탑 다음부터 다음 날로 나누기'));
   expect(card().getByText('2일, 3곳')).toBeVisible();
 
   await user.click(await press('공원 앞으로'));
@@ -57,11 +57,11 @@ it('moves places across days and keeps the focus on the button', async () => {
 it('has the route of each city, also after a reload', async () => {
   mockApi(API);
   const { user } = renderApp('/city/가상시/place/9001');
-  await user.click(await press('경로에 담기'));
-  expect(await press('경로에 담았어요')).toHaveAttribute('aria-pressed', 'true');
+  await user.click(await press('일정에 담기'));
+  expect(await press('일정에 담았어요')).toHaveAttribute('aria-pressed', 'true');
   window.dispatchEvent(new StorageEvent('storage')); // Reads the storage again.
   expect(names()).toEqual(['바람 언덕']);
-  expect(screen.getByRole('link', { name: '내 경로 1' })).toBeVisible();
+  expect(screen.getByRole('link', { name: '내 일정 1' })).toBeVisible();
 });
 
 it('says so when the browser keeps nothing', async () => {
@@ -70,7 +70,7 @@ it('says so when the browser keeps nothing', async () => {
   });
   mockApi(API);
   const { user } = renderApp('/city/가상시');
-  await user.click(await press('탑 경로에 담기'));
+  await user.click(await press('탑 일정에 담기'));
   expect(screen.getByText(/이 브라우저에 저장하지 못했어요/)).toBeVisible();
   expect(names()).toEqual(['탑']);
 });
@@ -78,7 +78,7 @@ it('says so when the browser keeps nothing', async () => {
 it('leads on from an empty route', async () => {
   mockApi(API);
   renderApp('/city/가상시/my-route');
-  expect(await screen.findByRole('heading', { name: '내 경로' })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: '내 일정' })).toBeVisible();
   expect(screen.getByRole('link', { name: '장소 고르기' })).toHaveAttribute(
     'href',
     encodeURI('/city/가상시'),

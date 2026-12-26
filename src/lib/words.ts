@@ -38,14 +38,14 @@ export const categoryLabel = (category: string) => CATEGORY_LABEL[category] ?? c
 
 export const placeMeta = (category: string, authorCount: number) =>
   authorCount > 0
-    ? `${categoryLabel(category)}, ${authorCount}명이 다녀감`
+    ? `${categoryLabel(category)}, ${authorCount}명이 다녀왔어요`
     : categoryLabel(category);
 
 /** Lines come with or without a full stop: show all without. */
 export const line = (text: string) => text.trim().replace(/\.$/, '');
 
-/** "아이와 간 글 보기", of the companion one looks for when the article has several. */
+/** "아이와 간 후기 보기", of the companion one looks for when the article has several. */
 export const sourceLabel = (reason: Pick<Reason, 'companions'>, wanted?: Companion) => {
   const who = wanted && reason.companions.includes(wanted) ? wanted : reason.companions[0];
-  return who ? `${WITH[who]} 간 글 보기` : '블로그 글 보기';
+  return who ? `${WITH[who]} 간 후기 보기` : '블로그 후기 보기';
 };

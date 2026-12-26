@@ -28,14 +28,14 @@ export function buildQuestion(city: string, trip: Trip) {
     companion && `${WITH[companion]} 가요.`,
   ];
   return [
-    `${intro.filter(Boolean).join(' ')}\n아래 경로를 웹에서 검색해 확인해 주세요.`,
+    `${intro.filter(Boolean).join(' ')}\n아래 일정을 웹에서 검색해 점검해 주세요.`,
     ...route,
     ...(items.length ? [`확인할 것\n${items.map((item) => `- ${item.label}`).join('\n')}`] : []),
     `지켜 주세요
 - 공식 사이트를 먼저 보고, 확인한 날짜와 출처 링크를 적어 주세요.
 - 확인하지 못한 것은 추측하지 말고 "확인 못 함"이라고 적어 주세요.
 - 순서를 바꾸는 편이 나으면 이유와 함께 제안만 해 주세요.
-- 답은 장소마다 한 줄로, 줄 앞에 번호를 붙여 주세요. 예: [1] 내용`,
+- 답변은 장소마다 한 줄로 쓰고, 줄 앞에 장소 번호를 붙여 주세요. 예: [1] 내용`,
   ].join('\n\n');
 }
 

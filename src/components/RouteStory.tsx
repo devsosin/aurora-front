@@ -75,9 +75,9 @@ export function RouteStory({ route, wanted, shown, onShow }: RouteStoryProps) {
             });
           }}
         >
-          이 경로로 시작
+          내 일정으로 가져오기
         </Button>
-        <ButtonLink href={route.sourceUrl}>원문 보기</ButtonLink>
+        <ButtonLink href={route.sourceUrl}>블로그 후기 보기</ButtonLink>
         <SaveButton
           name={title}
           saved={isSaved}

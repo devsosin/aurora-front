@@ -22,7 +22,7 @@ export function RouteCard({ city, search, onRoutes }: RouteCardProps) {
   return (
     <>
       <div className={styles.cardHead}>
-        <h2>내 경로</h2>
+        <h2>내 일정</h2>
         <span>{isEmpty ? '비어 있어요' : countLabel(days)}</span>
         {!isEmpty && <ShareButton city={city} />}
       </div>
@@ -42,7 +42,7 @@ export function RouteCard({ city, search, onRoutes }: RouteCardProps) {
               params={{ city }}
               search={toRoutesSearch(search)}
             >
-              다녀온 경로 보기
+              여행 코스 보기
             </Link>
           ) : (
             <Link
@@ -51,7 +51,7 @@ export function RouteCard({ city, search, onRoutes }: RouteCardProps) {
               params={{ city }}
               search={search}
             >
-              AI로 확인하기
+              AI로 일정 점검하기
             </Link>
           )}
         </div>

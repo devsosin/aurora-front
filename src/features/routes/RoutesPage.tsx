@@ -55,7 +55,7 @@ export function RoutesPage(): ReactNode {
     frame: ['routes', filter, shown.filter === filter ? shown.moved : 0].join('|'),
     whole: true,
   });
-  usePageTitle(`${city} 다녀온 경로`);
+  usePageTitle(`${city} 여행 코스`);
   usePanelPage(`routes|${city}`, true);
 
   const show = (change: ListSearch) =>
@@ -69,8 +69,8 @@ export function RoutesPage(): ReactNode {
   return (
     <>
       <div className={styles.head}>
-        <h1 tabIndex={-1}>다녀온 사람의 순서로 시작하기</h1>
-        <p>블로그 글에 적힌 방문 순서예요. 가져온 뒤 빼고, 바꾸고, 날을 나누세요.</p>
+        <h1 tabIndex={-1}>다른 여행자의 코스 둘러보기</h1>
+        <p>블로그 후기에 나온 방문 순서예요. 내 일정으로 가져와 자유롭게 바꿔 보세요.</p>
       </div>
       <div className={tabs} role="group" aria-label="동행">
         {[[undefined, '전체'] as const, ...COMPANIONS].map(([key, label]) => (
@@ -119,15 +119,19 @@ export function RoutesPage(): ReactNode {
         </select>
       </div>
       {isNotFound(pages.error) ? (
-        <Notice title={`${city}의 경로는 아직 없어요`}>장소를 직접 골라 담아 보세요.</Notice>
+        <Notice title={`${city} 여행 코스는 아직 없어요`}>
+          장소를 직접 골라 일정에 담아 보세요.
+        </Notice>
       ) : pages.isError && !data ? (
-        <LoadError what="경로를" onRetry={() => void pages.refetch()} />
+        <LoadError what="코스를" onRetry={() => void pages.refetch()} />
       ) : !data || looksOn ? (
         <LoadingRows count={3} />
       ) : (
         <>
           {matching.length === 0 && !isFetchNextPageError && (
-            <Notice title="조건에 맞는 경로가 아직 없어요">동행, 테마나 기간을 바꿔 보세요.</Notice>
+            <Notice title="조건에 맞는 코스가 아직 없어요">
+              동행이나 테마, 기간을 바꿔 보세요.
+            </Notice>
           )}
           {matching.map((route) => (
             <RouteStory
@@ -145,7 +149,7 @@ export function RoutesPage(): ReactNode {
             />
           ))}
           {isFetchNextPageError ? (
-            <LoadError what="다음 경로를" onRetry={() => void fetchNextPage()} />
+            <LoadError what="다음 코스를" onRetry={() => void fetchNextPage()} />
           ) : (
             hasNextPage && (
               <div className={styles.more}>

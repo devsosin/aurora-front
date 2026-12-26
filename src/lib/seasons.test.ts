@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { label } from '../test/seasons';
 import { bySeason, seasonLine, seasonName, seasonNote, seasonPlaces } from './seasons';
 
-const SCHEDULE = '일정은 해마다 다르니 가기 전에 확인하세요.';
+const SCHEDULE = '행사 기간은 해마다 다르니 가기 전에 확인하세요.';
 const ICE = '제철이 아니면 냉동 망고가 나올 수 있어요.';
 
 it.each([
@@ -25,7 +25,7 @@ it.each([
 
 it('says the labels of a place in one line', () => {
   expect(seasonLine([])).toBe('');
-  expect(seasonLine([label('봄', '벚꽃', 3)])).toBe('3명이 벚꽃 이야기를 남김');
+  expect(seasonLine([label('봄', '벚꽃', 3)])).toBe('3명이 벚꽃 이야기를 남겼어요');
   expect(seasonLine([label('겨울', '크리스마스 마켓', 3), label('겨울', '일루미네이션', 2)])).toBe(
     '크리스마스 마켓 3명, 겨울 일루미네이션 2명',
   );

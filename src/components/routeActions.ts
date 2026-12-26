@@ -11,7 +11,7 @@ import { getTrips, tripOf, updateTrip, updateTrips } from '../lib/trip/store';
 import type { SavedPlace, TravellerRoute, Trip } from '../lib/trip/types';
 import { hideToast, showToast } from './toast';
 
-const NOT_KEPT = '이 브라우저에 저장하지 못했어요. 창을 닫으면 사라져요';
+const NOT_KEPT = '이 브라우저에 저장하지 못했어요. 창을 닫으면 사라져요.';
 
 /** Changes the route of a city, says so, and offers to undo it. */
 function changeRoute(city: string, change: Partial<Trip>, text: string) {
@@ -27,7 +27,7 @@ const daysOf = (city: string) => tripOf(getTrips(), city).days;
 export function togglePlace(city: string, place: PlacePin) {
   const days = daysOf(city);
   if (hasPlace(days, place.id)) {
-    changeRoute(city, { days: removePlace(days, place.id) }, '경로에서 뺐어요');
+    changeRoute(city, { days: removePlace(days, place.id) }, '일정에서 뺐어요');
   } else {
     const next = addPlace(days, place);
     changeRoute(city, { days: next }, `${next.length}일차에 담았어요`);
@@ -35,7 +35,7 @@ export function togglePlace(city: string, place: PlacePin) {
 }
 
 export function removeFromRoute(city: string, place: PlacePin) {
-  changeRoute(city, { days: removePlace(daysOf(city), place.id) }, `${place.name} 뺐어요`);
+  changeRoute(city, { days: removePlace(daysOf(city), place.id) }, '일정에서 뺐어요');
 }
 
 /** The opposite button undoes it, so there is no toast, and an older one would undo too much. */
@@ -45,7 +45,7 @@ export function moveInRoute(city: string, id: number, step: -1 | 1) {
 }
 
 export function splitRoute(city: string, day: number, last: number) {
-  changeRoute(city, { days: splitDay(daysOf(city), day, last) }, '하루를 나눴어요');
+  changeRoute(city, { days: splitDay(daysOf(city), day, last) }, '이틀로 나눴어요');
 }
 
 export function joinRoute(city: string, day: number) {
@@ -55,7 +55,7 @@ export function joinRoute(city: string, day: number) {
 /** All in one day: the post does not say where a day ends. */
 export function startFrom(city: string, route: TravellerRoute, companion?: Companion) {
   const change = { days: [route.stops], companion: companion ?? route.companions[0] ?? null };
-  changeRoute(city, change, '경로를 가져왔어요');
+  changeRoute(city, change, '코스를 내 일정으로 가져왔어요');
 }
 
 /** Takes the place of the user's own route: ask before, when there is one. */
@@ -64,7 +64,7 @@ export function importRoute(
   { days, notes, date }: Pick<Trip, 'days' | 'notes' | 'date'>,
 ) {
   const change = { days, notes, companion: null, answer: '', asked: [], ...(date && { date }) };
-  changeRoute(city, change, '경로를 가져왔어요');
+  changeRoute(city, change, '일정을 가져왔어요');
 }
 
 export function addNotes(city: string, notes: Record<string, string>) {
@@ -72,7 +72,7 @@ export function addNotes(city: string, notes: Record<string, string>) {
   changeRoute(
     city,
     { notes: { ...old, ...notes } },
-    `메모 ${Object.keys(notes).length}개를 남겼어요`,
+    `메모 ${Object.keys(notes).length}개를 저장했어요`,
   );
 }
 

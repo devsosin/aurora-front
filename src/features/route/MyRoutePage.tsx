@@ -19,14 +19,14 @@ export function MyRoutePage(): ReactNode {
   const { days } = useTrip(city);
   const places = useMemo(() => days.flat(), [days]);
   useShowOnMap({ places, frame: `my-route|${city}`, whole: true });
-  usePageTitle('내 경로');
+  usePageTitle('내 일정');
   usePanelPage(`my-route|${city}`);
 
   const isEmpty = days.length === 0;
   return (
     <div className={styles.page}>
       <div className={styles.pageHead}>
-        <h1 tabIndex={-1}>내 경로</h1>
+        <h1 tabIndex={-1}>내 일정</h1>
         {!isEmpty && <ShareButton city={city} />}
       </div>
       <p className={styles.summary}>{isEmpty ? EMPTY_TEXT : countLabel(days)}</p>
@@ -38,7 +38,7 @@ export function MyRoutePage(): ReactNode {
           </Link>
         ) : (
           <Link className={primaryButton} to="/city/$city/check" params={{ city }} search={search}>
-            AI로 확인하기
+            AI로 일정 점검하기
           </Link>
         )}
         <Link
@@ -47,7 +47,7 @@ export function MyRoutePage(): ReactNode {
           params={{ city }}
           search={toRoutesSearch(search)}
         >
-          다녀온 경로
+          여행 코스 보기
         </Link>
       </div>
     </div>

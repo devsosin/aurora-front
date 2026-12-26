@@ -29,11 +29,11 @@ it('shows the reason, companions, nearby places and a Naver search', async () =>
   renderApp(URL_9001);
 
   expect(await screen.findByText('바람이 시원해요')).toBeVisible();
-  expect(screen.getByText('명소, 17명이 다녀감')).toBeVisible();
+  expect(screen.getByText('명소, 17명이 다녀왔어요')).toBeVisible();
   expect(
-    screen.getByRole('heading', { name: '부모님과 간 글에 평균보다 1.4배 자주 나와요' }),
+    screen.getByRole('heading', { name: '부모님과 간 후기에 평균보다 1.4배 자주 나와요' }),
   ).toBeVisible();
-  expect(screen.getByRole('link', { name: '블로그 글 보기' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: '블로그 후기 보기' })).toHaveAttribute(
     'href',
     'https://blog.example/1',
   );
@@ -181,15 +181,15 @@ it('has one section per season, with the lines it comes from', async () => {
 
   const spring = (await screen.findByRole('heading', { name: '봄에 간다면' })).parentElement;
   expect(spring).toHaveTextContent(
-    '글쓴이 1명이 벚꽃 이야기를 남겼어요. 개화 시기는 해마다 다르니',
+    '여행자 1명이 벚꽃 이야기를 남겼어요. 개화 시기는 해마다 다르니',
   );
   const winter = screen.getByRole('heading', { name: '겨울에 간다면' })
     .parentElement as HTMLElement;
   expect(winter).toHaveTextContent(
-    '글쓴이 3명이 크리스마스 마켓, 2명이 겨울 일루미네이션 이야기를 남겼어요. 일정은 해마다 다르니 가기 전에 확인하세요.',
+    '여행자 3명이 크리스마스 마켓, 2명이 겨울 일루미네이션 이야기를 남겼어요. 행사 기간은 해마다 다르니 가기 전에 확인하세요.',
   );
   expect(within(winter).getAllByRole('listitem')).toHaveLength(2);
-  expect(within(winter).getByRole('link', { name: '아이와 간 글 보기' })).toHaveAttribute(
+  expect(within(winter).getByRole('link', { name: '아이와 간 후기 보기' })).toHaveAttribute(
     'href',
     market.sourceUrl,
   );

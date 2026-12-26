@@ -26,7 +26,7 @@ export function ThemePicker({ chosen, counts, onChange }: ThemePickerProps) {
   return (
     <section className={styles.themes} aria-labelledby="themes">
       <h2 id="themes">
-        무엇을 하고 싶어요?<span>여러 개 골라도 돼요</span>
+        무엇을 하고 싶으세요?<span>여러 개 골라도 돼요</span>
       </h2>
       <div className={styles.themeList} role="group" aria-labelledby="themes">
         <button
