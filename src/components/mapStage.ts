@@ -5,7 +5,7 @@ import type { PlacePin } from '../lib/api/types';
 export interface Stage {
   /** The most important first: they keep their photo when pins are crowded */
   places: PlacePin[];
-  /** So many of them, from the first on, win over the route too and are always in sight */
+  /** So many of them, from the first on, win over the route too, and the map fits them alone */
   lead: number;
   /** The place whose page is open */
   selectedId: number | null;

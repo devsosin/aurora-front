@@ -35,7 +35,7 @@ const listed = () =>
         element?.matches('h2:not(#themes), li a > span:last-child > span:first-child') ?? false,
     )
     .map((element) => element.textContent);
-const ALL = ['니시키 시장', '헤이안 신사', '에이칸도'];
+const ALL = ['니시키 시장', '기요미즈데라', '헤이안 신사', '에이칸도'];
 
 it('puts the places of a season on top, each once, and back', async () => {
   api();
@@ -43,7 +43,7 @@ it('puts the places of a season on top, each once, and back', async () => {
   const group = within(await screen.findByRole('group', { name: '때를 맞추면' }));
   expect(group.getAllByRole('button').map((b) => b.textContent)).toEqual([
     '봄 벚꽃 2곳',
-    '가을 단풍 2곳',
+    '가을 단풍 3곳',
   ]);
   expect(listed()).toEqual(ALL);
   expect(screen.getByText('가을 단풍, 4명이 이야기함')).toBeVisible();
@@ -59,6 +59,7 @@ it('puts the places of a season on top, each once, and back', async () => {
     '헤이안 신사',
     '이어서, 많이 찾은 순서',
     '니시키 시장',
+    '기요미즈데라',
     '에이칸도',
   ];
   expect(listed()).toEqual(inSpring);
@@ -84,6 +85,7 @@ it('keeps the season with a theme, which narrows both groups', async () => {
     expect(listed()).toEqual([
       '가을 단풍에 맞춰 가면 좋은 곳',
       '에이칸도',
+      '기요미즈데라',
       '도후쿠지',
       '이어서, 다른 야경 장소',
       '헤이안 신사',
@@ -95,7 +97,7 @@ it('can turn a season off that has no place with the theme', async () => {
   api();
   const { user, url } = renderApp('/city/교토?theme=night&season=봄 벚꽃');
   expect(await screen.findByText('야경 장소 중에는 봄 벚꽃에 맞춰 갈 곳이 없어요.')).toBeVisible();
-  expect(listed()).toEqual(['헤이안 신사', '에이칸도']);
+  expect(listed()).toEqual(['기요미즈데라', '헤이안 신사', '에이칸도']);
   await user.click(await button('봄 벚꽃 0곳'));
   expect(url()).toBe('/city/교토?theme=night');
   expect(screen.queryByRole('button', { name: /벚꽃/ })).not.toBeInTheDocument();
@@ -121,7 +123,7 @@ it('comes back to the same list from a place', async () => {
   await waitFor(() => {
     expect(new URL(url(), 'http://test').searchParams.get('season')).toBe('가을 단풍');
   });
-  expect(await button('가을 단풍 2곳')).toHaveAttribute('aria-pressed', 'true');
+  expect(await button('가을 단풍 3곳')).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('shows several labels of a place in one line', async () => {

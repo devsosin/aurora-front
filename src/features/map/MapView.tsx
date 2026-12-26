@@ -28,6 +28,9 @@ import { ROUTE_SOURCE, TILE_SOURCE, mapStyle } from './style';
 setWorkerUrl(workerUrl);
 
 const PLACE_ZOOM = 12.6;
+/** Closest that the map moves for a list, and for several places that lead it: they need the room */
+const LIST_ZOOM = 14;
+const LEAD_ZOOM = 16;
 const MOVE_MS = 600;
 /** Marker offsets that put the middle of a pin on its place */
 const OFFSET = { photo: -24, number: -12, dot: -7 };
@@ -42,6 +45,11 @@ const padding = () =>
   isNarrow()
     ? { top: 40, bottom: 56, left: 50, right: 50 }
     : { top: 60, bottom: 60, left: 60, right: hasRouteCard() ? CARD_WIDTH + 56 : 60 };
+/** Around places that must show as a whole: a pin with two lines of name, the buttons and the credit */
+const leadPadding = () =>
+  isNarrow()
+    ? { top: 36, bottom: 84, left: 52, right: 52 }
+    : { ...padding(), top: 50, bottom: 90, left: 100 };
 
 interface MapViewProps {
   stage: Stage;
@@ -159,7 +167,12 @@ export default function MapView({
         const { x, y } = map.project([lng, lat]);
         return { id, x, y };
       });
-      const next = pinLooks(points, active, new Set(order.keys()));
+      const next = pinLooks(
+        points,
+        active,
+        new Set(order.keys()),
+        new Set(places.slice(0, lead).map((place) => place.id)),
+      );
       setLooks((old) => (sameLooks(old, next) ? old : next));
     };
     const schedule = () => {
@@ -174,7 +187,7 @@ export default function MapView({
       map.off('zoom', schedule);
       cancelAnimationFrame(request);
     };
-  }, [map, pins, order, hovered, selectedId]);
+  }, [map, pins, places, lead, order, hovered, selectedId]);
 
   // Moves to all places of a new list, to an opened place, and back to where the list was.
   const camera = useRef<{ frame: string; back: { center: [number, number]; zoom: number } | null }>(
@@ -206,9 +219,15 @@ export default function MapView({
       const inSight =
         whole || preview
           ? targets
-          : [...places.slice(0, lead), ...inFirstView(targets, isNarrow())];
+          : lead > 0
+            ? places.slice(0, lead)
+            : inFirstView(targets, isNarrow());
       inSight.forEach(({ lng, lat }) => bounds.extend([lng, lat]));
-      map.fitBounds(bounds, { padding: padding(), maxZoom: 14, duration });
+      map.fitBounds(bounds, {
+        padding: lead > 0 ? leadPadding() : padding(),
+        maxZoom: lead > 1 ? LEAD_ZOOM : LIST_ZOOM,
+        duration,
+      });
       camera.current = { frame, back: null };
     } else if (last.back) {
       map.easeTo({ ...last.back, duration });
