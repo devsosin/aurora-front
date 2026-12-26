@@ -5,6 +5,7 @@ import { CityPage } from '../features/city/CityPage';
 import { CheckPage } from '../features/check/CheckPage';
 import { PlacePage } from '../features/place/PlacePage';
 import { MyRoutePage } from '../features/route/MyRoutePage';
+import { SharedPage } from '../features/route/SharedPage';
 import { RoutesPage } from '../features/routes/RoutesPage';
 import { SavedPage } from '../features/saved/SavedPage';
 import type { ListSearch } from '../lib/search';
@@ -53,6 +54,11 @@ const myRouteRoute = createRoute({
   path: '/city/$city/my-route',
   component: MyRoutePage,
 });
+const sharedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/city/$city/shared',
+  component: SharedPage,
+});
 const checkRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/city/$city/check',
@@ -86,6 +92,7 @@ const routeTree = rootRoute.addChildren([
   cityRoute,
   placeRoute,
   myRouteRoute,
+  sharedRoute,
   checkRoute,
   routesRoute,
   savedRoute,

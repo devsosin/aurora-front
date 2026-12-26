@@ -28,10 +28,11 @@ import styles from './AppShell.module.css';
 const MapView = lazy(() => import('../features/map/MapView'));
 
 /** Pages that are not about the places of the city, by route */
-const PAGES: Record<string, 'routes' | 'saved' | 'my-route' | 'check' | undefined> = {
+const PAGES: Record<string, 'routes' | 'saved' | 'my-route' | 'shared' | 'check' | undefined> = {
   '/city/$city/routes': 'routes',
   '/city/$city/saved': 'saved',
   '/city/$city/my-route': 'my-route',
+  '/city/$city/shared': 'shared',
   '/city/$city/check': 'check',
 };
 
@@ -60,8 +61,8 @@ export function AppShell(): ReactNode {
     () =>
       stage.preview
         ? [{ places: stage.preview, color: PREVIEW_COLOR }]
-        : days.map((places, day) => ({ places, color: dayColor(day) })),
-    [stage.preview, days],
+        : (stage.shared ?? days).map((places, day) => ({ places, color: dayColor(day) })),
+    [stage.preview, stage.shared, days],
   );
   const placeCount = days.flat().length;
 
@@ -140,7 +141,7 @@ export function AppShell(): ReactNode {
                 )}
               </Suspense>
             </CatchBoundary>
-            {openCity && page !== 'my-route' && (
+            {openCity && page !== 'my-route' && page !== 'shared' && (
               <aside className={styles.card} aria-label="내 경로">
                 <RouteCard city={city} search={search} onRoutes={page === 'routes'} />
               </aside>

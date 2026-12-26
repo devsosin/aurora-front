@@ -34,6 +34,27 @@ export const picksQuery = (city: string, view: View, themes: ThemeKey[]) =>
     getNextPageParam: (last, _pages, page) => (last.hasMore ? page + 1 : undefined),
   });
 
+/** The most the API sends on a page */
+const MOST_PLACES = 50;
+
+/**
+ * The places that most people went to, 70 in two requests. A shared route finds most of its places
+ * here, and asks only for the others one by one.
+ */
+export const popularQuery = (city: string) =>
+  queryOptions({
+    queryKey: ['popular', city],
+    queryFn: async ({ signal }) => {
+      const path = `/v1/cities/${encodeURIComponent(city)}/picks`;
+      const pages = await Promise.all(
+        [0, 1].map((page) =>
+          get<PicksPage>(path, { view: 'top', page, pageSize: MOST_PLACES }, signal),
+        ),
+      );
+      return pages.flatMap((page) => page.places);
+    },
+  });
+
 /** The most the API sends: the duration is filtered here, which it cannot do. */
 const ROUTES_PER_PAGE = 50;
 

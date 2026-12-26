@@ -11,6 +11,8 @@ export interface Stage {
   frame: string;
   /** Someone else's route, shown instead of the user's own */
   preview: PlacePin[] | null;
+  /** The days of a route that someone shared, instead of the user's own */
+  shared: PlacePin[][] | null;
   /** All places must be in sight, also on a small screen */
   whole: boolean;
 }
@@ -20,6 +22,7 @@ export const EMPTY_STAGE: Stage = {
   selectedId: null,
   frame: '',
   preview: null,
+  shared: null,
   whole: false,
 };
 
@@ -35,18 +38,19 @@ export const MapStageContext = createContext<MapStage>({
   setHovered: () => undefined,
 });
 
-/** `places` and `preview` must be memoized. */
+/** `places`, `preview` and `shared` must be memoized. */
 export function useShowOnMap({
   places = EMPTY_STAGE.places,
   selectedId = null,
   frame,
   preview = null,
+  shared = null,
   whole = false,
 }: Partial<Stage> & Pick<Stage, 'frame'>) {
   const { setStage } = use(MapStageContext);
   useEffect(() => {
-    setStage({ places, selectedId, frame, preview, whole });
-  }, [setStage, places, selectedId, frame, preview, whole]);
+    setStage({ places, selectedId, frame, preview, shared, whole });
+  }, [setStage, places, selectedId, frame, preview, shared, whole]);
 }
 
 export function useHoveredPlace() {
