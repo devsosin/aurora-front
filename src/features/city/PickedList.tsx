@@ -5,6 +5,7 @@ import { Button, LoadError, LoadingRows, Notice } from '../../components/ui';
 import { picksQuery } from '../../lib/api/queries';
 import type { PickedPlace, View } from '../../lib/api/types';
 import type { ListSearch } from '../../lib/search';
+import { placesInSeason, seasonKey, seasonNote } from '../../lib/seasons';
 import type { ThemeKey } from '../../lib/themes';
 import { themeLabel } from '../../lib/themes';
 import { VIEW_LABEL, placeMeta } from '../../lib/words';
@@ -15,6 +16,8 @@ interface PickedListProps {
   city: string;
   view: View;
   themes: ThemeKey[];
+  /** The label whose places come first */
+  season?: string;
   onChange: (search: ListSearch) => void;
 }
 
@@ -22,7 +25,7 @@ interface PickedListProps {
 const FEW = 5;
 
 /** The chosen places of a view and theme, then the other places page by page. */
-export function PickedList({ city, view, themes, onChange }: PickedListProps) {
+export function PickedList({ city, view, themes, season, onChange }: PickedListProps) {
   const picks = useInfiniteQuery(picksQuery(city, view, themes));
   const { data, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = picks;
   const [chosen, ...others] = data?.pages ?? [];
@@ -62,7 +65,13 @@ export function PickedList({ city, view, themes, onChange }: PickedListProps) {
     );
   }
 
-  const search: ListSearch = { theme: themes, view };
+  const search: ListSearch = { theme: themes, view, season };
+  const inSeason = placesInSeason(chosen.seasonal, season);
+  // Each place is there once: those of the season are not repeated below.
+  const notInSeason = (places: PickedPlace[]) =>
+    places.filter((place) => !inSeason.some(({ id }) => id === place.id));
+  const seasonReason = ({ seasons }: PickedPlace) =>
+    seasons?.find((label) => seasonKey(label) === season)?.line;
   const rows = (places: PickedPlace[]) =>
     places.map((place) => (
       <PlaceRow
@@ -70,15 +79,32 @@ export function PickedList({ city, view, themes, onChange }: PickedListProps) {
         place={place}
         city={city}
         search={search}
-        reason={place.reason?.text}
+        reason={(inSeason.includes(place) && seasonReason(place)) || place.reason?.text}
+        seasons={place.seasons}
         meta={placeMeta(place.category, place.authorCount)}
       />
     ));
   const label = themeLabel(themes);
+  const chosenRest = notInSeason(chosen.places);
+  const othersRest = notInSeason(others.flatMap((page) => page.places));
 
   return (
     <>
-      {isEmpty ? (
+      {season && inSeason.length > 0 && (
+        <>
+          <div className={styles.inSeason}>
+            <h2>{season}에 맞춰 가면 좋은 곳</h2>
+            <p>{seasonNote(season)}</p>
+          </div>
+          <ul>{rows(inSeason)}</ul>
+          {chosenRest.length > 0 && (
+            <h2 className={styles.rest}>
+              {themes.length > 0 ? `이어서, 다른 ${label} 장소` : '이어서, 많이 찾은 순서'}
+            </h2>
+          )}
+        </>
+      )}
+      {isEmpty && inSeason.length === 0 ? (
         <Notice
           title={emptyTitle(view, themes)}
           actions={
@@ -94,7 +120,7 @@ export function PickedList({ city, view, themes, onChange }: PickedListProps) {
               )}
               <Button
                 onClick={() => {
-                  onChange({ view });
+                  onChange({ view, season });
                 }}
               >
                 모든 테마 보기
@@ -108,7 +134,7 @@ export function PickedList({ city, view, themes, onChange }: PickedListProps) {
         </Notice>
       ) : (
         <>
-          <ul className={styles.list}>{rows(chosen.places)}</ul>
+          <ul className={inSeason.length > 0 ? undefined : styles.list}>{rows(chosenRest)}</ul>
           {themes.length > 0 && view !== 'top' && chosen.places.length < FEW && (
             <div className={styles.more}>
               <Button
@@ -122,11 +148,11 @@ export function PickedList({ city, view, themes, onChange }: PickedListProps) {
           )}
         </>
       )}
-      {others.length > 0 && (
+      {othersRest.length > 0 && (
         <>
           {/* These pages are looser: one article with the theme is enough. */}
           {themes.length > 0 && <h2 className={styles.group}>{label} 글에 나온 다른 곳</h2>}
-          <ul>{rows(others.flatMap((page) => page.places))}</ul>
+          <ul>{rows(othersRest)}</ul>
         </>
       )}
       {isFetchNextPageError ? (

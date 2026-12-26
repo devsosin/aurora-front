@@ -5,6 +5,8 @@ import type { PlacePin } from '../lib/api/types';
 export interface Stage {
   /** The most important first: they keep their photo when pins are crowded */
   places: PlacePin[];
+  /** So many of them, from the first on, win over the route too and are always in sight */
+  lead: number;
   /** The place whose page is open */
   selectedId: number | null;
   /** The map moves to show all places when this changes, not when a page of places is added */
@@ -19,6 +21,7 @@ export interface Stage {
 
 export const EMPTY_STAGE: Stage = {
   places: [],
+  lead: 0,
   selectedId: null,
   frame: '',
   preview: null,
@@ -41,6 +44,7 @@ export const MapStageContext = createContext<MapStage>({
 /** `places`, `preview` and `shared` must be memoized. */
 export function useShowOnMap({
   places = EMPTY_STAGE.places,
+  lead = 0,
   selectedId = null,
   frame,
   preview = null,
@@ -49,8 +53,8 @@ export function useShowOnMap({
 }: Partial<Stage> & Pick<Stage, 'frame'>) {
   const { setStage } = use(MapStageContext);
   useEffect(() => {
-    setStage({ places, selectedId, frame, preview, shared, whole });
-  }, [setStage, places, selectedId, frame, preview, shared, whole]);
+    setStage({ places, lead, selectedId, frame, preview, shared, whole });
+  }, [setStage, places, lead, selectedId, frame, preview, shared, whole]);
 }
 
 export function useHoveredPlace() {

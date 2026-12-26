@@ -45,10 +45,27 @@ export interface PlacePin {
   lng: number;
 }
 
+/** A place is best in this season, as several people say. */
+export interface SeasonLabel {
+  when: string;
+  /** What for, such as 벚꽃 */
+  what: string;
+  /** One sentence to show */
+  line: string;
+  authorCount: number;
+}
+
 export interface PickedPlace extends PlacePin {
   authorCount: number;
   reason: Reason | null;
   companions: CompanionStat[];
+  /** Missing on servers from before the labels */
+  seasons?: SeasonLabel[];
+}
+
+/** All places of the city with one label, also those that are not on the chosen list */
+export interface SeasonalPlaces extends Pick<SeasonLabel, 'when' | 'what'> {
+  places: PickedPlace[];
 }
 
 export interface ThemeCount {
@@ -63,6 +80,8 @@ export interface PicksPage {
   view: ViewStatus;
   /** Whatever theme was asked for. Empty = not known; missing on servers from before the counts */
   themes?: ThemeCount[];
+  /** Only of the view `top`. Missing on servers from before the labels */
+  seasonal?: SeasonalPlaces[];
   places: PickedPlace[];
   hasMore: boolean;
   /** Places on all pages, whatever the view */
@@ -72,6 +91,7 @@ export interface PicksPage {
 export interface FoundPlace extends PlacePin {
   /** The other name that matched. null when the current name did */
   matchedAlias: string | null;
+  seasons?: SeasonLabel[];
 }
 
 export interface Article {
@@ -92,6 +112,8 @@ export interface PlaceDetail extends PlacePin {
   reasonCount?: number;
   articles: Article[];
   articleCount?: number;
+  /** With the lines the label comes from. Missing on servers from before the labels */
+  seasons?: (SeasonLabel & { reasons?: Reason[] })[];
 }
 
 export interface ReasonsPage {

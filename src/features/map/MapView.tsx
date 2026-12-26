@@ -92,15 +92,20 @@ export default function MapView({
   const [map, setMap] = useState<MapLibre | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'bare'>('loading');
   const [looks, setLooks] = useState<ReadonlyMap<number, PinLook>>(new Map());
-  const { places, selectedId, frame, preview, whole } = stage;
+  const { places, lead, selectedId, frame, preview, whole } = stage;
 
   const order = useMemo(() => orderInRoute(lines), [lines]);
-  // The route comes first: its places keep their photo, or at least their number.
+  // The route comes before the list: its places keep their photo, or at least their number.
   const pins = useMemo(() => {
     const open = places.filter((place) => place.id === selectedId);
-    const all = [...open, ...lines.flatMap((line) => line.places), ...places];
+    const all = [
+      ...open,
+      ...places.slice(0, lead),
+      ...lines.flatMap((line) => line.places),
+      ...places,
+    ];
     return [...new Map(all.map((place) => [place.id, place])).values()];
-  }, [places, selectedId, lines]);
+  }, [places, lead, selectedId, lines]);
 
   const start = useEffectEvent((element: HTMLElement) => {
     const created = createMap(element, dark, lines, (preview ?? places)[0]);
@@ -198,7 +203,10 @@ export default function MapView({
       });
     } else if (last.frame !== frame) {
       const bounds = new LngLatBounds();
-      const inSight = whole || preview ? targets : inFirstView(targets, isNarrow());
+      const inSight =
+        whole || preview
+          ? targets
+          : [...places.slice(0, lead), ...inFirstView(targets, isNarrow())];
       inSight.forEach(({ lng, lat }) => bounds.extend([lng, lat]));
       map.fitBounds(bounds, { padding: padding(), maxZoom: 14, duration });
       camera.current = { frame, back: null };
@@ -206,7 +214,7 @@ export default function MapView({
       map.easeTo({ ...last.back, duration });
       last.back = null;
     }
-  }, [map, places, preview, whole, selectedId, frame]);
+  }, [map, places, lead, preview, whole, selectedId, frame]);
 
   return (
     <div className={styles.frame}>

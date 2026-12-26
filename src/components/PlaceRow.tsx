@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
-import type { PlacePin } from '../lib/api/types';
+import type { PlacePin, SeasonLabel } from '../lib/api/types';
 import type { ListSearch } from '../lib/search';
+import { seasonLine } from '../lib/seasons';
 import { line } from '../lib/words';
 import { Icon, categoryIcon } from './Icon';
 import { useHoveredPlace } from './mapStage';
@@ -13,6 +14,7 @@ interface PlaceRowProps {
   city: string;
   search: ListSearch;
   reason?: string;
+  seasons?: SeasonLabel[];
   meta: string;
   /** In a route that is only looked at: the place cannot be added from here */
   order?: number;
@@ -21,7 +23,16 @@ interface PlaceRowProps {
 }
 
 /** One place of a list, linked with its pin on the map by hover and focus. */
-export function PlaceRow({ place, city, search, reason, meta, order, note }: PlaceRowProps) {
+export function PlaceRow({
+  place,
+  city,
+  search,
+  reason,
+  seasons = [],
+  meta,
+  order,
+  note,
+}: PlaceRowProps) {
   const [hovered, setHovered] = useHoveredPlace();
   const photo = photoOf(place.id);
   const enter = () => {
@@ -57,6 +68,7 @@ export function PlaceRow({ place, city, search, reason, meta, order, note }: Pla
         <span>
           <span className={styles.name}>{place.name}</span>
           {reason && <span className={styles.reason}>{line(reason)}</span>}
+          {seasons.length > 0 && <span className={styles.season}>{seasonLine(seasons)}</span>}
           <span className={styles.meta}>{meta}</span>
           {note && <span className={styles.note}>{note}</span>}
         </span>
