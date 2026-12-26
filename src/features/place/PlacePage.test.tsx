@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { mockApi } from '../../test/api';
 import { picked, picks, place, reason } from '../../test/fixtures';
 import { renderApp } from '../../test/renderApp';
+import { label } from '../../test/seasons';
 
 const URL_9001 = '/city/가상시/place/9001';
 const numbered = (from: number, to: number) =>
@@ -158,4 +159,40 @@ it('starts at the top, and gives the list back where it was', async () => {
   expect(await screen.findByRole('link', { name: /바람 언덕/ })).toBeVisible();
   expect(panel.scrollTop).toBe(300);
   expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+});
+
+it('has one section per season, with the lines it comes from', async () => {
+  const blossoms = reason('연못가 벚꽃이 예뻐요.', { articleId: 1 });
+  const market = reason('강가에 마켓이 서요.', { articleId: 2, companions: ['kids'] });
+  const lights = reason('밤에 조명이 켜져요.', { articleId: 3 });
+  mockApi({
+    '/picks': () => picks([]),
+    '/places/9001': () =>
+      place({
+        reasons: [reason('산책하기 좋아요.', { articleId: 9 }), blossoms, market],
+        seasons: [
+          { ...label('봄', '벚꽃', 1), reasons: [blossoms] },
+          { ...label('겨울', '크리스마스 마켓', 3), reasons: [market] },
+          { ...label('겨울', '일루미네이션', 2), reasons: [market, lights] },
+        ],
+      }),
+  });
+  renderApp(URL_9001);
+
+  const spring = (await screen.findByRole('heading', { name: '봄에 간다면' })).parentElement;
+  expect(spring).toHaveTextContent(
+    '글쓴이 1명이 벚꽃 이야기를 남겼어요. 개화 시기는 해마다 다르니',
+  );
+  const winter = screen.getByRole('heading', { name: '겨울에 간다면' })
+    .parentElement as HTMLElement;
+  expect(winter).toHaveTextContent(
+    '글쓴이 3명이 크리스마스 마켓, 2명이 겨울 일루미네이션 이야기를 남겼어요. 일정은 해마다 다르니 가기 전에 확인하세요.',
+  );
+  expect(within(winter).getAllByRole('listitem')).toHaveLength(2);
+  expect(within(winter).getByRole('link', { name: '아이와 간 글 보기' })).toHaveAttribute(
+    'href',
+    market.sourceUrl,
+  );
+  // Not a second time among the other lines.
+  expect(screen.getAllByText('강가에 마켓이 서요')).toHaveLength(1);
 });

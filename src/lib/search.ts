@@ -1,4 +1,5 @@
 import type { Companion, View } from './api/types';
+import { isSeasonKey } from './seasons';
 import type { ThemeKey } from './themes';
 import { parseThemes } from './themes';
 import { companionOf, isCompanion, isView } from './words';
@@ -7,6 +8,8 @@ import { companionOf, isCompanion, isView } from './words';
 export interface ListSearch {
   theme?: ThemeKey[];
   view?: View;
+  /** The label whose places come first, as in "봄 벚꽃". Only the recommended places have it */
+  season?: string;
   q?: string;
   /** Of the travellers' routes: with whom, one theme, how long */
   with?: Companion;
@@ -22,6 +25,7 @@ export function validateSearch(raw: Record<string, unknown>): ListSearch {
       : [];
   const theme = parseThemes(list);
   const view = isView(raw.view) && raw.view !== 'top' ? raw.view : undefined;
+  const season = !view && isSeasonKey(raw.season) ? raw.season : undefined;
   const q = typeof raw.q === 'string' ? raw.q : '';
   const companion = isCompanion(raw.with) ? raw.with : undefined;
   const [topic] = parseThemes(typeof raw.topic === 'string' ? [raw.topic] : []);
@@ -29,6 +33,7 @@ export function validateSearch(raw: Record<string, unknown>): ListSearch {
   return {
     ...(theme.length && { theme }),
     ...(view && { view }),
+    ...(season && { season }),
     ...(q && { q }),
     ...(companion && { with: companion }),
     ...(topic && { topic }),

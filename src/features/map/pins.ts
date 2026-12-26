@@ -11,7 +11,7 @@ export interface PinPoint {
 /** A photo with its name, only the number in the route, or a dot */
 export interface PinLook {
   kind: 'photo' | 'number' | 'dot';
-  /** Pixels to the right, for numbers that would cover each other */
+  /** Pixels to the right, for pins that would cover each other */
   shift: number;
 }
 
@@ -32,11 +32,13 @@ const FEW = 1 / 5;
 /**
  * Which places keep their photo and name. `points` are in order of importance. The active ones
  * (hovered, opened) are always large, and those of the route (`numbered`) keep their number while there is room.
+ * The `leading` ones step aside a little to keep their photo.
  */
 export function pinLooks(
   points: PinPoint[],
   active: ReadonlySet<number>,
   numbered: ReadonlySet<number>,
+  leading: ReadonlySet<number> = new Set(),
 ): Map<number, PinLook> {
   const looks = new Map<number, PinLook>();
   const photos: PinPoint[] = [];
@@ -45,12 +47,21 @@ export function pinLooks(
     Math.abs(a.x - b.x) < x && Math.abs(a.y - b.y) < y;
 
   for (const point of points) {
-    const crowded =
-      photos.some((other) => isNear(other, point, GAP, GAP)) ||
-      numbers.some((other) => isNear(other, point, NUMBER_GAP.x, NUMBER_GAP.y));
-    if (!crowded || active.has(point.id)) {
-      photos.push(point);
-      looks.set(point.id, { kind: 'photo', shift: 0 });
+    const isCrowded = (x: number) =>
+      photos.some((other) => isNear(other, { ...point, x }, GAP, GAP)) ||
+      numbers.some((other) => isNear(other, { ...point, x }, NUMBER_GAP.x, NUMBER_GAP.y));
+    // Next to one of the photos, on either side: the nearest free spot. Zooming in brings it back to its place.
+    const aside = leading.has(point.id)
+      ? photos
+          .flatMap((other) => [other.x - GAP - point.x, other.x + GAP - point.x])
+          .filter((shift) => Math.abs(shift) <= GAP)
+          .toSorted((a, b) => Math.abs(a) - Math.abs(b))
+      : [];
+    const free = [0, ...aside].find((shift) => !isCrowded(point.x + shift));
+    if (free !== undefined || active.has(point.id)) {
+      const shift = free ?? 0;
+      photos.push({ ...point, x: point.x + shift });
+      looks.set(point.id, { kind: 'photo', shift });
     } else if (numbered.has(point.id)) {
       let shift = 0;
       const covers = (other: PinPoint) =>

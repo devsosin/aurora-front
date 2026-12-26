@@ -32,6 +32,21 @@ it('keeps the numbers of the route, side by side while there is room', () => {
   ]);
 });
 
+it('moves a leading pin aside a little to keep its photo', () => {
+  const at = (...xs: number[]) => xs.map((x, id) => ({ id, x, y: 0 }));
+  const looks = (xs: number[], leading: number[]) => [
+    ...pinLooks(at(...xs), none, none, new Set(leading)).values(),
+  ];
+  const photo = (shift: number) => ({ kind: 'photo', shift });
+  const dot = { kind: 'dot', shift: 0 };
+  expect(looks([0, 40], [0, 1])).toEqual([photo(0), photo(32)]);
+  expect(looks([0, -40], [0, 1])).toEqual([photo(0), photo(-32)]);
+  expect(looks([0, 5], [0, 1])).toEqual([photo(0), photo(67)]);
+  // No room next to it, not a leading one
+  expect(looks([0, 100, 40], [0, 1, 2])).toEqual([photo(0), photo(0), dot]);
+  expect(looks([0, 40], [0])).toEqual([photo(0), dot]);
+});
+
 /** One place per distance, straight north of the middle */
 const placesAt = (...km: number[]) =>
   km.map((distance, id) => pin(id, `${distance} km`, { lat: 25 + distance / 111.2 }));

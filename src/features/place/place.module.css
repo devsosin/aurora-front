@@ -57,6 +57,10 @@
 .section h2 {
   margin-bottom: 8px;
 }
+.section > p {
+  color: var(--ink2);
+  font-size: 14px;
+}
 .companion {
   display: flex;
   justify-content: space-between;

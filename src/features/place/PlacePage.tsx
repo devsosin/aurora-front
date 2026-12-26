@@ -22,8 +22,15 @@ import {
 import { usePageTitle } from '../../components/usePageTitle';
 import { isNotFound } from '../../lib/api/client';
 import { picksQuery, placeQuery } from '../../lib/api/queries';
-import type { Companion, CompanionStat, PickedPlace, PlaceDetail } from '../../lib/api/types';
+import type {
+  Companion,
+  CompanionStat,
+  PickedPlace,
+  PlaceDetail,
+  Reason,
+} from '../../lib/api/types';
 import { distanceKm, distanceLabel } from '../../lib/geo';
+import { bySeason, placesInSeason, seasonKey, seasonName, seasonNote } from '../../lib/seasons';
 import type { ListSearch } from '../../lib/search';
 import { toPin } from '../../lib/trip/days';
 import { useTrips } from '../../lib/trip/store';
@@ -40,7 +47,7 @@ const NO_THEMES: never[] = [];
 export function PlacePage(): ReactNode {
   const { city, placeId } = useParams({ from: '/city/$city/place/$placeId' });
   const search = useSearch({ from: '__root__' });
-  const { view = 'top', theme: themes = NO_THEMES } = search;
+  const { view = 'top', theme: themes = NO_THEMES, season } = search;
   const companion = companionOf(view);
   const id = Number(placeId);
   const place = useQuery({ ...placeQuery(id, companion), enabled: Number.isInteger(id) });
@@ -48,17 +55,24 @@ export function PlacePage(): ReactNode {
   // The list that was left stays on the map; the city's best places are there for a shared link.
   const list = useInfiniteQuery(picksQuery(city, view, themes));
   const best = useInfiniteQuery(picksQuery(city, 'top', NO_THEMES));
+  const inSeason = placesInSeason(list.data?.pages[0]?.seasonal, season);
   const around = useMemo(() => {
-    const all = [list, best].flatMap((q) => q.data?.pages.flatMap((page) => page.places) ?? []);
+    const listed = [list, best].flatMap((q) => q.data?.pages.flatMap((page) => page.places) ?? []);
+    const all = [...inSeason, ...listed];
     return [...new Map(all.map((p) => [p.id, p])).values()];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the data counts
-  }, [list.data, best.data]);
+  }, [inSeason, list.data, best.data]);
 
   const pins = useMemo(() => {
     const others = around.filter((p) => p.id !== place.data?.id);
     return place.data ? [place.data, ...others] : others;
   }, [place.data, around]);
-  useShowOnMap({ places: pins, selectedId: place.data?.id, frame: `place|${placeId}` });
+  useShowOnMap({
+    places: pins,
+    lead: inSeason.filter((p) => p.id !== place.data?.id).length + (place.data ? 1 : 0),
+    selectedId: place.data?.id,
+    frame: `place|${placeId}`,
+  });
   usePageTitle(place.data?.name ?? city);
   usePanelPage(`place|${placeId}`);
 
@@ -110,9 +124,9 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
   const isSaved = useTrips().places.some((saved) => saved.id === place.id);
   const [lead, ...others] = reasons;
   const warned = warnings.map((warning) => warning.reason);
-  const quotes = others.filter(
-    (r) => !warned.some((w) => w.articleId === r.articleId && w.text === r.text),
-  );
+  const seasons = place.seasons ?? [];
+  const told = [...warned, ...seasons.flatMap((label) => label.reasons ?? [])];
+  const quotes = others.filter((r) => !told.some((t) => isSame(t, r)));
   const naver = new URLSearchParams({ query: `${city} ${place.name}` });
 
   return (
@@ -176,8 +190,9 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
           <SourceLink reason={warning.reason} wanted={warning.companion} />
         </section>
       ))}
+      <Seasons labels={seasons} companion={companion} />
       <Companions stats={place.inCity?.companions ?? []} />
-      {quotes.length > 0 && (
+      {(quotes.length > 0 || hasMore) && (
         <section className={styles.section}>
           <h2>다녀온 글에서</h2>
           <ul className={styles.quotes}>
@@ -215,6 +230,43 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
       <Nearby place={place} city={city} search={search} around={around} />
     </>
   );
+}
+
+const isSame = (a: Reason, b: Reason) => a.articleId === b.articleId && a.text === b.text;
+
+interface SeasonsProps {
+  labels: NonNullable<PlaceDetail['seasons']>;
+  companion?: Companion;
+}
+
+/** One section per season, whatever number of labels it has. */
+function Seasons({ labels, companion }: SeasonsProps) {
+  return bySeason(labels).map(({ when, labels: inSeason }) => {
+    const all = inSeason.flatMap((label) => label.reasons ?? []);
+    const reasons = all.filter((reason, i) => all.findIndex((r) => isSame(r, reason)) === i);
+    const said = inSeason
+      .map((label) => `${label.authorCount}명이 ${seasonName(seasonKey(label))}`)
+      .join(', ');
+    const notes = [...new Set(inSeason.map(({ what }) => seasonNote(what)))].join(' ');
+    return (
+      <section key={when} className={styles.section}>
+        <h2>{when}에 간다면</h2>
+        <p>
+          글쓴이 {said} 이야기를 남겼어요. {notes}
+        </p>
+        <ul className={styles.quotes}>
+          {reasons.length === 0 &&
+            inSeason.map((label) => <li key={label.what}>{line(label.line)}</li>)}
+          {reasons.map((reason) => (
+            <li key={`${reason.articleId}|${reason.text}`}>
+              <p>{line(reason.text)}</p>
+              <SourceLink reason={reason} wanted={companion} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  });
 }
 
 function Companions({ stats }: { stats: CompanionStat[] }) {
@@ -265,6 +317,7 @@ function Nearby({ place, city, search, around }: Omit<PlaceBodyProps, 'companion
             city={city}
             search={search}
             reason={other.reason?.text}
+            seasons={other.seasons}
             meta={`직선 ${distanceLabel(km)}`}
           />
         ))}

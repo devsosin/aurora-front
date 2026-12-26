@@ -30,6 +30,7 @@ export function FoundList({ city, name, search, reasons }: FoundListProps) {
           city={city}
           search={search}
           reason={reasons.get(place.id)}
+          seasons={place.seasons}
           meta={[
             categoryLabel(place.category),
             place.matchedAlias && `다른 이름 ${place.matchedAlias}`,

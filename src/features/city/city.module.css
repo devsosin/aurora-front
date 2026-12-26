@@ -71,6 +71,54 @@
 .find input::placeholder {
   color: var(--ink3);
 }
+.seasons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  padding: 8px 24px 0;
+}
+.seasons > span,
+.seasons small {
+  color: var(--ink3);
+  font-size: 13px;
+  font-weight: 400;
+}
+.seasons button {
+  min-height: 40px;
+  color: var(--ink2);
+  font-weight: 500;
+}
+.seasons button:hover {
+  color: var(--ink);
+}
+.seasons button[aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.seasons button[aria-pressed='true'] span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.noSeason {
+  padding: 4px 24px 0;
+  color: var(--ink2);
+  font-size: 14px;
+}
+.inSeason {
+  padding: 16px 24px 4px;
+}
+.inSeason p {
+  color: var(--ink2);
+  font-size: 13px;
+  margin-top: 2px;
+}
+.rest {
+  margin-top: 16px;
+  padding: 20px 24px 4px;
+  border-top: 1px solid var(--line);
+}
 .list {
   padding-top: 8px;
 }
@@ -110,6 +158,7 @@
 }
 @media (max-width: 899px) {
   .themeList button,
+  .seasons button,
   .region a {
     min-height: 44px;
   }
