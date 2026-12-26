@@ -1,4 +1,4 @@
-import type { Companion, View } from './api/types';
+import type { Companion, Described, View } from './api/types';
 import { isSeasonKey } from './seasons';
 import type { ThemeKey } from './themes';
 import { parseThemes } from './themes';
@@ -40,6 +40,16 @@ export function validateSearch(raw: Record<string, unknown>): ListSearch {
     ...(duration && { duration }),
   };
 }
+
+/**
+ * The line written for a place. None when a theme, companion or season is chosen: the review that
+ * fits the choice says more.
+ */
+export const writtenLine = (
+  { line }: Described,
+  { theme = [], view = 'top', season }: ListSearch,
+): string | undefined =>
+  theme.length > 0 || companionOf(view) || season ? undefined : (line ?? undefined);
 
 /** For the travellers' routes: the companion of the view that was open, if none was chosen yet. */
 export const toRoutesSearch = (search: ListSearch): ListSearch => ({

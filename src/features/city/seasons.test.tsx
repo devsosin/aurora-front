@@ -188,3 +188,19 @@ it('does not scroll for a season that was in the address', async () => {
   expect(await button('단풍 3곳')).toHaveAttribute('aria-pressed', 'true');
   expect(scroll).not.toHaveBeenCalled();
 });
+
+it('keeps the line of the season, and reviews below it', async () => {
+  const line = '글 하나에서 온 것이 아닌 줄';
+  const written = (page: typeof KYOTO) => ({
+    ...page,
+    places: page.places.map((p) => ({ ...p, line })),
+    seasonal: page.seasonal?.map((g) => ({ ...g, places: g.places.map((p) => ({ ...p, line })) })),
+  });
+  mockApi({ '/cities': () => CITIES, '/picks': () => written(KYOTO) });
+  const { user } = renderApp('/city/교토');
+  expect(await screen.findAllByText(line)).toHaveLength(4);
+  await user.click(await button('벚꽃 2곳'));
+  expect(await screen.findAllByText('봄에 벚꽃 보기 좋음')).toHaveLength(2);
+  expect(screen.getByText('니시키 시장에 가는 이유')).toBeVisible();
+  expect(screen.queryByText(line)).not.toBeInTheDocument();
+});

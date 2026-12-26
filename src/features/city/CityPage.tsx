@@ -11,7 +11,7 @@ import { isNotFound } from '../../lib/api/client';
 import { citiesQuery, picksQuery, searchQuery } from '../../lib/api/queries';
 import type { PickedPlace } from '../../lib/api/types';
 import type { ListSearch } from '../../lib/search';
-import { DEFAULT_CITY } from '../../lib/search';
+import { DEFAULT_CITY, writtenLine } from '../../lib/search';
 import { placesInSeason } from '../../lib/seasons';
 import { VIEW_LABEL } from '../../lib/words';
 import { FoundList } from './FoundList';
@@ -42,9 +42,11 @@ export function CityPage(): ReactNode {
     () => picks.data?.pages.flatMap((page) => page.places) ?? [],
     [picks.data],
   );
-  const reasons = useMemo(
-    () => new Map(picked.flatMap((p) => (p.reason ? [[p.id, p.reason.text] as const] : []))),
-    [picked],
+  const reasons = new Map(
+    picked.flatMap((p) => {
+      const text = writtenLine(p, search) ?? p.reason?.text;
+      return text ? [[p.id, text] as const] : [];
+    }),
   );
   const inSeason = q ? NONE : placesInSeason(picks.data?.pages[0]?.seasonal, season);
   // The places of the season first: on the map they win where pins are crowded.

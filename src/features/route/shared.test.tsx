@@ -211,3 +211,14 @@ it('shows the link when the browser does not copy', async () => {
     expect(screen.getByRole('textbox', { name: '공유 링크' })).toHaveDisplayValue(/shared#1/);
   });
 });
+
+it('shows the written lines of the places', async () => {
+  mockApi({
+    '/picks': () => picks([picked(1, '탑', { line: '강 건너 야경 보기 좋음' })]),
+    '/places/3': () => place({ ...market, line: '간식을 맛보기 좋음' }),
+  });
+  renderApp(linkOf([[tower, market]]));
+  expect(await screen.findByText('강 건너 야경 보기 좋음')).toBeVisible();
+  expect(screen.getByText('간식을 맛보기 좋음')).toBeVisible();
+  expect(screen.queryByText('탑에 가는 이유')).not.toBeInTheDocument();
+});
