@@ -17,6 +17,8 @@ export default defineConfig({
   // The map library alone is larger than the default limit; it loads after the list.
   build: { chunkSizeWarningLimit: 1200 },
   test: {
+    // Not the tests of other branches in `.worktrees/`.
+    dir: 'src',
     environment: 'jsdom',
     setupFiles: 'src/test/setup.ts',
     maxWorkers: 4,
