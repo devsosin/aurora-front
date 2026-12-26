@@ -455,7 +455,7 @@ async function flickrFile(page) {
   return {
     source: page,
     author: answer.author_name,
-    licence: answer.license,
+    licence: answer.license.replace(/^Public Domain Dedication \(CC0\)$/, 'CC0'),
     thumb: answer.url,
   };
 }
