@@ -2,9 +2,8 @@ import { use, useEffect, useRef } from 'react';
 import { PanelContext } from '../../components/panel';
 import { isNarrow } from '../../components/screen';
 import type { SeasonalPlaces } from '../../lib/api/types';
-import { seasonKey } from '../../lib/seasons';
+import { seasonKey, seasonName, seasonPlaces } from '../../lib/seasons';
 import type { ThemeKey } from '../../lib/themes';
-import { themeLabel } from '../../lib/themes';
 import styles from './city.module.css';
 
 interface SeasonPickerProps {
@@ -38,7 +37,7 @@ export function SeasonPicker({ seasonal, chosen, themes, onChange, onGone }: Sea
   return (
     <>
       <div ref={row} className={styles.seasons} role="group" aria-labelledby="seasons">
-        <span id="seasons">때를 맞추면</span>
+        <span id="seasons">특별 시즌</span>
         {labels.map(({ key, count }) => (
           <button
             key={key}
@@ -51,14 +50,12 @@ export function SeasonPicker({ seasonal, chosen, themes, onChange, onGone }: Sea
               onChange(next);
             }}
           >
-            <span>{key}</span> <small>{count}곳</small>
+            <span>{seasonName(key)}</span> <small>{count}곳</small>
           </button>
         ))}
       </div>
       {isMissing && (
-        <p className={styles.noSeason}>
-          {themeLabel(themes)} 장소 중에는 {chosen}에 맞춰 갈 곳이 없어요.
-        </p>
+        <p className={styles.noSeason}>고른 테마에는 {seasonPlaces(chosen)}이 없어요.</p>
       )}
     </>
   );

@@ -46,15 +46,15 @@ const nakasu = at(
   '나카스강변',
   4,
   label('겨울', '크리스마스 마켓', 3),
-  label('겨울', '조명', 2),
+  label('겨울', '일루미네이션', 2),
 );
-const canalCity = at(176, '캐널시티', 47, label('겨울', '조명', 2));
+const canalCity = at(176, '캐널시티', 47, label('겨울', '일루미네이션', 2));
 export const FUKUOKA: PicksPage = picks([canalCity, ohori], {
   city: '후쿠오카',
   seasonal: [
     group('봄', '벚꽃', ohori),
     group('가을', '단풍', ohori),
-    group('겨울', '조명', canalCity, nakasu),
+    group('겨울', '일루미네이션', canalCity, nakasu),
     group('겨울', '크리스마스 마켓', nakasu),
   ],
 });

@@ -30,7 +30,7 @@ import type {
   Reason,
 } from '../../lib/api/types';
 import { distanceKm, distanceLabel } from '../../lib/geo';
-import { bySeason, placesInSeason, seasonNote } from '../../lib/seasons';
+import { bySeason, placesInSeason, seasonKey, seasonName, seasonNote } from '../../lib/seasons';
 import type { ListSearch } from '../../lib/search';
 import { toPin } from '../../lib/trip/days';
 import { useTrips } from '../../lib/trip/store';
@@ -244,13 +244,15 @@ function Seasons({ labels, companion }: SeasonsProps) {
   return bySeason(labels).map(({ when, labels: inSeason }) => {
     const all = inSeason.flatMap((label) => label.reasons ?? []);
     const reasons = all.filter((reason, i) => all.findIndex((r) => isSame(r, reason)) === i);
-    const said = inSeason.map(({ what, authorCount }) => `${authorCount}명이 ${what}`).join(', ');
+    const said = inSeason
+      .map((label) => `${label.authorCount}명이 ${seasonName(seasonKey(label))}`)
+      .join(', ');
     const notes = [...new Set(inSeason.map(({ what }) => seasonNote(what)))].join(' ');
     return (
       <section key={when} className={styles.section}>
         <h2>{when}에 간다면</h2>
         <p>
-          글쓴이 {said} 이야기를 했어요. {notes}
+          글쓴이 {said} 이야기를 남겼어요. {notes}
         </p>
         <ul className={styles.quotes}>
           {reasons.length === 0 &&

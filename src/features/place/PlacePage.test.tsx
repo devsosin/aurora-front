@@ -173,18 +173,20 @@ it('has one section per season, with the lines it comes from', async () => {
         seasons: [
           { ...label('봄', '벚꽃', 1), reasons: [blossoms] },
           { ...label('겨울', '크리스마스 마켓', 3), reasons: [market] },
-          { ...label('겨울', '조명', 2), reasons: [market, lights] },
+          { ...label('겨울', '일루미네이션', 2), reasons: [market, lights] },
         ],
       }),
   });
   renderApp(URL_9001);
 
   const spring = (await screen.findByRole('heading', { name: '봄에 간다면' })).parentElement;
-  expect(spring).toHaveTextContent('글쓴이 1명이 벚꽃 이야기를 했어요. 꽃 피는 때는 해마다 달라요');
+  expect(spring).toHaveTextContent(
+    '글쓴이 1명이 벚꽃 이야기를 남겼어요. 개화 시기는 해마다 다르니',
+  );
   const winter = screen.getByRole('heading', { name: '겨울에 간다면' })
     .parentElement as HTMLElement;
   expect(winter).toHaveTextContent(
-    '글쓴이 3명이 크리스마스 마켓, 2명이 조명 이야기를 했어요. 여는 날은 해마다 달라요. 가기 전에 확인하세요.',
+    '글쓴이 3명이 크리스마스 마켓, 2명이 겨울 일루미네이션 이야기를 남겼어요. 일정은 해마다 다르니 가기 전에 확인하세요.',
   );
   expect(within(winter).getAllByRole('listitem')).toHaveLength(2);
   expect(within(winter).getByRole('link', { name: '아이와 간 글 보기' })).toHaveAttribute(

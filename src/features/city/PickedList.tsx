@@ -5,7 +5,7 @@ import { Button, LoadError, LoadingRows, Notice } from '../../components/ui';
 import { picksQuery } from '../../lib/api/queries';
 import type { PickedPlace, View } from '../../lib/api/types';
 import type { ListSearch } from '../../lib/search';
-import { placesInSeason, seasonKey, seasonNote } from '../../lib/seasons';
+import { placesInSeason, seasonKey, seasonNote, seasonPlaces } from '../../lib/seasons';
 import type { ThemeKey } from '../../lib/themes';
 import { themeLabel } from '../../lib/themes';
 import { VIEW_LABEL, placeMeta } from '../../lib/words';
@@ -93,13 +93,13 @@ export function PickedList({ city, view, themes, season, onChange }: PickedListP
       {season && inSeason.length > 0 && (
         <>
           <div className={styles.inSeason}>
-            <h2>{season}에 맞춰 가면 좋은 곳</h2>
+            <h2>{seasonPlaces(season)}</h2>
             <p>{seasonNote(season)}</p>
           </div>
           <ul>{rows(inSeason)}</ul>
           {chosenRest.length > 0 && (
             <h2 className={styles.rest}>
-              {themes.length > 0 ? `이어서, 다른 ${label} 장소` : '이어서, 많이 찾은 순서'}
+              {themes.length > 0 ? '그 밖의 추천 장소' : '그 밖에 많이 찾는 곳'}
             </h2>
           )}
         </>

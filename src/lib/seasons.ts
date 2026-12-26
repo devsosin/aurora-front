@@ -2,7 +2,7 @@ import type { PickedPlace, SeasonLabel, SeasonalPlaces } from './api/types';
 
 const SEASONS = ['봄', '여름', '가을', '겨울'];
 
-/** "봄 벚꽃": on the buttons, and in the URL */
+/** "봄 벚꽃": in the URL. People see `seasonName`. */
 export const seasonKey = ({ when, what }: Pick<SeasonLabel, 'when' | 'what'>) => `${when} ${what}`;
 
 /** Which labels there are is up to the API: here only the form counts. */
@@ -16,28 +16,45 @@ const NO_PLACES: PickedPlace[] = [];
 export const placesInSeason = (seasonal: SeasonalPlaces[] | undefined, key: string | undefined) =>
   seasonal?.find((group) => seasonKey(group) === key)?.places ?? NO_PLACES;
 
-/** One line: "봄 벚꽃, 3명이 이야기함", or "겨울 크리스마스 마켓 3명, 조명 2명". */
+/** How a label is shown and what its places are called, by key. Without the season where it is clear. */
+const LABELS: Record<string, { name: string; places: string } | undefined> = {
+  '봄 벚꽃': { name: '벚꽃', places: '벚꽃 보기 좋은 곳' },
+  '가을 단풍': { name: '단풍', places: '단풍 보기 좋은 곳' },
+  '겨울 일루미네이션': {
+    name: '겨울 일루미네이션',
+    places: '겨울 일루미네이션을 볼 수 있는 곳',
+  },
+  '겨울 크리스마스 마켓': { name: '크리스마스 마켓', places: '크리스마스 마켓이 열리는 곳' },
+  '겨울 새해 불꽃놀이': { name: '새해 불꽃놀이', places: '새해 불꽃놀이를 볼 수 있는 곳' },
+  '여름 맥주 축제': { name: '여름 맥주 축제', places: '여름 맥주 축제가 열리는 곳' },
+  '여름 생망고 빙수': { name: '생망고 빙수', places: '생망고 빙수를 먹을 수 있는 곳' },
+};
+
+export const seasonName = (key: string) => LABELS[key]?.name ?? key;
+
+/** Always ends with "곳". */
+export const seasonPlaces = (key: string) => LABELS[key]?.places ?? `${key} 즐기기 좋은 곳`;
+
+/** One line: "3명이 벚꽃 이야기를 남김", or "크리스마스 마켓 3명, 겨울 일루미네이션 2명". */
 export function seasonLine(seasons: SeasonLabel[]) {
   const [first] = seasons;
   if (!first) return '';
-  if (seasons.length === 1) return `${seasonKey(first)}, ${first.authorCount}명이 이야기함`;
+  if (seasons.length === 1) {
+    return `${first.authorCount}명이 ${seasonName(seasonKey(first))} 이야기를 남김`;
+  }
   return seasons
-    .map((label, i) => {
-      const name = label.when === seasons[i - 1]?.when ? label.what : seasonKey(label);
-      return `${name} ${label.authorCount}명`;
-    })
+    .map((label) => `${seasonName(seasonKey(label))} ${label.authorCount}명`)
     .join(', ');
 }
 
 /** What to know about the time, by a word in the label. The first that fits counts. */
 const NOTES: [RegExp, string][] = [
-  [/벚꽃|라벤더/, '꽃 피는 때는 해마다 달라요. 가기 전에 확인하세요.'],
-  [/단풍/, '단풍 드는 때는 해마다 달라요. 가기 전에 확인하세요.'],
-  [/설경/, '눈 쌓이는 때는 해마다 달라요. 가기 전에 확인하세요.'],
-  [/망고/, '생망고가 나오는 때는 해마다 달라요. 철이 아니면 냉동 망고를 쓰기도 해요.'],
-  [/마켓|조명|불꽃|축제|스케이트/, '여는 날은 해마다 달라요. 가기 전에 확인하세요.'],
+  [/벚꽃/, '개화 시기는 해마다 다르니 가기 전에 확인하세요.'],
+  [/단풍/, '단풍 시기는 해마다 다르니 가기 전에 확인하세요.'],
+  [/일루미네이션|마켓|불꽃놀이|축제/, '일정은 해마다 다르니 가기 전에 확인하세요.'],
+  [/망고/, '제철이 아니면 냉동 망고가 나올 수 있어요.'],
 ];
-const OTHER_NOTE = '가기 전에 때가 맞는지 확인하세요.';
+const OTHER_NOTE = '시기는 해마다 다르니 가기 전에 확인하세요.';
 
 export const seasonNote = (what: string) =>
   NOTES.find(([word]) => word.test(what))?.[1] ?? OTHER_NOTE;
