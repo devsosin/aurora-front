@@ -20,7 +20,7 @@ import { photoOf } from '../../components/photos';
 import type { PlacePin } from '../../lib/api/types';
 import styles from './MapView.module.css';
 import type { PinLook } from './pins';
-import { inCityItself, pinLabel, pinLooks, sameLooks } from './pins';
+import { inFirstView, pinLabel, pinLooks, sameLooks } from './pins';
 import type { DayLine } from './ribbon';
 import { ribbons } from './ribbon';
 import { ROUTE_SOURCE, TILE_SOURCE, mapStyle } from './style';
@@ -198,7 +198,7 @@ export default function MapView({
       });
     } else if (last.frame !== frame) {
       const bounds = new LngLatBounds();
-      const inSight = whole || preview || !isNarrow() ? targets : inCityItself(targets);
+      const inSight = whole || preview ? targets : inFirstView(targets, isNarrow());
       inSight.forEach(({ lng, lat }) => bounds.extend([lng, lat]));
       map.fitBounds(bounds, { padding: padding(), maxZoom: 14, duration });
       camera.current = { frame, back: null };

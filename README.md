@@ -73,6 +73,7 @@ scripts/verify.sh           # 병합 전: 전체 테스트와 build 까지
 
 - 지도는 MapLibre GL 과 [OpenFreeMap](https://openfreemap.org) 입니다. 출처 표시를 지우지 마세요. Google Maps 는 비용 때문에 쓰지 않습니다.
 - 지도는 첫 목록을 받은 뒤에 불러옵니다(`src/app/useAfterList.ts`). WebGL 이 없거나 지도 파일을 못 받으면 지도 자리에 안내를 보여 주고 나머지는 그대로 동작합니다.
+- 첫 화면은 도시 안의 장소에 맞춥니다. 멀리 떨어진 몇 곳(파리의 베르사유, 디즈니랜드)은 지도에 그대로 있지만 화면 밖에서 시작합니다. 기준은 `src/features/map/pins.ts` 의 `inFirstView` 에 있습니다.
 - 사진은 `public/photos/<장소 ID>.webp`(800×600 을 덮는 크기, 장소 화면)와 `public/photos/small/<장소 ID>.webp`(짧은 변 240px, 목록과 핀)입니다.
 - Wikimedia Commons 와 Flickr 의 CC0, public domain, CC BY, CC BY-SA 사진만 씁니다. 블로그, 네이버, Google, 공식 사이트, AI 사진은 쓰지 않습니다. 맞는 사진이 없으면 아이콘을 둡니다. 틀린 사진은 없는 것보다 나쁩니다.
 - 작가, 라이선스, 원본 주소, 바꾼 내용은 `src/components/photoCredits.json` 에 있고 장소 화면을 열 때만 받습니다. 첫 화면은 사진이 있는 장소의 ID(`photoIds.json`)만 압니다. 두 파일은 아래 스크립트가 씁니다.
