@@ -24,8 +24,10 @@ const SHIFT = 25;
 /** Farther away a number would point at another place: it waits as a dot until one zooms in. */
 const MAX_SHIFT = 2 * SHIFT;
 
-/** Around the middle of the places, at least this far, they are in the city itself. */
-const CITY_KM = 8;
+/** Around the middle of the places, at least this far, they are in the city itself. A large screen has room for more. */
+const CITY_KM = { narrow: 8, wide: 12 };
+/** On a large screen, day trips that are more than this part of the places are why people come. */
+const FEW = 1 / 5;
 
 /**
  * Which places keep their photo and name. `points` are in order of importance. The active ones
@@ -77,12 +79,16 @@ export const sameLooks = (a: ReadonlyMap<number, PinLook>, b: ReadonlyMap<number
 const median = (numbers: number[]) =>
   numbers.toSorted((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? 0;
 
-/** Without day trips: they would push the places of the city together on a small screen. */
-export function inCityItself(places: PlacePin[]): PlacePin[] {
+/**
+ * The places the first view fits. Day trips stay on the map outside of it: they would push the
+ * places of the city together.
+ */
+export function inFirstView(places: PlacePin[], narrow: boolean): PlacePin[] {
   const middle = { lat: median(places.map((p) => p.lat)), lng: median(places.map((p) => p.lng)) };
   const distances = places.map((place) => distanceKm(middle, place));
-  const limit = Math.max(CITY_KM, 2 * median(distances));
-  return places.filter((_, i) => (distances[i] ?? 0) <= limit);
+  const limit = Math.max(narrow ? CITY_KM.narrow : CITY_KM.wide, 2 * median(distances));
+  const city = places.filter((_, i) => (distances[i] ?? 0) <= limit);
+  return narrow || places.length - city.length <= places.length * FEW ? city : places;
 }
 
 /** The name without its Chinese part, as for the towns on the map. */

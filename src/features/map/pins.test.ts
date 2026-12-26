@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { pin } from '../../test/fixtures';
-import { inCityItself, pinLabel, pinLooks } from './pins';
+import { inFirstView, pinLabel, pinLooks } from './pins';
 
 const points = [
   { id: 1, x: 0, y: 0 },
@@ -32,13 +32,25 @@ it('keeps the numbers of the route, side by side while there is room', () => {
   ]);
 });
 
-it('tells the city itself from its day trips', () => {
-  const city = [1, 2, 3].map((id) => pin(id, 'near', { lat: 25 + id / 100 }));
-  const trip = pin(4, 'far', { lat: 25.3 });
-  expect(inCityItself([trip, ...city])).toEqual(city);
-  // A list of far places only is framed as a whole.
-  const spread = [25, 25.2, 25.4].map((lat, id) => pin(id, 'far', { lat }));
-  expect(inCityItself(spread)).toEqual(spread);
+/** One place per distance, straight north of the middle */
+const placesAt = (...km: number[]) =>
+  km.map((distance, id) => pin(id, `${distance} km`, { lat: 25 + distance / 111.2 }));
+const kmInView = (km: number[], narrow: boolean) =>
+  inFirstView(placesAt(...km), narrow).map(({ name }) => parseInt(name));
+
+it.each([
+  ['leaves a far place out', [0, 0, 0, 1, 2, 33], [0, 0, 0, 1, 2], [0, 0, 0, 1, 2]],
+  [
+    'keeps the edge of the city on a large screen',
+    [0, 0, 0, 1, 2, 10],
+    [0, 0, 0, 1, 2, 10],
+    [0, 0, 0, 1, 2],
+  ],
+  ['keeps many day trips on a large screen', [0, 0, 0, 25, 30], [0, 0, 0, 25, 30], [0, 0, 0]],
+  ['fits a list of far places as a whole', [0, 20, 40], [0, 20, 40], [0, 20, 40]],
+])('%s', (_, km, wide, narrow) => {
+  expect(kmInView(km, false)).toEqual(wide);
+  expect(kmInView(km, true)).toEqual(narrow);
 });
 
 it.each([
