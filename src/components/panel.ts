@@ -1,4 +1,5 @@
 import { createContext, use, useLayoutEffect } from 'react';
+import { isMotionReduced } from './screen';
 
 /** The panel scrolls instead of the window: where its pages were, and which one was last. */
 export function createPanel() {
@@ -15,6 +16,15 @@ export function createPanel() {
         (element.querySelector('h1') ?? element).focus({ preventScroll: true });
       }
       last = page;
+    },
+    /** Scrolls until this part of the page is at the top. */
+    show: (part: HTMLElement) => {
+      if (!element) return;
+      const distance = part.getBoundingClientRect().top - element.getBoundingClientRect().top;
+      element.scrollTo({
+        top: element.scrollTop + distance,
+        behavior: isMotionReduced() ? 'auto' : 'smooth',
+      });
     },
     leave: (page: string) => {
       if (element) positions.set(page, element.scrollTop);

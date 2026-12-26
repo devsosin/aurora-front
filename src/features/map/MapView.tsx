@@ -15,7 +15,7 @@ import { Icon, categoryIcon } from '../../components/Icon';
 import { colorVar } from '../../components/dayColor';
 import { MapBare, MapLoading } from '../../components/MapMessage';
 import type { Stage } from '../../components/mapStage';
-import { hasRouteCard } from '../../components/screen';
+import { hasRouteCard, isMotionReduced, isNarrow } from '../../components/screen';
 import { photoOf } from '../../components/photos';
 import type { PlacePin } from '../../lib/api/types';
 import styles from './MapView.module.css';
@@ -38,9 +38,7 @@ const DOT: PinLook = { kind: 'dot', shift: 0 };
 /** Of the route card and its margins */
 const CARD_WIDTH = 344;
 
-const moveTime = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : MOVE_MS;
-const isNarrow = () => window.innerWidth < 900;
+const moveTime = () => (isMotionReduced() ? 0 : MOVE_MS);
 const padding = () =>
   isNarrow()
     ? { top: 40, bottom: 56, left: 50, right: 50 }

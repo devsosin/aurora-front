@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { mockApi } from '../../test/api';
 import { city, picked, picks, place, status } from '../../test/fixtures';
 import { renderApp } from '../../test/renderApp';
@@ -148,4 +148,46 @@ it.each([
   expect(listed()).toEqual(['탑', '강']);
   expect(screen.queryByText('때를 맞추면')).not.toBeInTheDocument();
   expect(screen.queryByText(/이야기함/)).not.toBeInTheDocument();
+});
+
+it.each([
+  ['a phone', 390, false, { top: 500, behavior: 'smooth' }],
+  ['a phone with reduced motion', 390, true, { top: 500, behavior: 'auto' }],
+  ['a desktop', 1280, false, undefined],
+])('shows the places of a chosen season on %s', async (_, width, isReduced, expected) => {
+  api();
+  vi.stubGlobal('innerWidth', width);
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: isReduced && query.includes('reduced-motion'),
+    addEventListener: () => undefined,
+  }));
+  const { user } = renderApp('/city/교토');
+  const autumn = await button('가을 단풍 3곳');
+  const panel = screen.getByRole('main');
+  panel.scrollTop = 200;
+  const row = screen.getByRole('group', { name: '때를 맞추면' });
+  vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 300, 390, 60));
+  const scroll = vi.spyOn(panel, 'scrollTo');
+
+  await user.click(autumn);
+  expect(await screen.findByText('가을 단풍에 맞춰 가면 좋은 곳')).toBeVisible();
+  expect(scroll.mock.calls).toEqual(expected ? [[expected]] : []);
+  expect(autumn).toHaveFocus();
+
+  scroll.mockClear();
+  await user.click(autumn);
+  await waitFor(() => {
+    expect(autumn).toHaveAttribute('aria-pressed', 'false');
+  });
+  expect(scroll).not.toHaveBeenCalled();
+  expect(autumn).toHaveFocus();
+});
+
+it('does not scroll for a season that was in the address', async () => {
+  api();
+  vi.stubGlobal('innerWidth', 390);
+  renderApp('/city/교토?season=가을 단풍');
+  const scroll = vi.spyOn(await screen.findByRole('main'), 'scrollTo');
+  expect(await button('가을 단풍 3곳')).toHaveAttribute('aria-pressed', 'true');
+  expect(scroll).not.toHaveBeenCalled();
 });

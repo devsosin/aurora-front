@@ -1,3 +1,6 @@
+import { use, useEffect, useRef } from 'react';
+import { PanelContext } from '../../components/panel';
+import { isNarrow } from '../../components/screen';
 import type { SeasonalPlaces } from '../../lib/api/types';
 import { seasonKey } from '../../lib/seasons';
 import type { ThemeKey } from '../../lib/themes';
@@ -16,6 +19,15 @@ interface SeasonPickerProps {
 
 /** Puts the places of one season on top. It hides none. */
 export function SeasonPicker({ seasonal, chosen, themes, onChange, onGone }: SeasonPickerProps) {
+  const panel = use(PanelContext);
+  const row = useRef<HTMLDivElement>(null);
+  const pressed = useRef<string | undefined>(undefined);
+  // On a phone the places of the season would start below the sheet. Not for a label that was in the
+  // URL, and once the list below has changed.
+  useEffect(() => {
+    if (chosen && chosen === pressed.current && row.current && isNarrow()) panel.show(row.current);
+    pressed.current = undefined;
+  }, [chosen, panel]);
   if (!seasonal) return null;
   const labels = seasonal.map((group) => ({ key: seasonKey(group), count: group.places.length }));
   // The theme can leave the chosen label without places: it must still be possible to turn it off.
@@ -25,7 +37,7 @@ export function SeasonPicker({ seasonal, chosen, themes, onChange, onGone }: Sea
   if (labels.length === 0) return null;
   return (
     <>
-      <div className={styles.seasons} role="group" aria-labelledby="seasons">
+      <div ref={row} className={styles.seasons} role="group" aria-labelledby="seasons">
         <span id="seasons">때를 맞추면</span>
         {labels.map(({ key, count }) => (
           <button
@@ -34,7 +46,9 @@ export function SeasonPicker({ seasonal, chosen, themes, onChange, onGone }: Sea
             aria-pressed={key === chosen}
             onClick={() => {
               if (count === 0) onGone();
-              onChange(key === chosen ? undefined : key);
+              const next = key === chosen ? undefined : key;
+              pressed.current = next;
+              onChange(next);
             }}
           >
             <span>{key}</span> <small>{count}곳</small>
