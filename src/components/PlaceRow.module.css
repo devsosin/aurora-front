@@ -50,3 +50,35 @@
   font-size: 13px;
   margin-top: 4px;
 }
+/* The number of a stop, on the corner of its photo as on the map */
+.link {
+  position: relative;
+}
+.order {
+  position: absolute;
+  top: -2px;
+  left: 18px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--day);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.note {
+  display: block;
+  margin: 8px 6px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--up);
+  color: var(--ink2);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.row:hover .note,
+.on .note {
+  background: var(--bg);
+}

@@ -15,10 +15,10 @@ const NOT_KEPT = '이 브라우저에 저장하지 못했어요. 창을 닫으�
 
 /** Changes the route of a city, says so, and offers to undo it. */
 function changeRoute(city: string, change: Partial<Trip>, text: string) {
-  const { days, notes, companion } = tripOf(getTrips(), city);
+  const old = tripOf(getTrips(), city);
   const kept = updateTrip(city, change);
   showToast(kept ? text : `${text}. ${NOT_KEPT}`, () => {
-    updateTrip(city, { days, notes, companion });
+    updateTrip(city, old);
   });
 }
 
@@ -55,6 +55,15 @@ export function joinRoute(city: string, day: number) {
 /** All in one day: the post does not say where a day ends. */
 export function startFrom(city: string, route: TravellerRoute, companion?: Companion) {
   const change = { days: [route.stops], companion: companion ?? route.companions[0] ?? null };
+  changeRoute(city, change, '경로를 가져왔어요');
+}
+
+/** Takes the place of the user's own route: ask before, when there is one. */
+export function importRoute(
+  city: string,
+  { days, notes, date }: Pick<Trip, 'days' | 'notes' | 'date'>,
+) {
+  const change = { days, notes, companion: null, answer: '', asked: [], ...(date && { date }) };
   changeRoute(city, change, '경로를 가져왔어요');
 }
 

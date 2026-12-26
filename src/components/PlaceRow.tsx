@@ -14,10 +14,14 @@ interface PlaceRowProps {
   search: ListSearch;
   reason?: string;
   meta: string;
+  /** In a route that is only looked at: the place cannot be added from here */
+  order?: number;
+  /** Under the row, as plain text */
+  note?: string;
 }
 
 /** One place of a list, linked with its pin on the map by hover and focus. */
-export function PlaceRow({ place, city, search, reason, meta }: PlaceRowProps) {
+export function PlaceRow({ place, city, search, reason, meta, order, note }: PlaceRowProps) {
   const [hovered, setHovered] = useHoveredPlace();
   const photo = photoOf(place.id);
   const enter = () => {
@@ -49,13 +53,15 @@ export function PlaceRow({ place, city, search, reason, meta }: PlaceRowProps) {
             <Icon name={categoryIcon(place.category)} />
           </span>
         )}
+        {order && <span className={styles.order}>{order}</span>}
         <span>
           <span className={styles.name}>{place.name}</span>
           {reason && <span className={styles.reason}>{line(reason)}</span>}
           <span className={styles.meta}>{meta}</span>
+          {note && <span className={styles.note}>{note}</span>}
         </span>
       </Link>
-      <AddIconButton city={city} place={place} />
+      {!order && <AddIconButton city={city} place={place} />}
     </li>
   );
 }

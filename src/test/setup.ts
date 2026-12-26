@@ -8,6 +8,13 @@ vi.stubGlobal('scrollTo', () => undefined);
 Element.prototype.scrollTo = function (this: Element, to?: ScrollToOptions | number) {
   if (typeof to === 'object') this.scrollTop = to.top ?? 0;
 };
+// The tests see no modal, only that it is open.
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+};
 vi.mock('../features/map/MapView', () => ({ default: () => null }));
 
 afterEach(() => {

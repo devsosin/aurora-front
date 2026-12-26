@@ -4,6 +4,7 @@ import type { ListSearch } from '../../lib/search';
 import { toRoutesSearch } from '../../lib/search';
 import { useTrip } from '../../lib/trip/store';
 import { RouteDays } from './RouteDays';
+import { ShareButton } from './ShareButton';
 import styles from './route.module.css';
 import { EMPTY_TEXT, countLabel } from './words';
 
@@ -23,6 +24,7 @@ export function RouteCard({ city, search, onRoutes }: RouteCardProps) {
       <div className={styles.cardHead}>
         <h2>내 경로</h2>
         <span>{isEmpty ? '비어 있어요' : countLabel(days)}</span>
+        {!isEmpty && <ShareButton city={city} />}
       </div>
       <div className={styles.cardBody}>
         {isEmpty ? (

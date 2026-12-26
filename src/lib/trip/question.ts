@@ -3,7 +3,7 @@ import type { Trip } from './types';
 import { CHECK_ITEMS } from './types';
 
 /** "3월 2일 월요일", so many days after the first */
-function dayLabel(first: string, days: number) {
+export function dayLabel(first: string, days: number) {
   const [year = 0, month = 1, day = 1] = first.split('-').map(Number);
   const date = new Date(year, month - 1, day + days);
   const weekday = '일월화수목금토'[date.getDay()] ?? '';
