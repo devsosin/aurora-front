@@ -8,6 +8,7 @@ import { usePageTitle } from '../../components/usePageTitle';
 import { toRoutesSearch } from '../../lib/search';
 import { useTrip } from '../../lib/trip/store';
 import { RouteDays } from './RouteDays';
+import { ShareButton } from './ShareButton';
 import styles from './route.module.css';
 import { EMPTY_TEXT, countLabel } from './words';
 
@@ -24,7 +25,10 @@ export function MyRoutePage(): ReactNode {
   const isEmpty = days.length === 0;
   return (
     <div className={styles.page}>
-      <h1 tabIndex={-1}>내 경로</h1>
+      <div className={styles.pageHead}>
+        <h1 tabIndex={-1}>내 경로</h1>
+        {!isEmpty && <ShareButton city={city} />}
+      </div>
       <p className={styles.summary}>{isEmpty ? EMPTY_TEXT : countLabel(days)}</p>
       {!isEmpty && <RouteDays city={city} search={search} />}
       <div className={styles.links}>

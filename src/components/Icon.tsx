@@ -7,6 +7,7 @@ const SHAPES = {
   plus: <path d="M12 5v14M5 12h14" />,
   check: <path d="M20 6 9 17l-5-5" />,
   close: <path d="M18 6 6 18M6 6l12 12" />,
+  share: <path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8" />,
   bookmark: <path d="M6 3h12v18l-6-4.5L6 21Z" />,
   search: (
     <>

@@ -25,6 +25,7 @@
   font-size: 18px;
 }
 .cardHead span {
+  margin-left: auto;
   color: var(--ink3);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
@@ -182,6 +183,69 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+.pageHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.share {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--up);
+  font-size: 14px;
+  font-weight: 600;
+}
+.share:hover {
+  background: var(--line);
+}
+.cardHead .share {
+  margin: 0 -4px 0 12px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 8px;
+  font-weight: 500;
+}
+.choice input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.link {
+  margin-top: 16px;
+}
+.close {
+  margin-top: 8px;
+}
+.sharedHead {
+  padding: 24px 24px 12px;
+}
+.fixed {
+  color: var(--ink3);
+  font-size: 13px;
+  margin-top: 4px;
+}
+.sharedDay {
+  padding-bottom: 12px;
+}
+.sharedDay .day {
+  padding: 8px 24px 4px;
+}
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 12px 24px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
 /* With a mouse the buttons of a place come when it is pointed at. */
 @media (min-width: 900px) and (hover: hover) {
   .controls {
@@ -193,6 +257,9 @@
   }
 }
 @media (max-width: 899px), (hover: none) {
+  .share {
+    min-height: 44px;
+  }
   .stop {
     min-height: 48px;
   }
