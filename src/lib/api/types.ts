@@ -45,6 +45,14 @@ export interface PlacePin {
   lng: number;
 }
 
+export interface Described {
+  /**
+   * A sentence written for the place, from no single post. null when it has none, missing on
+   * servers from before the lines
+   */
+  line?: string | null;
+}
+
 /** A place is best in this season, as several people say. */
 export interface SeasonLabel {
   when: string;
@@ -55,7 +63,7 @@ export interface SeasonLabel {
   authorCount: number;
 }
 
-export interface PickedPlace extends PlacePin {
+export interface PickedPlace extends PlacePin, Described {
   authorCount: number;
   reason: Reason | null;
   companions: CompanionStat[];
@@ -102,7 +110,7 @@ export interface Article {
   companions: Companion[];
 }
 
-export interface PlaceDetail extends PlacePin {
+export interface PlaceDetail extends PlacePin, Described {
   aliases: string[];
   themes: { name: string; score: number }[];
   authorCount: number;

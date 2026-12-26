@@ -5,6 +5,7 @@ import { Button, LoadError, LoadingRows, Notice } from '../../components/ui';
 import { picksQuery } from '../../lib/api/queries';
 import type { PickedPlace, View } from '../../lib/api/types';
 import type { ListSearch } from '../../lib/search';
+import { writtenLine } from '../../lib/search';
 import { placesInSeason, seasonKey, seasonNote, seasonPlaces } from '../../lib/seasons';
 import type { ThemeKey } from '../../lib/themes';
 import { themeLabel } from '../../lib/themes';
@@ -79,7 +80,11 @@ export function PickedList({ city, view, themes, season, onChange }: PickedListP
         place={place}
         city={city}
         search={search}
-        reason={(inSeason.includes(place) && seasonReason(place)) || place.reason?.text}
+        reason={
+          (inSeason.includes(place) && seasonReason(place)) ||
+          writtenLine(place, search) ||
+          place.reason?.text
+        }
         seasons={place.seasons}
         meta={placeMeta(place.category, place.authorCount)}
       />
