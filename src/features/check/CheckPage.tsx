@@ -32,7 +32,7 @@ export function CheckPage(): ReactNode {
   const question = useRef<HTMLPreElement>(null);
   const places = useMemo(() => days.flat(), [days]);
   useShowOnMap({ places, frame: `my-route|${city}`, whole: true });
-  usePageTitle('AI로 확인하기');
+  usePageTitle('AI로 일정 점검하기');
   usePanelPage(`check|${city}`);
 
   const change = (next: Partial<Trip>) => {
@@ -51,7 +51,7 @@ export function CheckPage(): ReactNode {
     } catch {
       // Not allowed, or no secure page. Copying by hand is noticed by `onCopy`.
       if (question.current) getSelection()?.selectAllChildren(question.current);
-      showToast('질문을 선택했어요. 직접 복사하세요');
+      showToast('질문을 선택했어요. 직접 복사해 주세요.');
     }
   };
 
@@ -62,7 +62,7 @@ export function CheckPage(): ReactNode {
       Object.entries(readAnswer(answer, numbered)).filter(([id]) => inRoute.has(id)),
     );
     if (Object.keys(notes).length === 0) {
-      showToast('[1]처럼 번호로 시작하는 줄을 찾지 못했어요');
+      showToast('답변에 [1] 같은 장소 번호가 없어요. 번호까지 함께 붙여 넣어 주세요.');
       return;
     }
     addNotes(city, notes);
@@ -74,26 +74,29 @@ export function CheckPage(): ReactNode {
   return (
     <>
       <Link className={backLink} to="/city/$city/my-route" params={{ city }} search={search}>
-        <Icon name="back" />내 경로
+        <Icon name="back" />내 일정
       </Link>
       {places.length === 0 ? (
         <Notice
-          title="확인할 경로가 없어요"
+          title="점검할 일정이 없어요"
           actions={
             <Link className={primaryButton} to="/city/$city" params={{ city }} search={search}>
               장소 고르기
             </Link>
           }
         >
-          장소를 담으면 질문을 만들어 드려요.
+          일정에 장소를 담으면 질문을 만들어 드려요.
         </Notice>
       ) : (
         <>
           <div className={styles.head}>
-            <h1 tabIndex={-1}>떠나기 전에 AI로 확인하기</h1>
-            <p>쓰고 있는 AI에 붙여 넣을 질문이에요. 받은 답은 장소마다 메모로 남아요.</p>
+            <h1 tabIndex={-1}>AI로 일정 점검하기</h1>
+            <p>
+              아래 질문을 복사해 ChatGPT 같은 AI에 물어보세요. 답변을 붙여 넣으면 장소별 메모로
+              저장돼요.
+            </p>
             <label className={styles.label}>
-              첫날
+              여행 시작일
               <input
                 type="date"
                 className={field}
@@ -104,7 +107,7 @@ export function CheckPage(): ReactNode {
               />
             </label>
             <label className={styles.label}>
-              누구와
+              동행
               <select
                 className={field}
                 value={companion ?? ''}
@@ -113,7 +116,7 @@ export function CheckPage(): ReactNode {
                   change({ companion: isCompanion(value) ? value : null });
                 }}
               >
-                <option value="">정하지 않았어요</option>
+                <option value="">선택 안 함</option>
                 {Object.entries(WITH).map(([key, label]) => (
                   <option key={key} value={key}>
                     {label}
@@ -167,19 +170,19 @@ export function CheckPage(): ReactNode {
           </section>
           <section className={styles.section}>
             <h2>
-              <label htmlFor="answer">받은 답</label>
+              <label htmlFor="answer">AI 답변</label>
             </h2>
             <textarea
               id="answer"
               className={`${field} ${styles.answer}`}
-              placeholder="[1] 답을 여기에 붙여 넣으세요"
+              placeholder="AI 답변을 여기에 붙여 넣으세요"
               value={answer}
               onChange={(event) => {
                 change({ answer: event.target.value });
               }}
             />
             <Button primary onClick={keepNotes} disabled={!answer.trim()}>
-              메모로 남기기
+              메모로 저장하기
             </Button>
           </section>
         </>

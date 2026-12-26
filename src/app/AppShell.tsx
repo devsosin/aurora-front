@@ -81,7 +81,7 @@ export function AppShell(): ReactNode {
           <Link className={styles.logo} to="/" aria-label={`${APP_NAME} 첫 화면`}>
             <img src="/logo.png" alt="" width="32" height="32" />
             <span>{APP_NAME}</span>
-            <span className={styles.tagline}>{TAGLINE}</span>
+            <span className={styles.tagline}>- {TAGLINE}</span>
           </Link>
           <nav className={styles.nav} aria-label="메뉴">
             <Link
@@ -94,7 +94,7 @@ export function AppShell(): ReactNode {
               장소
             </Link>
             <Link to="/city/$city/routes" params={{ city }} search={toRoutesSearch(search)}>
-              다녀온 경로
+              여행 코스
             </Link>
             <Link to="/city/$city/saved" params={{ city }} search={search}>
               저장
@@ -114,7 +114,7 @@ export function AppShell(): ReactNode {
             params={{ city }}
             search={search}
           >
-            내 경로 {placeCount}
+            내 일정 {placeCount}
           </Link>
         </header>
         <div className={page === 'check' ? `${styles.main} ${styles.reading}` : styles.main}>
@@ -142,7 +142,7 @@ export function AppShell(): ReactNode {
               </Suspense>
             </CatchBoundary>
             {openCity && page !== 'my-route' && page !== 'shared' && (
-              <aside className={styles.card} aria-label="내 경로">
+              <aside className={styles.card} aria-label="내 일정">
                 <RouteCard city={city} search={search} onRoutes={page === 'routes'} />
               </aside>
             )}

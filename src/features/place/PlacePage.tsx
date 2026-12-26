@@ -194,7 +194,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
       <Companions stats={place.inCity?.companions ?? []} />
       {(quotes.length > 0 || hasMore) && (
         <section className={styles.section}>
-          <h2>다녀온 글에서</h2>
+          <h2>다녀온 여행자의 후기</h2>
           <ul className={styles.quotes}>
             {quotes.map((reason) => (
               <li key={`${reason.articleId}|${reason.text}`}>
@@ -215,7 +215,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
       )}
       {reasons.length === 0 && place.articles.length > 0 && (
         <section className={styles.section}>
-          <h2>이곳이 나온 글</h2>
+          <h2>이곳이 나온 후기</h2>
           <ul className={styles.quotes}>
             {place.articles.slice(0, 10).map((article) => (
               <li key={article.id}>
@@ -252,7 +252,7 @@ function Seasons({ labels, companion }: SeasonsProps) {
       <section key={when} className={styles.section}>
         <h2>{when}에 간다면</h2>
         <p>
-          글쓴이 {said} 이야기를 남겼어요. {notes}
+          여행자 {said} 이야기를 남겼어요. {notes}
         </p>
         <ul className={styles.quotes}>
           {reasons.length === 0 &&
@@ -280,8 +280,8 @@ function Companions({ stats }: { stats: CompanionStat[] }) {
     <section className={styles.section}>
       <h2>
         {often
-          ? `${WITH[often.companion]} 간 글에 평균보다 ${often.lift?.toFixed(1)}배 자주 나와요`
-          : '누구와 다녀왔나요'}
+          ? `${WITH[often.companion]} 간 후기에 평균보다 ${often.lift?.toFixed(1)}배 자주 나와요`
+          : '여행자들은 누구와 갔을까요?'}
       </h2>
       <ul>
         {known.map((stat) => (
@@ -318,7 +318,7 @@ function Nearby({ place, city, search, around }: Omit<PlaceBodyProps, 'companion
             search={search}
             reason={other.reason?.text}
             seasons={other.seasons}
-            meta={`직선 ${distanceLabel(km)}`}
+            meta={`직선거리 ${distanceLabel(km)}`}
           />
         ))}
       </ul>

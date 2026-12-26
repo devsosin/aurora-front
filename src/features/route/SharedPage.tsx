@@ -27,7 +27,7 @@ export function SharedPage(): ReactNode {
   const { city } = useParams({ from: '/city/$city/shared' });
   const code = useLocation({ select: (location) => location.hash });
   const trip = useMemo(() => decodeTrip(city, code), [city, code]);
-  usePageTitle(`공유받은 ${city} 경로`);
+  usePageTitle(`공유받은 ${city} 일정`);
   usePanelPage(`shared|${city}|${code}`, true);
   return typeof trip === 'string' ? (
     <BadLink problem={trip} city={city} />
@@ -56,7 +56,7 @@ function BadLink({ problem, city }: { problem: LinkProblem; city: string }) {
       새로고침하면 열려요. 그래도 안 열리면 잠시 뒤에 다시 열어 주세요.
     </Notice>
   ) : (
-    <Notice alert title="경로를 읽을 수 없는 링크예요" actions={<SeePlaces city={city} />}>
+    <Notice alert title="일정을 열 수 없는 링크예요" actions={<SeePlaces city={city} />}>
       링크가 잘렸거나 바뀌었어요. 보낸 사람에게 링크를 다시 받아 주세요.
     </Notice>
   );
@@ -86,7 +86,7 @@ function SharedRouteView({ city, code, trip }: SharedRouteViewProps) {
     return (
       <Notice
         alert
-        title={`${city}의 글은 아직 없어요`}
+        title={`${city} 후기는 아직 없어요`}
         actions={
           <Link className={primaryButton} to="/cities">
             다른 도시 고르기
@@ -95,13 +95,13 @@ function SharedRouteView({ city, code, trip }: SharedRouteViewProps) {
       />
     );
   }
-  if (popular.isError) return <LoadError what="경로를" onRetry={() => void popular.refetch()} />;
+  if (popular.isError) return <LoadError what="일정을" onRetry={() => void popular.refetch()} />;
 
   const { days, notes, gone, failed } = route;
   return (
     <>
       <div className={styles.sharedHead}>
-        <h1 tabIndex={-1}>공유받은 {city} 경로</h1>
+        <h1 tabIndex={-1}>공유받은 {city} 일정</h1>
         <p className={styles.summary}>{isLoading ? '\u00a0' : countLabel(pins)}</p>
         <p className={styles.fixed}>보낸 사람이 나중에 바꾼 내용은 여기에 나오지 않아요.</p>
         {!isLoading && gone > 0 && (
@@ -201,7 +201,7 @@ function ImportBar({ city, shared, missing }: { city: string; shared: Shared; mi
     <div className={styles.bar}>
       {hasAll(own, shared) ? (
         <Button primary onClick={openRoute}>
-          내 경로에 있어요. 열기
+          내 일정에서 보기
         </Button>
       ) : (
         <Button
@@ -211,19 +211,19 @@ function ImportBar({ city, shared, missing }: { city: string; shared: Shared; mi
             else take();
           }}
         >
-          {missing > 0 ? `${missing}곳 빼고 내 경로로 가져오기` : '내 경로로 가져오기'}
+          {missing > 0 ? `${missing}곳 빼고 내 일정으로 가져오기` : '내 일정으로 가져오기'}
         </Button>
       )}
       {isAsking && (
         <Dialog
-          title={`지금 ${city} 경로를 바꿀까요?`}
+          title={`지금 ${city} 일정을 바꿀까요?`}
           onClose={() => {
             setIsAsking(false);
           }}
         >
           <p>
-            도시마다 경로를 하나만 둘 수 있어요. 가져오면 지금 만든 경로({countLabel(own.days)})
-            {noteCount > 0 && `와 메모 ${noteCount}개`}가 지워져요.
+            일정은 도시마다 하나만 만들 수 있어요. 가져오면 지금 일정({countLabel(own.days)})
+            {noteCount > 0 ? `과 메모 ${noteCount}개가` : '이'} 지워져요.
           </p>
           <div className={dialogActions}>
             <Button
@@ -231,7 +231,7 @@ function ImportBar({ city, shared, missing }: { city: string; shared: Shared; mi
                 setIsAsking(false);
               }}
             >
-              내 경로 두기
+              지금 일정 유지
             </Button>
             <Button primary onClick={take}>
               바꾸기

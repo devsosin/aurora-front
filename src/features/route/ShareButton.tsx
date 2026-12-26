@@ -22,7 +22,7 @@ export function ShareButton({ city }: { city: string }) {
   const share = async (notes: boolean) => {
     const result = encodeTrip(city, trip, notes);
     if ('limit' in result) {
-      showToast(`링크에는 ${MAX_PLACES}곳까지 담을 수 있어요. 장소를 줄여 주세요`);
+      showToast(`링크에는 ${MAX_PLACES}곳까지 담을 수 있어요. 장소를 줄여 주세요.`);
       return;
     }
     // After the `#`: the browser does not send it to the server.
@@ -35,7 +35,7 @@ export function ShareButton({ city }: { city: string }) {
     const url = new URL(href, window.location.origin).href;
     if (isTouch() && 'share' in navigator) {
       try {
-        await navigator.share({ title: `${city} 여행 경로`, url });
+        await navigator.share({ title: `${city} 여행 일정`, url });
         return;
       } catch (error) {
         // The user closed it.
@@ -66,7 +66,7 @@ export function ShareButton({ city }: { city: string }) {
       </button>
       {isAsking && (
         <Dialog
-          title="내 경로 공유"
+          title="내 일정 공유"
           onClose={() => {
             setIsAsking(false);
           }}
@@ -99,7 +99,7 @@ export function ShareButton({ city }: { city: string }) {
       )}
       {link && (
         <Dialog
-          title="링크를 직접 복사하세요"
+          title="링크를 직접 복사해 주세요"
           onClose={() => {
             setLink('');
           }}

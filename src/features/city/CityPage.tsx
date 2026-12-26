@@ -68,7 +68,7 @@ export function CityPage(): ReactNode {
     return (
       <Notice
         alert
-        title={`${city}의 글은 아직 없어요`}
+        title={`${city} 후기는 아직 없어요`}
         actions={
           <Link className={sourceLink} to="/cities">
             다른 도시 고르기
@@ -82,7 +82,7 @@ export function CityPage(): ReactNode {
   const knownFirst = known.data?.pages[0];
   const openViews = cities.data?.find((c) => c.city === city)?.views.filter((v) => v.open) ?? [];
   const line = q
-    ? found.data && `‘${q}’ 검색 결과 ${found.data.length}곳`
+    ? found.data && `'${q}' 검색 결과 ${found.data.length}곳`
     : first?.view.open && summary(first, themes);
 
   return (
@@ -119,7 +119,7 @@ export function CityPage(): ReactNode {
         />
       </div>
       {openViews.length > 0 && (
-        <div className={tabs} role="group" aria-label="보기">
+        <div className={tabs} role="group" aria-label="추천 기준">
           {openViews.map((status) => (
             <button
               key={status.view}

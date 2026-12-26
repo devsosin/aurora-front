@@ -65,7 +65,7 @@ export function CitiesPage(): ReactNode {
   return (
     <>
       <div className={styles.head}>
-        <h1 tabIndex={-1}>어디로 가세요</h1>
+        <h1 tabIndex={-1}>어디로 가세요?</h1>
       </div>
       {cities.isPending && <LoadingRows />}
       {cities.isError && <LoadError what="도시를" onRetry={() => void cities.refetch()} />}
@@ -87,9 +87,7 @@ export function CitiesPage(): ReactNode {
           </ul>
         </section>
       ))}
-      {cities.isSuccess && (
-        <p className={styles.foot}>다녀온 글이 충분히 모인 도시만 보여 드려요.</p>
-      )}
+      {cities.isSuccess && <p className={styles.foot}>후기가 충분히 모인 도시만 보여 드려요.</p>}
     </>
   );
 }

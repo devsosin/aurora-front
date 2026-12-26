@@ -62,9 +62,9 @@ it('shows the days, with a request only for places outside of the popular ones',
 it('takes the route over at once when there is none yet', async () => {
   mockApi(API);
   const { user, url } = renderApp(linkOf([[tower], [park]], { 2: '무료' }, '2026-12-30'));
-  await user.click(await button('내 경로로 가져오기'));
+  await user.click(await button('내 일정으로 가져오기'));
   expect(url()).toBe('/city/가상시/my-route');
-  expect(screen.getByText('경로를 가져왔어요')).toBeVisible();
+  expect(screen.getByText('일정을 가져왔어요')).toBeVisible();
   expect(keptIds()).toEqual([[1], [2]]);
   expect(kept()).toMatchObject({ notes: { 2: '무료' }, date: '2026-12-30' });
 });
@@ -74,25 +74,33 @@ it('asks before it replaces a route, and gives the old one back', async () => {
   const own = { days: [[market]], notes: { 3: '내 메모' }, date: '2027-01-01', answer: '답' };
   keep(own);
   const { user } = renderApp(linkOf([[tower, park]]));
-  await user.click(await button('내 경로로 가져오기'));
-  const dialog = screen.getByRole('dialog', { name: '지금 가상시 경로를 바꿀까요?' });
-  expect(within(dialog).getByText(/\(1일, 1곳\)와 메모 1개가 지워져요/)).toBeVisible();
-  await user.click(await button('내 경로 두기'));
+  await user.click(await button('내 일정으로 가져오기'));
+  const dialog = screen.getByRole('dialog', { name: '지금 가상시 일정을 바꿀까요?' });
+  expect(within(dialog).getByText(/\(1일, 1곳\)과 메모 1개가 지워져요/)).toBeVisible();
+  await user.click(await button('지금 일정 유지'));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(keptIds()).toEqual([[3]]);
 
-  await user.click(await button('내 경로로 가져오기'));
+  await user.click(await button('내 일정으로 가져오기'));
   await user.click(await button('바꾸기'));
   expect(keptIds()).toEqual([[1, 2]]);
   await user.click(await button('되돌리기'));
   expect(kept()).toMatchObject(own);
 });
 
+it('asks about a route without notes in a whole sentence too', async () => {
+  mockApi(API);
+  keep({ days: [[market]] });
+  const { user } = renderApp(linkOf([[tower, park]]));
+  await user.click(await button('내 일정으로 가져오기'));
+  expect(screen.getByText(/지금 일정\(1일, 1곳\)이 지워져요\.$/)).toBeVisible();
+});
+
 it('leads to a route that is already there', async () => {
   mockApi(API);
   keep({ days: [[tower, park]] });
   const { user, url } = renderApp(linkOf([[tower, park]]));
-  await user.click(await button('내 경로에 있어요. 열기'));
+  await user.click(await button('내 일정에서 보기'));
   expect(url()).toBe('/city/가상시/my-route');
 });
 
@@ -106,7 +114,7 @@ it('goes on with merged and removed places', async () => {
   );
   expect(await screen.findByText('오로라에서 없어진 장소 2곳은 뺐어요.')).toBeVisible();
   expect(screen.getByText('2일, 2곳')).toBeVisible();
-  await user.click(await button('내 경로로 가져오기'));
+  await user.click(await button('내 일정으로 가져오기'));
   expect(keptIds()).toEqual([[1], [2]]);
   expect(kept()?.notes).toEqual({ 1: '첫 메모\n둘째 메모' });
 });
@@ -119,7 +127,7 @@ it('says which places did not load, and tries only those again', async () => {
   });
   const { user } = renderApp(linkOf([[tower, market]]));
   expect(await screen.findByRole('heading', { name: '1곳을 불러오지 못했어요' })).toBeVisible();
-  expect(await button('1곳 빼고 내 경로로 가져오기')).toBeVisible();
+  expect(await button('1곳 빼고 내 일정으로 가져오기')).toBeVisible();
   isLimited = false;
   requests.length = 0;
   await user.click(await button('다시 시도'));
@@ -130,9 +138,7 @@ it('says which places did not load, and tries only those again', async () => {
 it('explains a link that it cannot read, without a request', async () => {
   const requests = mockApi(API);
   renderApp(linkOf([[tower, park]]).slice(0, -2));
-  expect(
-    await screen.findByRole('heading', { name: '경로를 읽을 수 없는 링크예요' }),
-  ).toBeVisible();
+  expect(await screen.findByRole('heading', { name: '일정을 열 수 없는 링크예요' })).toBeVisible();
   expect(requests).toEqual([]);
 });
 
@@ -188,7 +194,7 @@ it('opens the share sheet of a phone, and is quiet when it is closed', async () 
   const copy = vi.spyOn(navigator.clipboard, 'writeText');
   await user.click(await button('공유'));
   expect(share).toHaveBeenCalledWith({
-    title: '가상시 여행 경로',
+    title: '가상시 여행 일정',
     url: expect.stringContaining('/shared#1.0.1.0.') as string,
   });
   expect(copy).not.toHaveBeenCalled();

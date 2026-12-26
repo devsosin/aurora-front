@@ -6,7 +6,7 @@ import type { ThemeCount } from './api/types';
  */
 export const THEMES = [
   { key: 'sights', name: '관광/명소', label: '명소' },
-  { key: 'food', name: '식도락', label: '식도락' },
+  { key: 'food', name: '식도락', label: '맛집' },
   { key: 'night', name: '야경/도시', label: '야경' },
   { key: 'nature', name: '자연/풍경', label: '자연' },
   { key: 'cafe', name: '카페투어', label: '카페' },

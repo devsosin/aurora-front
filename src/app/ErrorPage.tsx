@@ -17,7 +17,7 @@ export function ErrorPage(): ReactNode {
         </Button>
       }
     >
-      저장한 곳과 내 경로는 이 브라우저에 그대로 있어요.
+      저장한 장소와 코스, 내 일정은 이 브라우저에 그대로 있어요.
     </Notice>
   );
 }

@@ -24,7 +24,7 @@ it('shows each post as it is, without unknown places', async () => {
   expect(inStory.getByRole('button', { name: '탑에서 공원까지, 지도에서 보기' })).toBeVisible();
   expect(inStory.getByText('부모님과, 2박 3일, 2곳')).toBeVisible();
   expect(inStory.getByText('탑, 공원')).toBeVisible();
-  expect(inStory.getByRole('link', { name: '원문 보기' })).toHaveAttribute(
+  expect(inStory.getByRole('link', { name: '블로그 후기 보기' })).toHaveAttribute(
     'href',
     'https://blog.example/1',
   );
@@ -69,7 +69,7 @@ it('says when nothing fits', async () => {
   mockApi({ '/routes': () => page([]) });
   renderApp('/city/가상시/routes');
   expect(
-    await screen.findByRole('heading', { name: '조건에 맞는 경로가 아직 없어요' }),
+    await screen.findByRole('heading', { name: '조건에 맞는 코스가 아직 없어요' }),
   ).toBeVisible();
 });
 
@@ -81,7 +81,7 @@ it('starts from a route, with a way back to the old one', async () => {
   window.dispatchEvent(new StorageEvent('storage'));
   mockApi({ '/routes': () => page([cityRoute(1, [tower, park])]), '/picks': () => picks([]) });
   const { user, url } = renderApp('/city/가상시/routes');
-  await user.click(await screen.findByRole('button', { name: '이 경로로 시작' }));
+  await user.click(await screen.findByRole('button', { name: '내 일정으로 가져오기' }));
   expect(url()).toBe('/city/가상시/my-route');
   expect(await screen.findByRole('link', { name: '공원' })).toBeVisible();
   expect(screen.queryByRole('link', { name: '시장' })).not.toBeInTheDocument();
@@ -96,7 +96,7 @@ it('keeps saved places and routes together', async () => {
   const { user } = renderApp('/city/가상시/routes');
   await user.click(await screen.findByRole('button', { name: '탑에서 공원까지 저장' }));
   await user.click(screen.getByRole('link', { name: '저장' }));
-  expect(await screen.findByText('장소 0곳, 경로 1개')).toBeVisible();
+  expect(await screen.findByText('장소 0곳, 여행 코스 1개')).toBeVisible();
   await user.click(screen.getByRole('button', { name: '탑에서 공원까지 저장' }));
-  expect(screen.getByText('장소나 경로에서 저장을 누르면 여기에 모여요.')).toBeVisible();
+  expect(screen.getByText('장소나 여행 코스를 저장하면 여기에 모여요.')).toBeVisible();
 });

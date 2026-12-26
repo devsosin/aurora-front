@@ -22,7 +22,7 @@ export function AddButton({ city, place }: AddProps) {
       }}
     >
       <Icon name={isIn ? 'check' : 'plus'} />
-      {isIn ? '경로에 담았어요' : '경로에 담기'}
+      {isIn ? '일정에 담았어요' : '일정에 담기'}
     </Button>
   );
 }
@@ -34,7 +34,7 @@ export function AddIconButton({ city, place }: AddProps) {
     <button
       type="button"
       className={isIn ? `${styles.icon} ${styles.on}` : styles.icon}
-      aria-label={`${place.name} ${isIn ? '경로에서 빼기' : '경로에 담기'}`}
+      aria-label={`${place.name} ${isIn ? '일정에서 빼기' : '일정에 담기'}`}
       onClick={() => {
         togglePlace(city, place);
       }}

@@ -12,7 +12,7 @@ it('has the name in the title, and a logo that leads to the start page', async (
   mockApi({ '/picks': () => picks([]) });
   const { user, url } = renderApp('/city/가상시/saved');
   await waitFor(() => {
-    expect(document.title).toBe('저장한 곳 - 오로라');
+    expect(document.title).toBe('저장한 장소와 코스 - 오로라');
   });
   await user.click(screen.getByRole('link', { name: '오로라 첫 화면' }));
   await waitFor(() => {

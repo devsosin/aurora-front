@@ -108,12 +108,12 @@ export function RouteDays({ city, search }: RouteDaysProps) {
                       <span>{distanceLabel(distanceKm(place, next))}</span>
                       <button
                         type="button"
-                        aria-label={`${place.name}까지 하루로 나누기`}
+                        aria-label={`${place.name} 다음부터 다음 날로 나누기`}
                         onClick={() => {
                           splitRoute(city, dayIndex, index);
                         }}
                       >
-                        여기서 하루 나누기
+                        여기서 날짜 나누기
                       </button>
                     </div>
                   )}
