@@ -112,9 +112,8 @@ export function CityPage(): ReactNode {
           }}
         />
         <PlaceSearch
-          // Choosing a theme or a view ends the search.
-          key={q ? 'searching' : `${city}|${view}|${themes.join()}`}
           value={q}
+          scope={[city, view, themes.join()].join('|')}
           onSearch={(name) => {
             show({ theme: themes, view, season, q: name }, true);
           }}
