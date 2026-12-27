@@ -47,14 +47,10 @@ export function AppShell(): ReactNode {
   const showsMap = useAfterList();
   const [stage, setStage] = useState(EMPTY_STAGE);
   const [hovered, setHovered] = useState<number | null>(null);
-  const [panel] = useState(createPanel);
+  const [isMapCovered, setMapCovered] = useState(false);
+  const [panel] = useState(() => createPanel(setMapCovered));
   // Must stay the same: a new one is detached for a moment while a page opens.
-  const attachPanel = useCallback(
-    (element: HTMLElement | null) => {
-      panel.attach(element);
-    },
-    [panel],
-  );
+  const attachPanel = useCallback((element: HTMLElement) => panel.attach(element), [panel]);
 
   const { days } = useTrip(city);
   const lines = useMemo(
@@ -119,11 +115,24 @@ export function AppShell(): ReactNode {
         </header>
         <div className={page === 'check' ? `${styles.main} ${styles.reading}` : styles.main}>
           <main ref={attachPanel} className={styles.panel} tabIndex={-1}>
-            <PanelContext value={panel}>
-              <Outlet />
-            </PanelContext>
+            <div className={styles.gap} />
+            <div className={styles.sheet} data-full={isMapCovered || undefined}>
+              <div className={styles.bar}>
+                <button
+                  type="button"
+                  className={styles.handle}
+                  aria-label={isMapCovered ? '지도 다시 보기' : '지도 가리고 넓게 보기'}
+                  onClick={panel.toggle}
+                />
+              </div>
+              <div className={styles.page}>
+                <PanelContext value={panel}>
+                  <Outlet />
+                </PanelContext>
+              </div>
+            </div>
           </main>
-          <div className={styles.map}>
+          <div className={styles.map} inert={isMapCovered}>
             <CatchBoundary getResetKey={() => 'map'} errorComponent={MapUnavailable}>
               <Suspense fallback={<MapLoading />}>
                 {showsMap ? (
