@@ -11,10 +11,20 @@ export const CHECK_ITEMS = [
 
 export type CheckItem = (typeof CHECK_ITEMS)[number]['key'];
 
-/** The one route of a city that the user makes. A place is in it at most once. */
+/** The city belongs to the place: a day and a trip can have places of several. */
+export interface TripPlace extends PlacePin {
+  /** As the API spells it, for the page of the place */
+  city: string;
+}
+
+/** A trip that the user plans. A place is in it at most once. */
 export interface Trip {
+  /** Made in the browser and never changed. Empty only in `EMPTY_TRIP` */
+  id: string;
+  /** Given by the user. Empty: the trip goes by its cities */
+  name: string;
   /** No day is empty */
-  days: PlacePin[][];
+  days: TripPlace[][];
   /** By place ID, only of places in `days` */
   notes: Record<string, string>;
   /** First day, `YYYY-MM-DD`, or empty */
@@ -45,12 +55,16 @@ export interface SavedPlace extends PlacePin {
 
 /** Saved things are kept whole: there is no request for them by ID. */
 export interface TripData {
-  trips: Record<string, Trip>;
+  trips: Trip[];
+  /** Where new places go. Empty: a new trip, which is kept from its first place on */
+  currentId: string;
   places: SavedPlace[];
   routes: TravellerRoute[];
 }
 
 export const EMPTY_TRIP: Trip = {
+  id: '',
+  name: '',
   days: [],
   notes: {},
   date: '',
@@ -60,4 +74,4 @@ export const EMPTY_TRIP: Trip = {
   asked: [],
 };
 
-export const EMPTY_DATA: TripData = { trips: {}, places: [], routes: [] };
+export const EMPTY_DATA: TripData = { trips: [], currentId: '', places: [], routes: [] };

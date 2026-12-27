@@ -1,8 +1,8 @@
-import type { PlacePin } from '../../lib/api/types';
+import type { MapPlace } from '../../components/mapStage';
 
 /** The places of one day in order, and the colour of the day */
 export interface DayLine {
-  places: PlacePin[];
+  places: MapPlace[];
   color: string;
 }
 

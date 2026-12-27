@@ -424,6 +424,10 @@ export function createPanel(
       if (parts && isSheet()) moveSheet(parts, height === 'middle' ? 'high' : 'middle');
     },
     raise,
+    /** From high to middle: something on the map is to be seen. */
+    uncover: () => {
+      if (parts && isSheet() && height === 'high') moveSheet(parts, 'middle');
+    },
     say: onLine,
     /** So much of the lower end of the map is covered. A high sheet covers it for now: what counts is the map that comes back. */
     covered: () => {

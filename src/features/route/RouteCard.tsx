@@ -2,11 +2,13 @@ import { Link } from '@tanstack/react-router';
 import { primaryButton } from '../../components/ui';
 import type { ListSearch } from '../../lib/search';
 import { toRoutesSearch } from '../../lib/search';
+import { countLabel } from '../../lib/words';
 import { useTrip } from '../../lib/trip/store';
 import { RouteDays } from './RouteDays';
 import { ShareButton } from './ShareButton';
 import styles from './route.module.css';
-import { EMPTY_TEXT, countLabel } from './words';
+import { TripHead, TripsButton } from './TripList';
+import { EMPTY_TEXT } from './words';
 
 interface RouteCardProps {
   city: string;
@@ -17,20 +19,24 @@ interface RouteCardProps {
 
 /** The user's route on top of the map, on wide screens. */
 export function RouteCard({ city, search, onRoutes }: RouteCardProps) {
-  const { days } = useTrip(city);
+  const { days } = useTrip();
   const isEmpty = days.length === 0;
   return (
     <>
       <div className={styles.cardHead}>
         <h2>내 일정</h2>
         <span>{isEmpty ? '비어 있어요' : countLabel(days)}</span>
-        {!isEmpty && <ShareButton city={city} />}
+        {!isEmpty && <ShareButton />}
       </div>
       <div className={styles.cardBody}>
+        <TripHead city={city} />
         {isEmpty ? (
           <p className={styles.empty}>{EMPTY_TEXT}</p>
         ) : (
-          <RouteDays city={city} search={search} />
+          <>
+            <RouteDays city={city} search={search} />
+            <TripsButton />
+          </>
         )}
       </div>
       {!(isEmpty && onRoutes) && (

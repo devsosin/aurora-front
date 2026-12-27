@@ -142,7 +142,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
   const facts = place.facts ?? [];
   const state = stateOf(facts);
   const isClosed = state?.kind === 'closed';
-  const isInRoute = hasPlace(useTrip(city).days, place.id);
+  const isInRoute = hasPlace(useTrip().days, place.id);
   const nearby = <Nearby place={place} city={city} search={search} around={around} />;
   const findMore = (
     <ButtonLink href={`https://search.naver.com/search.naver?${naver}`}>
@@ -187,7 +187,11 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
         {leadText && <p className={styles.lead}>{line(leadText)}</p>}
         {lead && <SourceLink reason={lead} wanted={companion} />}
         <div className={styles.action}>
-          {isClosed && !isInRoute ? findMore : <AddButton city={city} place={place} />}
+          {isClosed && !isInRoute ? (
+            findMore
+          ) : (
+            <AddButton city={place.inCity?.city ?? city} place={place} />
+          )}
           <SaveButton
             name={place.name}
             saved={isSaved}

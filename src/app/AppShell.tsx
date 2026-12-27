@@ -13,13 +13,16 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { Icon } from '../components/Icon';
 import { PREVIEW_COLOR, dayColor } from '../components/dayColor';
 import { MapLoading } from '../components/MapMessage';
+import type { MapPlace } from '../components/mapStage';
 import { EMPTY_STAGE, MapStageContext } from '../components/mapStage';
 import type { PanelLine } from '../components/panel';
 import { PanelContext, createPanel } from '../components/panel';
 import type { PanelHeight } from '../components/panelStops';
+import { ChoiceView } from '../components/ChoiceView';
 import { ToastView } from '../components/ToastView';
 import { RouteCard } from '../features/route/RouteCard';
 import { APP_NAME, TAGLINE } from '../components/usePageTitle';
+import type { PlacePin } from '../lib/api/types';
 import { useColorScheme } from '../lib/colorScheme';
 import { DEFAULT_CITY, toRoutesSearch } from '../lib/search';
 import { useTrip } from '../lib/trip/store';
@@ -71,7 +74,7 @@ export function AppShell(): ReactNode {
     [router, panel],
   );
 
-  const { days } = useTrip(city);
+  const { days } = useTrip();
   const lines = useMemo(
     () =>
       stage.preview
@@ -81,12 +84,20 @@ export function AppShell(): ReactNode {
   );
   const placeCount = days.flat().length;
 
-  const mapStage = useMemo(() => ({ setStage, hovered, setHovered }), [hovered]);
-  const place = (id: number) =>
+  const [day, setDay] = useState<PlacePin[] | null>(null);
+  const showDay = useCallback(
+    (places: PlacePin[]) => {
+      panel.uncover();
+      setDay([...places]);
+    },
+    [panel],
+  );
+  const mapStage = useMemo(() => ({ setStage, hovered, setHovered, showDay }), [hovered, showDay]);
+  const place = ({ id, city: own = city }: MapPlace) =>
     ({
       to: '/city/$city/place/$placeId',
-      params: { city, placeId: String(id) },
-      search,
+      params: { city: own, placeId: String(id) },
+      search: own === city ? search : {},
     }) as const;
 
   return (
@@ -163,11 +174,12 @@ export function AppShell(): ReactNode {
                     <MapView
                       stage={stage}
                       lines={lines}
+                      day={day}
                       hovered={hovered}
                       dark={dark}
                       onHover={setHovered}
-                      onOpen={(id) => void navigate(place(id))}
-                      hrefOf={(id) => router.buildLocation(place(id)).href}
+                      onOpen={(pin) => void navigate(place(pin))}
+                      hrefOf={(pin) => router.buildLocation(place(pin)).href}
                     />
                   </PanelContext>
                 ) : (
@@ -183,6 +195,7 @@ export function AppShell(): ReactNode {
           </div>
         </div>
         <ToastView />
+        <ChoiceView />
       </div>
     </MapStageContext>
   );

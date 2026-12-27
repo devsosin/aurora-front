@@ -66,6 +66,114 @@
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
+.day {
+  gap: 0 8px;
+}
+.day button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.day button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.day svg {
+  width: 14px;
+  height: 14px;
+}
+.day b {
+  font-weight: 500;
+}
+.day span {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.stop small {
+  margin-left: 6px;
+  color: var(--ink3);
+  font-size: 13px;
+  font-weight: 400;
+}
+.tripName {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 32px;
+  font-weight: 600;
+  text-align: left;
+}
+.tripName span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tripName svg {
+  flex: none;
+  color: var(--ink3);
+}
+.other {
+  color: var(--ink2);
+  font-size: 14px;
+}
+.other button,
+.trips li > button:not(.trip),
+.trips form button {
+  min-height: 44px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.trips {
+  max-height: 50dvh;
+  margin-top: 8px;
+  overflow: auto;
+}
+.trips li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  border-bottom: 1px solid var(--line);
+}
+.trips li > button:not(.trip),
+.trips form button {
+  flex: none;
+  min-width: 32px;
+  color: var(--ink2);
+  font-size: 14px;
+  font-weight: 500;
+}
+.trip {
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  text-align: left;
+}
+.trip span,
+.trip small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trip span {
+  font-weight: 600;
+}
+.trip[aria-current] span {
+  color: var(--accent);
+}
+.trip small {
+  color: var(--ink3);
+  font-size: 13px;
+}
+.trips form {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .hint {
   color: var(--ink2);
   font-size: 13px;

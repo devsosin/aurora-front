@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import type { CityRoute } from '../../lib/api/types';
 import { mockApi } from '../../test/api';
-import { cityRoute, picks, pin } from '../../test/fixtures';
+import { city, cityRoute, keepOld, kept, picks, pin } from '../../test/fixtures';
 import { renderApp } from '../../test/renderApp';
 
 const [tower, park, market] = [pin(1, '탑'), pin(2, '공원'), pin(3, '시장')];
@@ -73,15 +73,13 @@ it('says when nothing fits', async () => {
   ).toBeVisible();
 });
 
-it('starts from a route, with a way back to the old one', async () => {
-  localStorage.setItem(
-    'aurora-trips',
-    JSON.stringify({ version: 1, trips: { 가상시: { days: [[market]] } } }),
-  );
-  window.dispatchEvent(new StorageEvent('storage'));
+it('makes another trip of a route, with a way back to the old one', async () => {
+  keepOld({ 가상시: { days: [[market]] } });
   mockApi({ '/routes': () => page([cityRoute(1, [tower, park])]), '/picks': () => picks([]) });
   const { user, url } = renderApp('/city/가상시/routes');
   await user.click(await screen.findByRole('button', { name: '내 일정으로 가져오기' }));
+  expect(screen.getByText('지금 일정: 가상시, 1일, 1곳')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: '새 일정 만들기' }));
   expect(url()).toBe('/city/가상시/my-route');
   expect(await screen.findByRole('link', { name: '공원' })).toBeVisible();
   expect(screen.queryByRole('link', { name: '시장' })).not.toBeInTheDocument();
@@ -89,6 +87,30 @@ it('starts from a route, with a way back to the old one', async () => {
   await user.click(screen.getByRole('button', { name: '되돌리기' }));
   expect(screen.getByRole('link', { name: '시장' })).toBeVisible();
   expect(screen.queryByRole('link', { name: '공원' })).not.toBeInTheDocument();
+});
+
+it('adds a route as a day, and knows in which city its stops are', async () => {
+  keepOld({ 가상시: { days: [[market]] } });
+  const temple = pin(4, '절', { lat: 1.4 });
+  mockApi({
+    '/routes': () => page([cityRoute(1, [tower, market, temple])]),
+    '/cities': () => [
+      city('가상시', '일본', ['top']),
+      { ...city('옛시', '일본', ['top']), lat: 1.4 },
+    ],
+  });
+  const { user } = renderApp('/city/가상시/routes');
+  await user.click(await screen.findByRole('button', { name: '내 일정으로 가져오기' }));
+  await user.click(screen.getByRole('button', { name: '지금 일정에 더하기' }));
+  expect(screen.getByText('2일차에 담았어요')).toBeVisible();
+  expect(kept().trips).toHaveLength(1);
+  expect(kept().trips[0]?.days.map((day) => day.map((p) => [p.name, p.city]))).toEqual([
+    [['시장', '가상시']],
+    [
+      ['탑', '가상시'],
+      ['절', '옛시'],
+    ],
+  ]);
 });
 
 it('keeps saved places and routes together', async () => {

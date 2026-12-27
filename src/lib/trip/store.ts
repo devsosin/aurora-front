@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { loadTrips, saveTrips, watchTrips } from './storage';
+import { loadTrips, newId, saveTrips, watchTrips } from './storage';
 import type { Trip, TripData } from './types';
 import { EMPTY_TRIP } from './types';
 
@@ -24,21 +24,31 @@ function subscribe(listener: () => void) {
 
 export const getTrips = () => data;
 
-export const tripOf = (of: TripData, city: string): Trip =>
-  (Object.hasOwn(of.trips, city) && of.trips[city]) || EMPTY_TRIP;
+export const currentTrip = (of: TripData): Trip =>
+  of.trips.find((trip) => trip.id === of.currentId) ?? EMPTY_TRIP;
 
 /** False when the change lasts only until the page is closed. */
 export function updateTrips(change: Partial<TripData>): boolean {
-  set({ ...data, ...change });
+  const next = { ...data, ...change };
+  // A trip that lost its places goes when it is left, unless it has a name.
+  const trips = next.trips.filter(
+    (trip) => trip.days.length > 0 || trip.name || trip.id === next.currentId,
+  );
+  set({ ...next, trips });
   return saveTrips(data);
 }
 
-export function updateTrip(city: string, change: Partial<Trip>): boolean {
-  const trip = { ...tripOf(data, city), ...change };
+/** Changes a trip and makes it the current one. `EMPTY_TRIP` becomes a new one. */
+export function updateTrip(change: Partial<Trip>, of = currentTrip(data)): boolean {
+  const trip = { ...of, ...change, id: of.id || newId() };
   const ids = new Set(trip.days.flat().map((place) => String(place.id)));
-  const notes = Object.fromEntries(Object.entries(trip.notes).filter(([id]) => ids.has(id)));
-  return updateTrips({ trips: { ...data.trips, [city]: { ...trip, notes } } });
+  trip.notes = Object.fromEntries(Object.entries(trip.notes).filter(([id]) => ids.has(id)));
+  const trips = data.trips.some(({ id }) => id === trip.id)
+    ? data.trips.map((other) => (other.id === trip.id ? trip : other))
+    : [...data.trips, trip];
+  return updateTrips({ trips, currentId: trip.id });
 }
 
 export const useTrips = () => useSyncExternalStore(subscribe, getTrips);
-export const useTrip = (city: string) => tripOf(useTrips(), city);
+/** The current one */
+export const useTrip = () => currentTrip(useTrips());

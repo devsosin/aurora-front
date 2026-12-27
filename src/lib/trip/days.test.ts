@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { pin } from '../../test/fixtures';
-import { addPlace, dayKm, joinNextDay, movePlace, removePlace, splitDay, splitHint } from './days';
+import { stop } from '../../test/fixtures';
+import {
+  addPlace,
+  dayKm,
+  isFarFrom,
+  joinNextDay,
+  movePlace,
+  removePlace,
+  splitDay,
+  splitHint,
+} from './days';
 
-const [a, b, c, d] = [pin(1, 'a'), pin(2, 'b'), pin(3, 'c'), pin(4, 'd')];
+const [a, b, c, d] = [stop(1, 'a'), stop(2, 'b'), stop(3, 'c'), stop(4, 'd')];
 const ids = (days: { id: number }[][]) => days.map((day) => day.map((place) => place.id));
 
 describe('a route', () => {
@@ -71,14 +80,43 @@ describe('a route', () => {
   });
 
   it('says by its cause why a day should be split', () => {
-    const [near, far] = [pin(5, 'near', { lat: 1.01 }), pin(6, 'far', { lat: 1.5 })];
-    const start = pin(7, 'start', { lat: 1 });
+    const [near, far] = [stop(5, 'near', { lat: 1.01 }), stop(6, 'far', { lat: 1.5 })];
+    const start = stop(7, 'start', { lat: 1 });
     expect(dayKm([start, near])).toBeCloseTo(1.11, 2);
     expect(splitHint([start, near, far])).toMatch(/^하루에 돌기엔 멀어요\./);
     expect(splitHint([start, far])).toBeNull();
-    const close = [1, 2, 3, 4, 5, 6].map((id) => pin(10 + id, 'close', { lat: 1 }));
+    const close = [1, 2, 3, 4, 5, 6].map((id) => stop(10 + id, 'close', { lat: 1 }));
     expect(splitHint(close)).toBeNull();
     expect(splitHint([...close, near])).toMatch(/^하루에 7곳은 많아요\./);
     expect(splitHint([...close, far])).toMatch(/^하루에 7곳은 많고 거리도 멀어요\./);
+  });
+});
+
+describe('a day through several cities', () => {
+  const osaka = (id: number) =>
+    stop(id, '성', { city: '오사카', lat: 34.687 + id / 1000, lng: 135.526 });
+  const kyoto = (id: number) =>
+    stop(id, '절', { city: '교토', lat: 34.995 + id / 1000, lng: 135.785 });
+  const tokyo = stop(9, '탑', { city: '도쿄', lat: 35.659, lng: 139.745 });
+
+  it('is a day trip in either order, not a day that is too long', () => {
+    expect(splitHint([osaka(1), kyoto(2), kyoto(3), osaka(4)])).toBeNull();
+    expect(splitHint([kyoto(2), kyoto(3), osaka(1)])).toBeNull();
+    expect(splitHint([osaka(1), osaka(2), tokyo])).toMatch(/^하루에 돌기엔 멀어요/);
+  });
+
+  it('keeps the city of a place that moves to another day', () => {
+    const moved = movePlace([[osaka(1)], [kyoto(2), osaka(3)]], 2, -1);
+    expect(moved.map((day) => day.map((place) => place.city))).toEqual([
+      ['오사카', '교토'],
+      ['오사카'],
+    ]);
+  });
+
+  it('is far only when no place of the trip is near', () => {
+    expect(isFarFrom([[osaka(1)]], kyoto(2))).toBe(false);
+    expect(isFarFrom([[osaka(1)]], tokyo)).toBe(true);
+    expect(isFarFrom([[osaka(1)], [tokyo]], tokyo)).toBe(false);
+    expect(isFarFrom([], tokyo)).toBe(false);
   });
 });

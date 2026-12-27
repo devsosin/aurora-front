@@ -5,14 +5,15 @@ import { Icon } from '../../components/Icon';
 import { isTouch } from '../../components/screen';
 import { showToast } from '../../components/toast';
 import { Button, field } from '../../components/ui';
+import { cityList } from '../../lib/trip/cities';
 import { MAX_PLACES, encodeTrip } from '../../lib/trip/link';
 import { useTrip } from '../../lib/trip/store';
 import styles from './route.module.css';
 
 /** Makes a link that has the whole route in it. Notes are private: they go along only when ticked. */
-export function ShareButton({ city }: { city: string }) {
+export function ShareButton() {
   const router = useRouter();
-  const trip = useTrip(city);
+  const trip = useTrip();
   const [isAsking, setIsAsking] = useState(false);
   const [withNotes, setWithNotes] = useState(false);
   /** For copying by hand, when the browser does not do it */
@@ -20,7 +21,7 @@ export function ShareButton({ city }: { city: string }) {
   const noteCount = Object.keys(trip.notes).length;
 
   const share = async (notes: boolean) => {
-    const result = encodeTrip(city, trip, notes);
+    const result = encodeTrip(trip, notes);
     if ('limit' in result) {
       showToast(`링크에는 ${MAX_PLACES}곳까지 담을 수 있어요. 장소를 줄여 주세요.`);
       return;
@@ -28,14 +29,14 @@ export function ShareButton({ city }: { city: string }) {
     // After the `#`: the browser does not send it to the server.
     const { href } = router.buildLocation({
       to: '/city/$city/shared',
-      params: { city },
+      params: { city: result.city },
       search: {},
       hash: result.code,
     });
     const url = new URL(href, window.location.origin).href;
     if (isTouch() && 'share' in navigator) {
       try {
-        await navigator.share({ title: `${city} 여행 일정`, url });
+        await navigator.share({ title: `${cityList(trip.days.flat())} 여행 일정`, url });
         return;
       } catch (error) {
         // The user closed it.
@@ -73,7 +74,7 @@ export function ShareButton({ city }: { city: string }) {
         >
           <NotesChoice
             count={noteCount}
-            fits={!isTooLong(encodeTrip(city, trip, true))}
+            fits={!isTooLong(encodeTrip(trip, true))}
             checked={withNotes}
             onChange={setWithNotes}
           />

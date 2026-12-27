@@ -1,14 +1,13 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { mockApi } from '../../test/api';
-import { pin } from '../../test/fixtures';
+import { keepOld, pin } from '../../test/fixtures';
 import { renderApp } from '../../test/renderApp';
 
 const [tower, park] = [pin(1, '탑'), pin(2, '공원')];
 
 function store(days: unknown) {
-  localStorage.setItem('aurora-trips', JSON.stringify({ version: 1, trips: { 가상시: { days } } }));
-  window.dispatchEvent(new StorageEvent('storage'));
+  keepOld({ 가상시: { days } });
 }
 
 beforeEach(() => {

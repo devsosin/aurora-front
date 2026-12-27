@@ -1,14 +1,15 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useQueries } from '@tanstack/react-query';
 import { isNotFound } from '../../lib/api/client';
 import { placeQuery, popularQuery } from '../../lib/api/queries';
-import type { PickedPlace, PlaceDetail, PlacePin } from '../../lib/api/types';
+import type { PickedPlace, PlaceDetail } from '../../lib/api/types';
 import { toPin } from '../../lib/trip/days';
-import type { SharedTrip } from '../../lib/trip/link';
+import { citiesOf } from '../../lib/trip/cities';
+import type { SharedStop, SharedTrip } from '../../lib/trip/link';
+import type { TripPlace } from '../../lib/trip/types';
 
 /** A place of a shared route as it is now */
 export interface SharedPlace {
-  pin: PlacePin;
+  pin: TripPlace;
   authorCount: number;
   /** The line written for it, or what a review says: nothing can be chosen here */
   reason?: string;
@@ -27,33 +28,54 @@ export interface SharedRoute {
   failed: number;
 }
 
-const fromPicked = (place: PickedPlace): SharedPlace => ({
-  pin: toPin(place),
+const fromPicked = (place: PickedPlace, city: string): SharedPlace => ({
+  pin: { ...toPin(place), city },
   authorCount: place.authorCount,
   reason: place.line ?? place.reason?.text,
 });
 
-const fromDetail = (place: PlaceDetail): SharedPlace => ({
-  pin: toPin(place),
+const fromDetail = (place: PlaceDetail, city: string): SharedPlace => ({
+  pin: { ...toPin(place), city: place.inCity?.city ?? city },
   authorCount: place.inCity?.authorCount ?? place.authorCount,
   reason: place.line ?? place.reasons[0]?.text,
 });
 
+/** Two requests each: a link that names more cities gets their places one by one. */
+const MAX_LISTS = 10;
+
 /** What the API knows today about the places of the link: some were merged or removed since. */
-export function useSharedRoute(city: string, trip: SharedTrip) {
-  const popular = useQuery(popularQuery(city));
-  const known = useMemo(
-    () => new Map(popular.data?.map((place) => [place.id, fromPicked(place)])),
-    [popular.data],
+export function useSharedRoute(trip: SharedTrip) {
+  const stops = trip.days.flat();
+  const lists = useQueries({
+    queries: citiesOf(stops).slice(0, MAX_LISTS).map(popularQuery),
+    combine: (results) => {
+      // A city without a list has none of the places. That is an answer too.
+      const failed = results.filter(({ error }) => error && !isNotFound(error));
+      return {
+        isPending: results.some((result) => result.isPending),
+        isUnknown: results.every(({ error }) => isNotFound(error)),
+        isError: failed.length > 0,
+        places: results.map(({ data }) => data ?? []),
+        retry: () => {
+          for (const result of failed) void result.refetch();
+        },
+      };
+    },
+  });
+  const known = new Map(
+    citiesOf(stops).flatMap((city, i) =>
+      (lists.places[i] ?? []).map((place) => [place.id, fromPicked(place, city)] as const),
+    ),
   );
-  const others = popular.data ? trip.days.flat().filter((id) => !known.has(id)) : [];
+  const isListed = !lists.isPending && !lists.isError && !lists.isUnknown;
+  const others = isListed ? stops.filter(({ id }) => !known.has(id)) : [];
   const details = useQueries({
-    queries: others.map((id) => placeQuery(id, undefined)),
+    queries: others.map(({ id }) => placeQuery(id, undefined)),
     combine: (results) => ({
       isPending: results.some((result) => result.isPending),
       isFetching: results.some((result) => result.isFetching),
-      found: results.map(({ data, error }): Found =>
-        data ? fromDetail(data) : isNotFound(error) ? 'gone' : 'failed',
+      found: results.map(({ data, error }, i): Found =>
+        data ? fromDetail(data, others[i]?.city ?? '') : isNotFound(error) ? 'gone' : 'failed',
       ),
       retry: () => {
         for (const result of results) {
@@ -63,9 +85,9 @@ export function useSharedRoute(city: string, trip: SharedTrip) {
     }),
   });
 
-  const asked = new Map(others.map((id, i) => [id, details.found[i]]));
+  const asked = new Map(others.map(({ id }, i) => [id, details.found[i]]));
   return {
-    popular,
+    lists,
     isPending: details.isPending,
     isRetrying: details.isFetching,
     retry: details.retry,
@@ -79,7 +101,7 @@ export function joinPlaces(trip: SharedTrip, find: (id: number) => Found): Share
   let gone = 0;
   let failed = 0;
   const days = trip.days.map((day) =>
-    day.flatMap((oldId) => {
+    day.flatMap(({ id: oldId }: SharedStop) => {
       const place = find(oldId);
       if (place === 'gone') gone++;
       if (place === 'failed') failed++;
