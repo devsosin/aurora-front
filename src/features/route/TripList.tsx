@@ -75,7 +75,7 @@ export function TripsButton({ onOpen }: OpenProps) {
     <>
       <button
         type="button"
-        className={styles.join}
+        className={styles.more}
         aria-haspopup="dialog"
         onClick={() => {
           setIsOpen(true);

@@ -7,7 +7,7 @@ import { usePanelPage } from '../../components/panel';
 import { primaryButton, secondaryButton } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
 import { toRoutesSearch } from '../../lib/search';
-import { countLabel } from '../../lib/words';
+import { CHECK_TITLE, countLabel } from '../../lib/words';
 import { useTrip } from '../../lib/trip/store';
 import { citiesOf } from '../../lib/trip/cities';
 import type { Trip } from '../../lib/trip/types';
@@ -50,25 +50,30 @@ export function MyRoutePage(): ReactNode {
       <p className={styles.summary}>{isEmpty ? EMPTY_TEXT : countLabel(days)}</p>
       {!isEmpty && <RouteDays city={city} search={search} />}
       {!isEmpty && <TripsButton onOpen={goAlong} />}
-      <div className={styles.links}>
-        {isEmpty ? (
+      {isEmpty ? (
+        <div className={styles.links}>
           <Link className={primaryButton} to="/city/$city" params={{ city }} search={search}>
             장소 고르기
           </Link>
-        ) : (
-          <Link className={primaryButton} to="/city/$city/check" params={{ city }} search={search}>
-            AI로 일정 점검하기
+          <Link
+            className={secondaryButton}
+            to="/city/$city/routes"
+            params={{ city }}
+            search={toRoutesSearch(search)}
+          >
+            여행 코스 보기
           </Link>
-        )}
+        </div>
+      ) : (
         <Link
-          className={secondaryButton}
-          to="/city/$city/routes"
+          className={`${primaryButton} ${styles.check}`}
+          to="/city/$city/check"
           params={{ city }}
-          search={toRoutesSearch(search)}
+          search={search}
         >
-          여행 코스 보기
+          {CHECK_TITLE}
         </Link>
-      </div>
+      )}
     </div>
   );
 }

@@ -1,8 +1,11 @@
 import { Link } from '@tanstack/react-router';
-import { use, useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
+import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { IconName } from '../../components/Icon';
 import { Icon } from '../../components/Icon';
 import { colorVar, dayColor } from '../../components/dayColor';
 import { MapStageContext, useHoveredPlace } from '../../components/mapStage';
+import { PanelContext } from '../../components/panel';
 import {
   editNote,
   joinRoute,
@@ -10,13 +13,16 @@ import {
   removeFromRoute,
   splitRoute,
 } from '../../components/routeActions';
+import { hidden } from '../../components/ui';
 import { distanceKm, distanceLabel } from '../../lib/geo';
 import type { ListSearch } from '../../lib/search';
 import { cityList, citiesOf } from '../../lib/trip/cities';
-import { dayKm, splitHint } from '../../lib/trip/days';
+import { dayKm, nextPosition, splitHint } from '../../lib/trip/days';
 import { useTrip } from '../../lib/trip/store';
 import type { TripPlace } from '../../lib/trip/types';
+import { DragHint, rememberDrag } from './DragHint';
 import { Note } from './Note';
+import { createDrag } from './drag';
 import styles from './route.module.css';
 
 interface RouteDaysProps {
@@ -25,180 +31,268 @@ interface RouteDaysProps {
   search: ListSearch;
 }
 
+const STEPS: Partial<Record<string, -1 | 1>> = {
+  ArrowUp: -1,
+  ArrowLeft: -1,
+  ArrowDown: 1,
+  ArrowRight: 1,
+};
+
 /** The days of the user's route, with everything that changes them. */
 export function RouteDays({ city, search }: RouteDaysProps) {
   const { days, notes } = useTrip();
   const [, setHovered] = useHoveredPlace();
   const { showDay } = use(MapStageContext);
+  const panel = use(PanelContext);
   const isOneCity = citiesOf(days.flat()).length < 2;
   const list = useRef<HTMLDivElement>(null);
+  const mark = useRef<HTMLDivElement>(null);
 
-  // A pressed button may be gone after the change: another day has the place, or none has it.
-  const pressed = useRef<{ id: number; step: -1 | 1 } | null>(null);
+  const drag = useRef<ReturnType<typeof createDrag>>(null);
   useEffect(() => {
-    if (!pressed.current || !list.current) return;
-    const { id, step } = pressed.current;
-    pressed.current = null;
-    const button = (to: number) =>
-      list.current?.querySelector<HTMLElement>(`[data-move="${id},${to}"]:enabled`);
-    (button(step) ?? button(-step) ?? list.current).focus({ preventScroll: true });
+    if (!list.current || !mark.current) return;
+    const own = createDrag(list.current, {
+      mark: mark.current,
+      makeRoom: panel.makeRoom,
+      onMove: (id, to) => {
+        rememberDrag();
+        moveInRoute(id, to);
+      },
+    });
+    drag.current = own;
+    return own.detach;
+  }, [panel]);
+  // Another tab changed the days: what is dragged may be gone.
+  useLayoutEffect(() => () => drag.current?.cancel(), [days]);
+
+  // What had the focus is gone or somewhere else after the change.
+  const focusNext = useRef('');
+  useEffect(() => {
+    if (!focusNext.current) return;
+    const part = list.current?.querySelector<HTMLElement>(focusNext.current) ?? list.current;
+    focusNext.current = '';
+    part?.focus({ preventScroll: true });
+    part?.scrollIntoView({ block: 'nearest' });
   }, [days]);
 
-  const lastDay = days.length - 1;
-  const move = (id: number, step: -1 | 1) => {
-    pressed.current = { id, step };
-    moveInRoute(id, step);
-  };
+  /** The place before the line that a finger has opened */
+  const [opened, setOpened] = useState<number | null>(null);
+  useEffect(() => {
+    if (opened === null) return;
+    const close = ({ target }: Event) => {
+      if (target instanceof Element && target.closest(`[data-after="${opened}"]`)) return;
+      setOpened(null);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+    };
+  }, [opened]);
+  const line = (id: number, run: () => void) => ({
+    after: id,
+    isOpen: opened === id,
+    onOpen: () => {
+      setOpened(id);
+    },
+    onPress: (byKey: boolean) => {
+      setOpened(null);
+      if (byKey) focusNext.current = `[data-after="${id}"]`;
+      run();
+    },
+  });
+
+  const isBorder = days.some((day) => day.at(-1)?.id === opened);
+
+  const placeCount = days.flat().length;
 
   return (
-    <div ref={list} className={styles.days} tabIndex={-1}>
-      {days.map((day, dayIndex) => (
-        <section key={dayIndex} style={colorVar(dayColor(dayIndex))}>
-          <h3 className={styles.day}>
-            {days.length > 1 ? (
-              <button
-                type="button"
-                title="지도에서 보기"
-                onClick={() => {
-                  showDay(day);
-                }}
-              >
-                {dayIndex + 1}일차
-                <Icon name="place" />
-              </button>
-            ) : (
-              `${dayIndex + 1}일차`
-            )}
-            {!isOneCity && <b>{cityList(day)}</b>}
-            <span>{day.length > 1 ? `직선거리 ${distanceLabel(dayKm(day))}` : '한 곳'}</span>
-          </h3>
-          <SplitHint day={day} />
-          <ol>
-            {day.map((place, index) => {
-              const next = day[index + 1];
-              const note = notes[place.id];
-              return (
-                <li
-                  key={place.id}
-                  onPointerEnter={(event) => {
-                    if (event.pointerType === 'mouse') setHovered(place.id);
-                  }}
-                  onPointerLeave={() => {
-                    setHovered(null);
-                  }}
-                >
-                  <div className={styles.stop}>
-                    <span className={styles.number}>{index + 1}</span>
-                    <Link
-                      to="/city/$city/place/$placeId"
-                      params={{ city: place.city, placeId: String(place.id) }}
-                      search={place.city === city ? search : {}}
-                    >
-                      {place.name}
-                      {citiesOf(day).length > 1 && <small>{` ${place.city}`}</small>}
-                    </Link>
-                    <StopButtons
-                      place={place}
-                      isFirst={dayIndex === 0 && index === 0}
-                      isLast={dayIndex === lastDay && !next}
-                      onMove={(step) => {
-                        move(place.id, step);
+    <>
+      {placeCount > 1 && <DragHint />}
+      <div ref={list} className={styles.days} tabIndex={-1}>
+        {days.map((day, dayIndex) => {
+          const lastPlace = day.at(-1);
+          return (
+            <section key={dayIndex} style={colorVar(dayColor(dayIndex))}>
+              <h3 className={styles.day}>
+                {days.length > 1 ? (
+                  <button
+                    type="button"
+                    title="지도에서 보기"
+                    onClick={() => {
+                      showDay(day);
+                    }}
+                  >
+                    {dayIndex + 1}일차
+                    <Icon name="place" />
+                  </button>
+                ) : (
+                  `${dayIndex + 1}일차`
+                )}
+                {!isOneCity && <b>{cityList(day)}</b>}
+                <span>{day.length > 1 ? `직선거리 ${distanceLabel(dayKm(day))}` : '한 곳'}</span>
+              </h3>
+              <SplitHint day={day} />
+              <ol>
+                {day.map((place, index) => {
+                  const next = day[index + 1];
+                  const note = notes[place.id];
+                  const distance = next && distanceLabel(distanceKm(place, next));
+                  return (
+                    <li
+                      key={place.id}
+                      onPointerEnter={(event) => {
+                        if (event.pointerType === 'mouse') setHovered(place.id);
                       }}
-                      onRemove={() => {
+                      onPointerLeave={() => {
                         setHovered(null);
-                        list.current?.focus({ preventScroll: true });
-                        removeFromRoute(place);
                       }}
-                    />
-                  </div>
-                  {note && (
-                    <Note
-                      name={place.name}
-                      text={note}
-                      onChange={(text) => {
-                        // Its buttons go with the note.
-                        if (!text.trim()) list.current?.focus({ preventScroll: true });
-                        editNote(place.id, text);
-                      }}
-                    />
-                  )}
-                  {next && (
-                    <div className={styles.gap}>
-                      <span>{distanceLabel(distanceKm(place, next))}</span>
-                      <button
-                        type="button"
-                        aria-label={`${place.name} 다음부터 다음 날로 나누기`}
-                        onClick={() => {
-                          splitRoute(dayIndex, index);
-                        }}
-                      >
-                        여기서 날짜 나누기
-                      </button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-          {dayIndex < lastDay && (
-            <button
-              type="button"
-              className={styles.join}
-              aria-label={`${dayIndex + 1}일차를 다음 날과 합치기`}
-              onClick={() => {
-                joinRoute(dayIndex);
-              }}
-            >
-              다음 날과 합치기
-            </button>
-          )}
-        </section>
-      ))}
-    </div>
+                    >
+                      <div className={styles.stop} data-row={place.id}>
+                        {/* Screen readers pass the arrow keys on, or their own gesture, only here. */}
+                        <span
+                          className={styles.number}
+                          role="slider"
+                          tabIndex={0}
+                          aria-label={`${place.name} 순서`}
+                          aria-orientation="vertical"
+                          aria-valuemin={1}
+                          aria-valuemax={placeCount}
+                          aria-valuenow={days.slice(0, dayIndex).flat().length + index + 1}
+                          aria-valuetext={`${dayIndex + 1}일차 ${index + 1}번`}
+                          data-place={place.id}
+                          data-tip="위아래 화살표 키로 순서 바꾸기"
+                          onKeyDown={(event) => {
+                            const step = STEPS[event.key];
+                            if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
+                            event.preventDefault();
+                            const to = nextPosition(days, place.id, step);
+                            if (!to) return;
+                            focusNext.current = `[data-place="${place.id}"]`;
+                            moveInRoute(place.id, to);
+                          }}
+                        >
+                          {index + 1}
+                        </span>
+                        <Link
+                          to="/city/$city/place/$placeId"
+                          params={{ city: place.city, placeId: String(place.id) }}
+                          search={place.city === city ? search : {}}
+                          draggable={false}
+                        >
+                          {place.name}
+                          {citiesOf(day).length > 1 && <small>{` ${place.city}`}</small>}
+                        </Link>
+                        <button
+                          type="button"
+                          className={styles.remove}
+                          aria-label={`${place.name} 빼기`}
+                          onClick={() => {
+                            setHovered(null);
+                            list.current?.focus({ preventScroll: true });
+                            removeFromRoute(place);
+                          }}
+                        >
+                          <Icon name="close" />
+                        </button>
+                      </div>
+                      {note && (
+                        <Note
+                          name={place.name}
+                          text={note}
+                          onChange={(text) => {
+                            // Its buttons go with the note.
+                            if (!text.trim()) list.current?.focus({ preventScroll: true });
+                            editNote(place.id, text);
+                          }}
+                        />
+                      )}
+                      {distance && (
+                        <DayCut
+                          {...line(place.id, () => {
+                            splitRoute(dayIndex, index);
+                          })}
+                          text="여기서 날짜 나누기"
+                          label={`${place.name}에서 다음 장소까지 ${distance}, 여기서 날짜 나누기`}
+                          icon="split"
+                          className={styles.gap}
+                        >
+                          {distance}
+                        </DayCut>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              {dayIndex < days.length - 1 && lastPlace && (
+                <DayCut
+                  {...line(lastPlace.id, () => {
+                    joinRoute(dayIndex);
+                  })}
+                  text="다음 날과 합치기"
+                  label={`${dayIndex + 1}일차를 다음 날과 합치기`}
+                  icon="join"
+                  className={styles.border}
+                />
+              )}
+            </section>
+          );
+        })}
+        <div ref={mark} className={styles.mark} hidden />
+      </div>
+      <p className={hidden} role="status">
+        {opened !== null && `한 번 더 누르면 ${isBorder ? '다음 날과 합쳐요' : '날짜를 나눠요'}`}
+      </p>
+    </>
+  );
+}
+
+interface DayCutProps {
+  /** The place before it */
+  after: number;
+  text: string;
+  /** The same, for someone who does not see where it is */
+  label: string;
+  icon: IconName;
+  className: string | undefined;
+  isOpen: boolean;
+  onOpen: () => void;
+  onPress: (byKey: boolean) => void;
+  children?: ReactNode;
+}
+
+/**
+ * Splits or joins days between two places. What it does shows when it is pointed at or has the
+ * focus. A finger cannot point: its first tap shows it, and the second one does it.
+ */
+function DayCut(props: DayCutProps) {
+  const { after, text, label, icon, className = '', isOpen, onOpen, onPress, children } = props;
+  const pointer = useRef('');
+  return (
+    <button
+      type="button"
+      className={`${styles.line} ${className}`}
+      aria-label={label}
+      data-after={after}
+      data-open={isOpen || undefined}
+      onPointerDown={(event) => {
+        pointer.current = event.pointerType;
+      }}
+      onClick={(event) => {
+        const by = pointer.current;
+        pointer.current = '';
+        if (by === 'touch' && !isOpen) onOpen();
+        // The second click of a double one would take back the first.
+        else if (by !== 'mouse' || event.detail < 2) onPress(by === '');
+      }}
+    >
+      {children}
+      <span className={styles.lineText}>{text}</span>
+      <Icon name={icon} />
+    </button>
   );
 }
 
 function SplitHint({ day }: { day: TripPlace[] }) {
   const hint = splitHint(day);
   return hint && <p className={styles.hint}>{hint}</p>;
-}
-
-interface StopButtonsProps {
-  place: TripPlace;
-  isFirst: boolean;
-  isLast: boolean;
-  onMove: (step: -1 | 1) => void;
-  onRemove: () => void;
-}
-
-function StopButtons({ place, isFirst, isLast, onMove, onRemove }: StopButtonsProps) {
-  return (
-    <span className={styles.controls}>
-      <button
-        type="button"
-        data-move={`${place.id},-1`}
-        disabled={isFirst}
-        aria-label={`${place.name} 앞으로`}
-        onClick={() => {
-          onMove(-1);
-        }}
-      >
-        <Icon name="up" />
-      </button>
-      <button
-        type="button"
-        data-move={`${place.id},1`}
-        disabled={isLast}
-        aria-label={`${place.name} 뒤로`}
-        onClick={() => {
-          onMove(1);
-        }}
-      >
-        <Icon name="down" />
-      </button>
-      <button type="button" aria-label={`${place.name} 빼기`} onClick={onRemove}>
-        <Icon name="close" />
-      </button>
-    </span>
-  );
 }

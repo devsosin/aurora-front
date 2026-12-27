@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMemo, useRef } from 'react';
@@ -10,11 +11,12 @@ import { hasRouteCard } from '../../components/screen';
 import { showToast } from '../../components/toast';
 import { Button, ButtonLink, Notice, backLink, field, primaryButton } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
+import { citiesQuery } from '../../lib/api/queries';
 import { buildQuestion, readAnswer } from '../../lib/trip/question';
 import { updateTrip, useTrip } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CHECK_ITEMS } from '../../lib/trip/types';
-import { WITH, isCompanion } from '../../lib/words';
+import { CHECK_TITLE, WITH, isCompanion } from '../../lib/words';
 import styles from './check.module.css';
 
 const CHATS = [
@@ -33,8 +35,8 @@ export function CheckPage(): ReactNode {
   const question = useRef<HTMLPreElement>(null);
   const places = useMemo(() => days.flat(), [days]);
   useShowOnMap({ places, frame: `my-route|${trip.id}`, whole: true });
-  usePageTitle('AI로 일정 점검하기');
-  usePanelPage(`check|${city}`, { title: 'AI로 일정 점검하기' });
+  usePageTitle(CHECK_TITLE);
+  usePanelPage(`check|${city}`, { title: CHECK_TITLE });
 
   const change = (next: Partial<Trip>) => {
     updateTrip(next);
@@ -42,7 +44,7 @@ export function CheckPage(): ReactNode {
   const rememberNumbers = () => {
     change({ asked: places.map((place) => place.id) });
   };
-  const text = buildQuestion(trip);
+  const text = buildQuestion(trip, useQuery(citiesQuery).data);
 
   const copy = async () => {
     try {
@@ -91,7 +93,7 @@ export function CheckPage(): ReactNode {
       ) : (
         <>
           <div className={styles.head}>
-            <h1 tabIndex={-1}>AI로 일정 점검하기</h1>
+            <h1 tabIndex={-1}>{CHECK_TITLE}</h1>
             <p>
               아래 질문을 복사해 ChatGPT 같은 AI에 물어보세요. 답변을 붙여 넣으면 장소별 메모로
               저장돼요.

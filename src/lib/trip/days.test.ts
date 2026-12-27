@@ -6,6 +6,7 @@ import {
   isFarFrom,
   joinNextDay,
   movePlace,
+  nextPosition,
   removePlace,
   splitDay,
   splitHint,
@@ -29,49 +30,59 @@ describe('a route', () => {
     [
       'later in its day',
       1,
-      1,
+      { day: 0, index: 1 },
       [
         [2, 1],
         [3, 4],
       ],
     ],
-    ['to the next day', 2, 1, [[1], [2, 3, 4]]],
-    ['to the day before', 3, -1, [[1, 2, 3], [4]]],
     [
-      'nowhere before the first',
-      1,
-      -1,
-      [
-        [1, 2],
-        [3, 4],
-      ],
-    ],
-    [
-      'nowhere after the last',
+      'earlier in its day',
       4,
+      { day: 1, index: 0 },
+      [
+        [1, 2],
+        [4, 3],
+      ],
+    ],
+    ['between two places of another day', 1, { day: 1, index: 1 }, [[2], [3, 1, 4]]],
+    [
+      'nowhere',
       1,
+      { day: 0, index: 0 },
       [
         [1, 2],
         [3, 4],
       ],
     ],
-  ] as const)('moves a place %s', (_, id, step, expected) => {
-    expect(
-      ids(
-        movePlace(
-          [
-            [a, b],
-            [c, d],
-          ],
-          id,
-          step,
-        ),
-      ),
-    ).toEqual(expected);
+    [
+      'to a day that is gone',
+      1,
+      { day: 5, index: 0 },
+      [
+        [1, 2],
+        [3, 4],
+      ],
+    ],
+  ])('moves a place %s', (_, id, to, expected) => {
+    const days = [
+      [a, b],
+      [c, d],
+    ];
+    expect(ids(movePlace(days, id, to))).toEqual(expected);
   });
 
   it('loses the day whose only place moves on', () => {
-    expect(ids(movePlace([[a], [b]], 1, 1))).toEqual([[1, 2]]);
+    expect(ids(movePlace([[a], [b]], 1, { day: 1, index: 0 }))).toEqual([[1, 2]]);
+  });
+
+  it('is gone through step by step, across its days', () => {
+    const days = [[a, b], [c]];
+    expect(nextPosition(days, 1, 1)).toEqual({ day: 0, index: 1 });
+    expect(nextPosition(days, 2, 1)).toEqual({ day: 1, index: 0 });
+    expect(nextPosition(days, 3, -1)).toEqual({ day: 0, index: 2 });
+    expect(nextPosition(days, 1, -1)).toBeNull();
+    expect(nextPosition(days, 3, 1)).toBeNull();
   });
 
   it('is split and joined between days', () => {
@@ -106,7 +117,7 @@ describe('a day through several cities', () => {
   });
 
   it('keeps the city of a place that moves to another day', () => {
-    const moved = movePlace([[osaka(1)], [kyoto(2), osaka(3)]], 2, -1);
+    const moved = movePlace([[osaka(1)], [kyoto(2), osaka(3)]], 2, { day: 0, index: 1 });
     expect(moved.map((day) => day.map((place) => place.city))).toEqual([
       ['오사카', '교토'],
       ['오사카'],

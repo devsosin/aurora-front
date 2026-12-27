@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { primaryButton } from '../../components/ui';
 import type { ListSearch } from '../../lib/search';
 import { toRoutesSearch } from '../../lib/search';
-import { countLabel } from '../../lib/words';
+import { CHECK_TITLE, countLabel } from '../../lib/words';
 import { useTrip } from '../../lib/trip/store';
 import { RouteDays } from './RouteDays';
 import { ShareButton } from './ShareButton';
@@ -57,7 +57,7 @@ export function RouteCard({ city, search, onRoutes }: RouteCardProps) {
               params={{ city }}
               search={search}
             >
-              AI로 일정 점검하기
+              {CHECK_TITLE}
             </Link>
           )}
         </div>

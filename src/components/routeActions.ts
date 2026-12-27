@@ -1,12 +1,14 @@
 import type { Companion, PlacePin } from '../lib/api/types';
 import type { CityCentre } from '../lib/trip/cities';
 import { cityAt, tripName } from '../lib/trip/cities';
+import type { Position } from '../lib/trip/days';
 import {
   addPlace,
   hasPlace,
   isFarFrom,
   joinNextDay,
   movePlace,
+  positionOf,
   removePlace,
   splitDay,
   toPin,
@@ -25,7 +27,7 @@ function tell(change: () => boolean, text: string | (() => string)) {
   const { trips, currentId } = getTrips();
   const kept = change();
   const said = typeof text === 'string' ? text : text();
-  showToast(kept ? said : `${said}. ${NOT_KEPT}`, () => {
+  showToast(kept ? said : `${said.replace(/\.$/, '')}. ${NOT_KEPT}`, () => {
     updateTrips({ trips, currentId });
   });
 }
@@ -87,18 +89,22 @@ export function removeFromRoute(place: PlacePin) {
   changeTrip({ days: removePlace(current().days, place.id) }, '일정에서 뺐어요');
 }
 
-/** The opposite button undoes it, so there is no toast, and an older one would undo too much. */
-export function moveInRoute(id: number, step: -1 | 1) {
-  hideToast();
-  if (!updateTrip({ days: movePlace(current().days, id, step) })) showToast(NOT_KEPT);
+export function moveInRoute(id: number, to: Position) {
+  const { days } = current();
+  const next = movePlace(days, id, to);
+  const [from, now] = [positionOf(days, id), positionOf(next, id)];
+  const isEmptied = next.length < days.length;
+  if (!from || !now || (from.day === to.day && from.index === to.index)) return;
+  const where = `${now.day + 1}일차 ${now.index + 1}번으로 옮겼어요`;
+  changeTrip({ days: next }, isEmptied ? `${where}. 장소가 없는 날은 뺐어요.` : where);
 }
 
 export function splitRoute(day: number, last: number) {
-  changeTrip({ days: splitDay(current().days, day, last) }, '이틀로 나눴어요');
+  changeTrip({ days: splitDay(current().days, day, last) }, '날짜를 나눴어요');
 }
 
 export function joinRoute(day: number) {
-  changeTrip({ days: joinNextDay(current().days, day) }, '하루로 합쳤어요');
+  changeTrip({ days: joinNextDay(current().days, day) }, '다음 날과 합쳤어요');
 }
 
 /**

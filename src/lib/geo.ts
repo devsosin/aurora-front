@@ -14,3 +14,12 @@ export function distanceKm(a: Point, b: Point) {
 
 export const distanceLabel = (km: number) =>
   km < 0.975 ? `${Math.max(50, Math.round(km * 20) * 50)}m` : `${km.toFixed(1)}km`;
+
+const DIRECTIONS = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+
+/** "북동쪽", from one place to the other */
+export function direction(from: Point, to: Point) {
+  const east = (to.lng - from.lng) * Math.cos((to.lat * Math.PI) / 180);
+  const eighths = Math.round(Math.atan2(east, to.lat - from.lat) / (Math.PI / 4));
+  return `${DIRECTIONS.at(eighths % 8) ?? ''}쪽`;
+}

@@ -35,30 +35,43 @@ export function addPlace<P extends PlacePin>(days: readonly P[][], place: P): P[
 export const removePlace = <P extends PlacePin>(days: readonly P[][], id: number) =>
   withoutEmpty(days.map((day) => day.filter((place) => place.id !== id)));
 
-/** One step earlier (-1) or later (1). The first and last of a day go on to the next day. */
+/** Where a place goes: the day, and how many places of it come first, without the place itself */
+export interface Position {
+  day: number;
+  index: number;
+}
+
+export function positionOf(days: readonly PlacePin[][], id: number): Position | null {
+  const day = days.findIndex((places) => places.some((place) => place.id === id));
+  const index = days[day]?.findIndex((place) => place.id === id) ?? -1;
+  return index < 0 ? null : { day, index };
+}
+
+/** A day that loses its only place goes. */
 export function movePlace<P extends PlacePin>(
   days: readonly P[][],
   id: number,
-  step: -1 | 1,
+  { day, index }: Position,
 ): P[][] {
-  const next = days.map((day) => [...day]);
-  const at = next.findIndex((day) => day.some((place) => place.id === id));
-  const day = next[at];
-  if (!day) return next;
-  const from = day.findIndex((place) => place.id === id);
-  const neighbour = day[from + step];
-  const otherDay = next[at + step];
-  const [place] = day.slice(from, from + 1);
-  if (!place) return next;
-  if (neighbour) {
-    day[from] = neighbour;
-    day[from + step] = place;
-  } else if (otherDay) {
-    day.splice(from, 1);
-    if (step < 0) otherDay.push(place);
-    else otherDay.unshift(place);
-  }
-  return withoutEmpty(next);
+  const place = days.flat().find((other) => other.id === id);
+  if (!place || !days[day]) return [...days];
+  const others = days.map((places) => places.filter((other) => other.id !== id));
+  others[day]?.splice(index, 0, place);
+  return withoutEmpty(others);
+}
+
+/** One step earlier (-1) or later (1). The first and last of a day go on to the next day. */
+export function nextPosition(
+  days: readonly PlacePin[][],
+  id: number,
+  step: -1 | 1,
+): Position | null {
+  const from = positionOf(days, id);
+  if (!from) return null;
+  const { day, index } = from;
+  if (days[day]?.[index + step]) return { day, index: index + step };
+  const other = days[day + step];
+  return other ? { day: day + step, index: step < 0 ? other.length : 0 } : null;
 }
 
 /** Ends the day after its place number `last`, counted from 0. */
