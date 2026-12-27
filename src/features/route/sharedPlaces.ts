@@ -10,6 +10,7 @@ import type { SharedTrip } from '../../lib/trip/link';
 export interface SharedPlace {
   pin: PlacePin;
   authorCount: number;
+  /** The line written for it, or what a review says: nothing can be chosen here */
   reason?: string;
 }
 
@@ -29,13 +30,13 @@ export interface SharedRoute {
 const fromPicked = (place: PickedPlace): SharedPlace => ({
   pin: toPin(place),
   authorCount: place.authorCount,
-  reason: place.reason?.text,
+  reason: place.line ?? place.reason?.text,
 });
 
 const fromDetail = (place: PlaceDetail): SharedPlace => ({
   pin: toPin(place),
   authorCount: place.inCity?.authorCount ?? place.authorCount,
-  reason: place.reasons[0]?.text,
+  reason: place.line ?? place.reasons[0]?.text,
 });
 
 /** What the API knows today about the places of the link: some were merged or removed since. */

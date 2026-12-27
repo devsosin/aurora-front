@@ -196,3 +196,40 @@ it('has one section per season, with the lines it comes from', async () => {
   // Not a second time among the other lines.
   expect(screen.getAllByText('강가에 마켓이 서요')).toHaveLength(1);
 });
+
+it('puts the written line first, without a review as its source', async () => {
+  const reviews = [reason('바람이 시원해요.'), reason('노을이 예뻐요.', { articleId: 2 })];
+  mockApi({
+    '/picks': () => picks([picked(1, '옆 공원', { line: '분수를 보며 쉬기 좋음' })]),
+    '/places/9001': () => place({ line: '언덕에서 바다를 보기 좋음', reasons: reviews }),
+  });
+  const { user } = renderApp(URL_9001);
+
+  const lead = await screen.findByText('언덕에서 바다를 보기 좋음');
+  expect(lead.nextElementSibling).toHaveTextContent('일정에 담기');
+  // All reviews are below, each with its link.
+  const below = screen.getByRole('heading', { name: '다녀온 여행자의 후기' }).parentElement;
+  const items = within(below as HTMLElement).getAllByRole('listitem');
+  expect(items.map((item) => item.textContent)).toEqual([
+    '바람이 시원해요블로그 후기 보기',
+    '노을이 예뻐요블로그 후기 보기',
+  ]);
+  expect(await screen.findByText('분수를 보며 쉬기 좋음')).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: /저장/ }));
+  expect(localStorage.getItem('aurora-trips')).toContain('"reason":"언덕에서 바다를 보기 좋음"');
+});
+
+it.each(['theme=night', 'view=parents', 'season=봄 벚꽃'])(
+  'keeps the review as the first line with %s',
+  async (search) => {
+    mockApi({
+      '/picks': () => picks([]),
+      '/places/9001': () => place({ line: '언덕에서 바다를 보기 좋음' }),
+    });
+    renderApp(`${URL_9001}?${search}`);
+    const lead = await screen.findByText('바람이 시원해요');
+    expect(lead.nextElementSibling).toHaveTextContent('블로그 후기 보기');
+    expect(screen.queryByText('언덕에서 바다를 보기 좋음')).not.toBeInTheDocument();
+  },
+);

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { mockApi } from '../../test/api';
-import { city, picked, picks, status } from '../../test/fixtures';
+import { city, picked, picks, pin, status } from '../../test/fixtures';
 import { renderApp } from '../../test/renderApp';
 
 const CITIES = [city('가상시', '일본', ['top', 'parents']), city('다른시', '스페인', ['top'])];
@@ -225,4 +225,37 @@ it('lists cities by region and keeps the theme, but only an open view', async ()
   await waitFor(() => {
     expect(url()).toBe('/city/다른시?theme=night');
   });
+});
+
+it('shows the written line of a place until something is chosen', async () => {
+  const places = [picked(1, '첫 탑', { line: '강 건너 야경 보기 좋음' }), picked(2, '둘째 탑')];
+  mockApi({
+    '/cities': () => CITIES,
+    '/picks': (url) => picks(places, { view: status(url.searchParams.get('view') as 'top') }),
+  });
+  const { user, back } = renderApp('/city/가상시');
+  expect(await screen.findByText('강 건너 야경 보기 좋음')).toBeVisible();
+  expect(screen.queryByText('첫 탑에 가는 이유')).not.toBeInTheDocument();
+  expect(screen.getByText('둘째 탑에 가는 이유')).toBeVisible();
+
+  await user.click(await theme('야경'));
+  expect(await screen.findByText('첫 탑에 가는 이유')).toBeVisible();
+  expect(screen.queryByText('강 건너 야경 보기 좋음')).not.toBeInTheDocument();
+  back();
+  expect(await screen.findByText('강 건너 야경 보기 좋음')).toBeVisible();
+  await user.click(await screen.findByRole('button', { name: '부모님과' }));
+  expect(await screen.findByText('첫 탑에 가는 이유')).toBeVisible();
+});
+
+it.each([
+  ['the written line', '', '강 건너 야경 보기 좋음'],
+  ['the review with a theme', '&theme=night', '첫 탑에 가는 이유'],
+])('finds a place with %s', async (_, chosen, text) => {
+  mockApi({
+    '/cities': () => CITIES,
+    '/picks': () => picks([picked(1, '첫 탑', { line: '강 건너 야경 보기 좋음' })]),
+    '/places/search': () => [{ ...pin(1, '첫 탑'), matchedAlias: null }],
+  });
+  renderApp(`/city/가상시?q=탑${chosen}`);
+  expect(await screen.findByText(text)).toBeVisible();
 });

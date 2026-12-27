@@ -32,6 +32,7 @@ import type {
 import { distanceKm, distanceLabel } from '../../lib/geo';
 import { bySeason, placesInSeason, seasonKey, seasonName, seasonNote } from '../../lib/seasons';
 import type { ListSearch } from '../../lib/search';
+import { writtenLine } from '../../lib/search';
 import { toPin } from '../../lib/trip/days';
 import { useTrips } from '../../lib/trip/store';
 import { WITH, companionOf, line, placeMeta } from '../../lib/words';
@@ -122,7 +123,11 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
   // The licence asks for the credit: without it the photo goes too.
   const photo = isCreditMissing ? undefined : photoOf(place.id);
   const isSaved = useTrips().places.some((saved) => saved.id === place.id);
-  const [lead, ...others] = reasons;
+  // The written line has no source: every review then stays in the list below with its own.
+  const written = writtenLine(place, search);
+  const lead = written ? undefined : reasons[0];
+  const others = lead ? reasons.slice(1) : reasons;
+  const leadText = written ?? lead?.text;
   const warned = warnings.map((warning) => warning.reason);
   const seasons = place.seasons ?? [];
   const told = [...warned, ...seasons.flatMap((label) => label.reasons ?? [])];
@@ -156,12 +161,8 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
         <p className={styles.meta}>
           {placeMeta(place.category, place.inCity?.authorCount ?? place.authorCount)}
         </p>
-        {lead && (
-          <>
-            <p className={styles.lead}>{line(lead.text)}</p>
-            <SourceLink reason={lead} wanted={companion} />
-          </>
-        )}
+        {leadText && <p className={styles.lead}>{line(leadText)}</p>}
+        {lead && <SourceLink reason={lead} wanted={companion} />}
         <div className={styles.action}>
           <AddButton city={city} place={place} />
           <SaveButton
@@ -172,7 +173,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
                 ...toPin(place),
                 city,
                 authorCount: place.inCity?.authorCount ?? place.authorCount,
-                reason: lead?.text ?? null,
+                reason: leadText ?? null,
               });
             }}
           />
@@ -316,7 +317,7 @@ function Nearby({ place, city, search, around }: Omit<PlaceBodyProps, 'companion
             place={other}
             city={city}
             search={search}
-            reason={other.reason?.text}
+            reason={writtenLine(other, search) ?? other.reason?.text}
             seasons={other.seasons}
             meta={`직선거리 ${distanceLabel(km)}`}
           />
