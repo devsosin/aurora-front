@@ -1,12 +1,14 @@
 import { createContext, use, useLayoutEffect } from 'react';
 import type { PanelHeight, Stops } from './panelStops';
-import { nearest, settle, stopsOf } from './panelStops';
+import { FLICK, nearest, settle, stopsOf } from './panelStops';
 import { isMotionReduced, isTouch } from './screen';
 
 /** So long after the last movement the panel rests. Not `scrollend`: older Safari has none. */
 const REST_MS = 120;
 /** A finger that stood still for so long before it was lifted did not flick. */
 const HOLD_MS = 80;
+/** A flick goes on outside of the page's thread: so long it finds nothing to scroll, then it is over. */
+const HALT_MS = 80;
 /** The strip of the low sheet comes in over this last part of the way down. */
 const STRIP_FADE = 96;
 const SMOOTH = '0.3s cubic-bezier(0.22, 1, 0.36, 1)';
@@ -75,10 +77,13 @@ export function createPanel(
   /** Without a gap the panel is no sheet. */
   let stops: Stops = { low: 0, middle: 0, high: 0 };
   let seenTop = 0;
-  /** Where the sheet rested before it moved */
+  /** The height the sheet started from */
   let restedAt = 0;
   let isTouched = false;
+  /** Where a flick has to end */
+  let goal: { height: PanelHeight; top: number } | null = null;
   let restTimer: ReturnType<typeof setTimeout> | undefined;
+  let haltTimer: ReturnType<typeof setTimeout> | undefined;
   /** Of the map: moves with the sheet, so that it is not covered. */
   let rider: HTMLElement | null = null;
 
@@ -140,6 +145,7 @@ export function createPanel(
   const moveSheet = (panel: Parts, to: PanelHeight) => {
     if (to !== 'high') holdPage(panel);
     height = to;
+    goal = null;
     isMoving = true;
     lock(panel);
     panel.scroller.scrollTo({
@@ -168,7 +174,9 @@ export function createPanel(
     const top = parts.scroller.scrollTop;
     if (stops.high) {
       // Scroll snap already did this, except for a mouse: a step of its wheel is short, so any counts.
-      const to = settle(stops, restedAt, top, isTouch() ? 0 : Math.sign(top - restedAt));
+      const to =
+        goal?.height ?? settle(stops, restedAt, top, isTouch() ? 0 : Math.sign(top - restedAt));
+      goal = null;
       if (Math.abs(top - stops[to]) > 1 && top < stops.high) {
         moveSheet(parts, to);
         return;
@@ -204,6 +212,8 @@ export function createPanel(
       () => {
         // While the gap changes, the browser scrolls too: that is not the user.
         if (gap.offsetHeight === stops.high) {
+          const top = scroller.scrollTop;
+          if (goal && (top - goal.top) * Math.sign(goal.top - restedAt) > 1) halt(goal.top);
           if (stops.high && !isMoving) height = nearest(stops, scroller.scrollTop);
           seenTop = pageTop(panel);
           follow(panel);
@@ -221,6 +231,16 @@ export function createPanel(
       options,
     );
 
+    /** Ends what is left of a flick. */
+    const halt = (top: number) => {
+      scroller.style.overflowY = 'hidden';
+      scroller.scrollTo({ top });
+      clearTimeout(haltTimer);
+      haltTimer = setTimeout(() => {
+        scroller.scrollTo({ top });
+        scroller.style.overflowY = '';
+      }, HALT_MS);
+    };
     /** The last movements of the finger */
     let trail: { y: number; time: number }[] = [];
     const onTouch = (event: TouchEvent) => {
@@ -228,6 +248,9 @@ export function createPanel(
       const y = event.touches[0]?.clientY;
       if (event.type === 'touchstart') {
         isMoving = false;
+        goal = null;
+        // Also when it was caught on its way.
+        if (stops.high) restedAt = stops[nearest(stops, scroller.scrollTop)];
         trail = [];
       }
       if (y !== undefined) {
@@ -240,24 +263,27 @@ export function createPanel(
         ];
         return;
       }
-      const recent = trail.filter(({ time }) => event.timeStamp - time < HOLD_MS);
-      const [first, end] = [recent[0], recent.at(-1)];
+      const [first, end] = [trail[0], trail.at(-1)];
+      const isHeld = !end || event.timeStamp - end.time > HOLD_MS;
       const speed =
-        first && end && end.time > first.time ? (first.y - end.y) / (end.time - first.time) : 0;
+        first && !isHeld && end.time > first.time ? (first.y - end.y) / (end.time - first.time) : 0;
       if (event.type === 'touchend') release(speed);
       restSoon();
     };
-    /** Without motion there is no snapping to watch: the sheet is there when the finger is gone. */
+    /**
+     * The browser snaps by itself. A very fast flick can jump over a height, or go on into the page,
+     * and a short one may not count for it: `goal` is where the sheet has to end.
+     */
     const release = (speed: number) => {
       const top = scroller.scrollTop;
-      if (!stops.high || top >= stops.high || !isMotionReduced()) return;
+      if (!stops.high || (restedAt === stops.high && top >= stops.high)) return;
       const to = settle(stops, restedAt, top, speed);
-      scroller.style.overflowY = 'hidden'; // Ends what is left of a flick.
-      height = to;
-      scroller.scrollTo({ top: stops[to] });
-      requestAnimationFrame(() => {
-        scroller.style.overflowY = '';
-      });
+      // The finger may have gone on into the page: there it stays.
+      if (Math.abs(speed) >= FLICK)
+        goal = { height: to, top: Math.max(stops[to], to === 'high' ? top : 0) };
+      if (goal && top >= stops.high) halt(goal.top);
+      // Without motion there is no snapping to watch: the sheet is there when the finger is gone.
+      else if (isMotionReduced()) halt(stops[to]);
     };
     for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) {
       scroller.addEventListener(type, onTouch, options);
@@ -309,6 +335,8 @@ export function createPanel(
     return () => {
       parts = null;
       clearTimeout(restTimer);
+      clearTimeout(haltTimer);
+      scroller.style.overflowY = '';
       listeners.abort();
       sizes.disconnect();
     };

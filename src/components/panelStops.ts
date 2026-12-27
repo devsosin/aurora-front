@@ -6,7 +6,7 @@ export type Stops = Record<PanelHeight, number>;
 
 const HEIGHTS: PanelHeight[] = ['low', 'middle', 'high'];
 /** Pixels per millisecond: a finger that is lifted while it moves at least this fast has flicked. */
-const FLICK = 0.3;
+export const FLICK = 0.2;
 
 /** From the height of the gap above the sheet, and of the part of it that shows the map at middle height */
 export const stopsOf = (gap: number, view: number): Stops => ({
