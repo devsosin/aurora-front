@@ -1,5 +1,6 @@
 import type { RouterHistory } from '@tanstack/react-router';
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { lastCity } from '../components/destination';
 import { CitiesPage } from '../features/city/CitiesPage';
 import { CityPage } from '../features/city/CityPage';
 import { CheckPage } from '../features/check/CheckPage';
@@ -19,7 +20,7 @@ const rootRoute = createRootRoute({ component: AppShell, validateSearch });
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  beforeLoad: openDefaultCity,
+  beforeLoad: openLastCity,
 });
 // Addresses of the site before this one: the end of its login, and the page as a file. What came with
 // the login is left out of the address.
@@ -76,8 +77,13 @@ const savedRoute = createRoute({
 });
 
 // Apart from the routes: a redirect knows all of them, so its type inside of one would be circular.
-function openDefaultCity({ search }: { search: ListSearch }): never {
-  throw redirect({ to: '/city/$city', params: { city: DEFAULT_CITY }, search, replace: true });
+function openLastCity({ search }: { search: ListSearch }): never {
+  throw redirect({
+    to: '/city/$city',
+    params: { city: lastCity() ?? DEFAULT_CITY },
+    search,
+    replace: true,
+  });
 }
 
 function openStart(): never {

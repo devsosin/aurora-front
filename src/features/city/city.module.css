@@ -1,20 +1,10 @@
 .head {
   padding: 24px 24px 0;
 }
-.city {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.city svg {
-  color: var(--ink3);
-}
-.city:hover svg {
-  color: var(--ink);
-}
 .summary {
-  color: var(--ink2);
-  margin-top: 4px;
+  font-size: 18px;
+  line-height: 1.45;
+  font-weight: 600;
 }
 .themes {
   margin-top: 14px;

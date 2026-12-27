@@ -15,6 +15,8 @@ export interface ListSearch {
   with?: Companion;
   topic?: ThemeKey;
   duration?: string;
+  /** Of the page where one chooses a city: what opens then. Without it, the places */
+  page?: 'routes' | 'saved';
 }
 
 export function validateSearch(raw: Record<string, unknown>): ListSearch {
@@ -30,6 +32,7 @@ export function validateSearch(raw: Record<string, unknown>): ListSearch {
   const companion = isCompanion(raw.with) ? raw.with : undefined;
   const [topic] = parseThemes(typeof raw.topic === 'string' ? [raw.topic] : []);
   const duration = typeof raw.duration === 'string' ? raw.duration : '';
+  const page = raw.page === 'routes' || raw.page === 'saved' ? raw.page : undefined;
   return {
     ...(theme.length && { theme }),
     ...(view && { view }),
@@ -38,6 +41,7 @@ export function validateSearch(raw: Record<string, unknown>): ListSearch {
     ...(companion && { with: companion }),
     ...(topic && { topic }),
     ...(duration && { duration }),
+    ...(page && { page }),
   };
 }
 
@@ -70,5 +74,5 @@ export function stringifySearch(search: Record<string, unknown>) {
   return text && `?${text}`;
 }
 
-/** The city with the most to show */
+/** The city with the most to show, for whoever has none in mind */
 export const DEFAULT_CITY = '타이베이';

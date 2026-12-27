@@ -1,7 +1,8 @@
-import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMemo, useRef } from 'react';
 import { Icon } from '../../components/Icon';
+import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
 import { addNotes } from '../../components/routeActions';
@@ -24,7 +25,7 @@ const CHATS = [
 
 /** A question for the user's own AI, and its answer back as notes. Nothing is sent by the app. */
 export function CheckPage(): ReactNode {
-  const { city } = useParams({ from: '/city/$city/check' });
+  const city = useCity();
   const search = useSearch({ from: '__root__' });
   const navigate = useNavigate();
   const trip = useTrip();

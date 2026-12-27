@@ -1,17 +1,17 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMemo, useRef } from 'react';
-import { Icon } from '../../components/Icon';
+import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
-import { Notice, sourceLink, tabs } from '../../components/ui';
+import { Notice, hidden, sourceLink, tabs } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
 import { isNotFound } from '../../lib/api/client';
 import { citiesQuery, picksQuery, searchQuery } from '../../lib/api/queries';
 import type { PickedPlace } from '../../lib/api/types';
 import type { ListSearch } from '../../lib/search';
-import { DEFAULT_CITY, writtenLine } from '../../lib/search';
+import { writtenLine } from '../../lib/search';
 import { placesInSeason } from '../../lib/seasons';
 import { VIEW_LABEL } from '../../lib/words';
 import { FoundList } from './FoundList';
@@ -23,7 +23,7 @@ import styles from './city.module.css';
 import { summary } from './summary';
 
 export function CityPage(): ReactNode {
-  const { city } = useParams({ from: '/city/$city' });
+  const city = useCity();
   const search = useSearch({ from: '__root__' });
   const { theme: themes = [], view = 'top', season, q = '' } = search;
   const navigate = useNavigate();
@@ -59,14 +59,13 @@ export function CityPage(): ReactNode {
     lead: inSeason.length,
     frame: [city, view, themes.join(), season, q].join('|'),
   });
-  const isStart = city === DEFAULT_CITY && !q && view === 'top' && themes.length === 0;
-  usePageTitle(isStart ? undefined : city);
+  usePageTitle(city);
 
   const first = picks.data?.pages[0];
   const line = q
     ? found.data && `'${q}' 검색 결과 ${found.data.length}곳`
     : first?.view.open && summary(first, themes);
-  usePanelPage(`city|${city}`, { title: city, note: line || undefined, restores: true });
+  usePanelPage(`city|${city}`, { title: line || '장소', restores: true });
 
   const show = (next: ListSearch, replace = false) =>
     void navigate({ to: '/city/$city', params: { city }, search: next, replace });
@@ -91,20 +90,11 @@ export function CityPage(): ReactNode {
   return (
     <>
       <div className={styles.head}>
-        <h1 ref={heading} tabIndex={-1}>
-          <Link
-            className={styles.city}
-            to="/cities"
-            search={{ theme: search.theme, view: search.view }}
-            aria-label={`${city}, 도시 바꾸기`}
-          >
-            {city}
-            <Icon name="down" />
-          </Link>
+        {/* The city is seen in the header. Whoever only hears the page is told here again. */}
+        <h1 ref={heading} className={styles.summary} tabIndex={-1}>
+          <span className={hidden}>{city} </span>
+          <span aria-live="polite">{line || '\u00a0'}</span>
         </h1>
-        <p className={styles.summary} aria-live="polite">
-          {line || '\u00a0'}
-        </p>
         <ThemePicker
           chosen={themes}
           counts={knownFirst?.themes}

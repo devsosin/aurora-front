@@ -1,6 +1,7 @@
-import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
+import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
 import { primaryButton, secondaryButton } from '../../components/ui';
@@ -18,7 +19,7 @@ import { EMPTY_TEXT } from './words';
 
 /** The user's route where the map has no room for the card. */
 export function MyRoutePage(): ReactNode {
-  const { city } = useParams({ from: '/city/$city/my-route' });
+  const city = useCity();
   const navigate = useNavigate();
   const search = useSearch({ from: '__root__' });
   const { id, days } = useTrip();

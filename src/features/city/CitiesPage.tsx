@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { cityLink } from '../../components/destination';
 import { usePanelPage } from '../../components/panel';
 import { LoadError, LoadingRows } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
 import { citiesQuery } from '../../lib/api/queries';
 import type { City } from '../../lib/api/types';
-import type { ListSearch } from '../../lib/search';
 import styles from './city.module.css';
 
 const REGIONS = [
@@ -46,17 +46,11 @@ const OTHER = '그 밖';
 const regionOf = (city: City) =>
   ALL_REGIONS.find((region) => region.countries.includes(city.country ?? ''))?.name ?? OTHER;
 
-/** Keeps the theme. Keeps the view only where it is open. */
-const searchFor = (city: City, { theme, view }: ListSearch): ListSearch => ({
-  theme,
-  view: city.views.some((status) => status.view === view && status.open) ? view : undefined,
-});
-
 export function CitiesPage(): ReactNode {
   const search = useSearch({ from: '__root__' });
   const cities = useQuery(citiesQuery);
   usePageTitle('도시 고르기');
-  usePanelPage('cities', { title: '도시 고르기' });
+  usePanelPage('cities', { title: '어디로 가세요?' });
 
   const groups = [...ALL_REGIONS.map((region) => region.name), OTHER]
     .map((name) => ({ name, cities: cities.data?.filter((c) => regionOf(c) === name) ?? [] }))
@@ -75,11 +69,7 @@ export function CitiesPage(): ReactNode {
           <ul>
             {group.cities.map((city) => (
               <li key={city.city}>
-                <Link
-                  to="/city/$city"
-                  params={{ city: city.city }}
-                  search={searchFor(city, search)}
-                >
+                <Link {...cityLink(city, search)} replace>
                   <span>{city.city}</span> <span>{city.placeCount}곳</span>
                 </Link>
               </li>

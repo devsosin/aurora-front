@@ -201,7 +201,8 @@ it('hardly shows someone with one trip that there can be more', async () => {
   keepOld({ 오사카: { days: [[castle]] } });
   const { user } = renderApp('/city/오사카/my-route');
   expect(await screen.findByRole('heading', { name: '1일차한 곳' })).toBeVisible();
-  expect(screen.queryByText('오사카')).not.toBeInTheDocument();
+  // The header alone says where one is.
+  expect(within(screen.getByRole('main')).queryByText('오사카')).not.toBeInTheDocument();
   await user.click(await press('일정 목록 보기'));
   await user.click(await press('새 일정 만들기'));
   expect(screen.getByRole('link', { name: '장소 고르기' })).toBeVisible();

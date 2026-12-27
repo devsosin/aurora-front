@@ -136,11 +136,11 @@ it('says which places did not load, and tries only those again', async () => {
   expect(requests).toEqual(['/v1/places/3']);
 });
 
-it('explains a link that it cannot read, without a request', async () => {
+it('explains a link that it cannot read, without a request for places', async () => {
   const requests = mockApi(API);
   renderApp(linkOf([[tower, park]]).slice(0, -2));
   expect(await screen.findByRole('heading', { name: '일정을 열 수 없는 링크예요' })).toBeVisible();
-  expect(requests).toEqual([]);
+  expect(requests).toEqual(['/v1/cities']);
 });
 
 it('explains a link of a later version', async () => {

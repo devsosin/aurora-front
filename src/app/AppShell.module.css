@@ -30,11 +30,38 @@
 .logo img {
   border-radius: 50%;
 }
-.nav {
+.city {
   display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--tile);
+  font-weight: 600;
+  font-size: 17px;
+}
+.city:hover {
+  background: var(--up);
+}
+.city span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.city svg {
   flex: none;
+  color: var(--ink3);
+}
+.nav {
+  flex: 1;
+  display: flex;
   gap: 24px;
   height: 100%;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .nav a {
   display: flex;
@@ -42,11 +69,19 @@
   color: var(--ink2);
   font-weight: 500;
 }
+.nav a:hover {
+  color: var(--ink);
+}
 .nav a[aria-current='page'] {
   color: var(--ink);
   box-shadow: inset 0 -2px var(--ink);
 }
+/* What the user keeps is together: next to each other here, one above the other with the card. */
+.saved {
+  margin-left: auto;
+}
 .scheme {
+  flex: none;
   margin-left: auto;
   width: 40px;
   height: 40px;
@@ -57,21 +92,6 @@
 }
 .scheme:hover {
   background: var(--up);
-}
-.myRoute {
-  height: 40px;
-  margin-left: -24px;
-  padding: 0 14px;
-  display: flex;
-  align-items: center;
-  border-radius: 10px;
-  background: var(--up);
-  font-weight: 500;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.myRoute:hover {
-  background: var(--line);
 }
 .main {
   flex: 1;
@@ -123,8 +143,12 @@
 }
 /* The route floats on the map from here on: `hasRouteCard` in `components/screen.ts`. */
 @media (min-width: 1180px) {
-  .myRoute {
+  .nav .myRoute {
     display: none;
+  }
+  /* Above the heading of the card */
+  .saved {
+    margin-right: 206px;
   }
 }
 @media (max-width: 1179px) {
@@ -133,22 +157,39 @@
   }
 }
 @media (max-width: 899px) {
+  /* Two rows: where, and below it what is there */
   .header {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 0 12px;
+    gap: 0 8px;
+  }
+  .logo {
     height: 56px;
-    padding: 0 12px 0 16px;
-    gap: 16px;
+    gap: 6px;
+    font-size: 16px;
+  }
+  .logo img {
+    width: 28px;
+    height: 28px;
+  }
+  .city {
+    gap: 4px;
+    padding: 0 8px 0 12px;
+    font-size: 16px;
   }
   .nav {
-    gap: 16px;
-    white-space: nowrap;
+    order: 1;
+    flex: 0 0 100%;
+    height: 44px;
+    padding: 0 4px;
+    gap: 22px;
   }
-  .scheme {
-    flex: none;
+  .saved {
+    margin-left: 0;
   }
   .myRoute {
-    height: 44px;
-    margin-left: -16px;
-    padding: 0 10px;
+    margin-left: auto;
   }
   .main {
     flex-direction: column-reverse;
@@ -297,44 +338,13 @@
     outline-offset: -2px;
   }
 }
-/* The name stays at any width; what is less important makes room for it. */
 @media (max-width: 719px) {
   .tagline {
     display: none;
   }
 }
-@media (max-width: 479px) {
-  .header {
-    padding-left: 12px;
-    gap: 12px;
-  }
-  .logo {
-    gap: 6px;
-    font-size: 16px;
-  }
-  .logo img {
-    width: 28px;
-    height: 28px;
-  }
-  .nav {
-    gap: 12px;
-  }
-  .myRoute {
-    margin-left: -12px;
-    padding: 0 8px;
-  }
-}
-@media (max-width: 379px) {
+@media (max-width: 339px) {
   .logo img {
     display: none;
-  }
-}
-@media (max-width: 339px) {
-  .header,
-  .nav {
-    gap: 8px;
-  }
-  .myRoute {
-    margin-left: -8px;
   }
 }

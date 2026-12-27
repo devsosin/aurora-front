@@ -97,6 +97,8 @@ export function LoadingRows({ count = 5 }: { count?: number }) {
 export const secondaryButton = styles.button;
 export const primaryButton = `${styles.button} ${styles.primary}`;
 export const field = styles.field;
+/** Only for whoever hears the page */
+export const hidden = styles.hidden;
 export const tabs = styles.tabs;
 export const backLink = styles.back;
 export const sourceLink = styles.source;

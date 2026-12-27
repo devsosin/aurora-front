@@ -3,15 +3,16 @@ import {
   Link,
   Outlet,
   useNavigate,
-  useParams,
   useRouter,
   useRouterState,
   useSearch,
 } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { PREVIEW_COLOR, dayColor } from '../components/dayColor';
+import { lastCity, rememberCity, useCity } from '../components/destination';
 import { MapLoading } from '../components/MapMessage';
 import type { MapPlace } from '../components/mapStage';
 import { EMPTY_STAGE, MapStageContext } from '../components/mapStage';
@@ -22,9 +23,11 @@ import { ChoiceView } from '../components/ChoiceView';
 import { ToastView } from '../components/ToastView';
 import { RouteCard } from '../features/route/RouteCard';
 import { APP_NAME, TAGLINE } from '../components/usePageTitle';
+import { citiesQuery } from '../lib/api/queries';
 import type { PlacePin } from '../lib/api/types';
 import { useColorScheme } from '../lib/colorScheme';
-import { DEFAULT_CITY, toRoutesSearch } from '../lib/search';
+import type { ListSearch } from '../lib/search';
+import { toRoutesSearch } from '../lib/search';
 import { useTrip } from '../lib/trip/store';
 import { MapUnavailable } from './MapUnavailable';
 import { useAfterList } from './useAfterList';
@@ -32,8 +35,11 @@ import styles from './AppShell.module.css';
 
 const MapView = lazy(() => import('../features/map/MapView'));
 
+type Page = 'cities' | 'routes' | 'saved' | 'my-route' | 'shared' | 'check';
+
 /** Pages that are not about the places of the city, by route */
-const PAGES: Record<string, 'routes' | 'saved' | 'my-route' | 'shared' | 'check' | undefined> = {
+const PAGES: Record<string, Page | undefined> = {
+  '/cities': 'cities',
   '/city/$city/routes': 'routes',
   '/city/$city/saved': 'saved',
   '/city/$city/my-route': 'my-route',
@@ -49,10 +55,10 @@ const HANDLE_LABEL: Record<PanelHeight, string> = {
 };
 
 export function AppShell(): ReactNode {
-  const { city: openCity } = useParams({ strict: false });
-  const city = openCity ?? DEFAULT_CITY;
+  const openCity = useCity();
+  const city = openCity || lastCity();
   const page = useRouterState({ select: (state) => PAGES[state.matches.at(-1)?.routeId ?? ''] });
-  const search = useSearch({ from: '__root__' });
+  const { page: pageOfCity, ...search } = useSearch({ from: '__root__' });
   const navigate = useNavigate();
   const router = useRouter();
   const { dark, toggle } = useColorScheme();
@@ -61,7 +67,7 @@ export function AppShell(): ReactNode {
   const [hovered, setHovered] = useState<number | null>(null);
   /** Where the panel rests on a phone, null where it is no sheet over the map */
   const [height, setHeight] = useState<PanelHeight | null>(null);
-  const [line, setLine] = useState<PanelLine>({ title: city });
+  const [line, setLine] = useState<PanelLine>({ title: '' });
   const [panel] = useState(() => createPanel(setHeight, setLine));
   // Must stay the same: a new one is detached for a moment while a page opens.
   const attachPanel = useCallback((element: HTMLElement) => panel.attach(element), [panel]);
@@ -73,6 +79,12 @@ export function AppShell(): ReactNode {
       }),
     [router, panel],
   );
+
+  const cities = useQuery(citiesQuery);
+  const isKnown = cities.data?.some((one) => one.city === openCity);
+  useEffect(() => {
+    if (isKnown) rememberCity(openCity);
+  }, [isKnown, openCity]);
 
   const { days } = useTrip();
   const lines = useMemo(
@@ -93,11 +105,11 @@ export function AppShell(): ReactNode {
     [panel],
   );
   const mapStage = useMemo(() => ({ setStage, hovered, setHovered, showDay }), [hovered, showDay]);
-  const place = ({ id, city: own = city }: MapPlace) =>
+  const place = ({ id, city: own = openCity }: MapPlace) =>
     ({
       to: '/city/$city/place/$placeId',
       params: { city: own, placeId: String(id) },
-      search: own === city ? search : {},
+      search: own === openCity ? search : {},
     }) as const;
 
   return (
@@ -109,23 +121,39 @@ export function AppShell(): ReactNode {
             <span>{APP_NAME}</span>
             <span className={styles.tagline}>- {TAGLINE}</span>
           </Link>
-          <nav className={styles.nav} aria-label="메뉴">
-            <Link
-              to="/city/$city"
-              params={{ city }}
-              search={search}
-              activeOptions={{ exact: true }}
-              aria-current={page === undefined ? 'page' : undefined}
-            >
-              장소
-            </Link>
-            <Link to="/city/$city/routes" params={{ city }} search={toRoutesSearch(search)}>
-              여행 코스
-            </Link>
-            <Link to="/city/$city/saved" params={{ city }} search={search}>
-              저장
-            </Link>
-          </nav>
+          {city && <CityButton city={city} page={page} search={search} pageOfCity={pageOfCity} />}
+          {city && page !== 'cities' && (
+            <nav className={styles.nav} aria-label="메뉴">
+              <Link
+                to="/city/$city"
+                params={{ city }}
+                search={search}
+                activeOptions={{ exact: true }}
+                aria-current={page === undefined ? 'page' : undefined}
+              >
+                장소
+              </Link>
+              <Link to="/city/$city/routes" params={{ city }} search={toRoutesSearch(search)}>
+                여행 코스
+              </Link>
+              <Link
+                className={styles.saved}
+                to="/city/$city/saved"
+                params={{ city }}
+                search={search}
+              >
+                저장
+              </Link>
+              <Link
+                className={styles.myRoute}
+                to="/city/$city/my-route"
+                params={{ city }}
+                search={search}
+              >
+                내 일정 {placeCount}
+              </Link>
+            </nav>
+          )}
           <button
             type="button"
             className={styles.scheme}
@@ -134,14 +162,6 @@ export function AppShell(): ReactNode {
           >
             <Icon name={dark ? 'sun' : 'moon'} />
           </button>
-          <Link
-            className={styles.myRoute}
-            to="/city/$city/my-route"
-            params={{ city }}
-            search={search}
-          >
-            내 일정 {placeCount}
-          </Link>
         </header>
         <div className={page === 'check' ? `${styles.main} ${styles.reading}` : styles.main}>
           <main
@@ -189,7 +209,7 @@ export function AppShell(): ReactNode {
             </CatchBoundary>
             {openCity && page !== 'my-route' && page !== 'shared' && (
               <aside className={styles.card} aria-label="내 일정">
-                <RouteCard city={city} search={search} onRoutes={page === 'routes'} />
+                <RouteCard city={openCity} search={search} onRoutes={page === 'routes'} />
               </aside>
             )}
           </div>
@@ -198,5 +218,57 @@ export function AppShell(): ReactNode {
         <ChoiceView />
       </div>
     </MapStageContext>
+  );
+}
+
+interface CityButtonProps {
+  city: string;
+  page: Page | undefined;
+  search: ListSearch;
+  /** While one chooses: the page that a city opens */
+  pageOfCity: ListSearch['page'];
+}
+
+/** Where one goes. It leads to the other cities, and from there back to this one. */
+function CityButton({ city, page, search, pageOfCity }: CityButtonProps) {
+  const router = useRouter();
+  const navigate = useNavigate();
+  if (page === 'cities') {
+    const close = () => {
+      if (router.history.canGoBack()) router.history.back();
+      else {
+        const to = pageOfCity ? (`/city/$city/${pageOfCity}` as const) : '/city/$city';
+        void navigate({ to, params: { city }, search, replace: true });
+      }
+    };
+    return (
+      <button
+        type="button"
+        className={styles.city}
+        aria-label={`${city}, 도시 고르기 닫기`}
+        onClick={close}
+      >
+        <span>{city}</span>
+        <Icon name="close" />
+      </button>
+    );
+  }
+  const { theme, view, with: companion, topic } = search;
+  return (
+    <Link
+      className={styles.city}
+      to="/cities"
+      search={{
+        theme,
+        view,
+        with: companion,
+        topic,
+        page: page === 'routes' || page === 'saved' ? page : undefined,
+      }}
+      aria-label={`${city}, 도시 바꾸기`}
+    >
+      <span>{city}</span>
+      <Icon name="down" />
+    </Link>
   );
 }

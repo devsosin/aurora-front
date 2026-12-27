@@ -1,8 +1,9 @@
-import { useParams, useSearch } from '@tanstack/react-router';
+import { useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { PlaceRow } from '../../components/PlaceRow';
 import { RouteStory } from '../../components/RouteStory';
+import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
 import { usePageTitle } from '../../components/usePageTitle';
@@ -12,7 +13,7 @@ import styles from './saved.module.css';
 
 /** All cities, the open one first. The map shows the open one. */
 export function SavedPage(): ReactNode {
-  const { city } = useParams({ from: '/city/$city/saved' });
+  const city = useCity();
   const search = useSearch({ from: '__root__' });
   const { places, routes } = useTrips();
   const [shownId, setShownId] = useState<{ id: number; moved: number }>();
