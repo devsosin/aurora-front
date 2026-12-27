@@ -97,8 +97,9 @@ scripts/verify.sh           # 병합 전: 전체 테스트와 build 까지
 - 지도는 MapLibre GL 과 [OpenFreeMap](https://openfreemap.org) 입니다. 출처 표시를 지우지 마세요. Google Maps 는 비용 때문에 쓰지 않습니다.
 - 지도는 첫 목록을 받은 뒤에 불러옵니다(`src/app/useAfterList.ts`). WebGL 이 없거나 지도 파일을 못 받으면 지도 자리에 안내를 보여 주고 나머지는 그대로 동작합니다.
 - 폭 900px 미만에서는 목록이 지도 위로 올라오는 sheet 입니다. 높이는 세 가지입니다: 낮음(손잡이와 한 줄만), 중간(처음), 높음(header 바로 아래까지).
-  - 따로 터치를 처리하지 않고 scroll 하나로 움직입니다. panel 맨 앞에 지도가 보이는 빈칸이 있고, 빈칸을 스크롤하면 sheet 가 올라옵니다(CSS scroll snap). 빈칸은 두 부분이고 각 부분의 시작이 낮음과 중간입니다.
-  - 멈추는 규칙은 `src/components/panelStops.ts` 에 있습니다: 가까운 높이, 튕기면 그 방향으로 한 칸. 브라우저가 한 칸을 넘어가면 `src/components/panel.ts` 가 거기서 세웁니다. 화면을 옮겨도 높이와 목록 위치를 지키는 일도 이 파일이 합니다.
+  - sheet 는 지도 영역만큼 크고 `transform` 으로만 움직입니다. 손가락을 1:1 로 따라가고, 떼는 순간 약 0.2초짜리 CSS transition 으로 멈출 곳에 갑니다(`src/components/panel.ts`). 전에는 CSS scroll snap 을 썼지만, 멈추는 시간을 브라우저가 정해서 튕기면 0.6초가 넘게 걸렸습니다.
+  - 목록은 높음일 때만 브라우저가 스크롤합니다. 목록 맨 위에서 아래로 당기면 sheet 가 내려옵니다.
+  - 멈추는 규칙은 `src/components/panelStops.ts` 에 있습니다: 가까운 높이, 튕기면 그 방향으로 한 칸.
   - 낮을 때 보이는 한 줄은 각 화면이 `usePanelPage` 의 `title` 과 `note` 로 정합니다. 이때 나머지 내용은 `inert` 입니다.
   - 낮을 때 핀이나 메뉴로 다른 화면을 열면 중간으로 올라오고, 뒤로 가면 다시 낮아집니다. 높을 때 연 화면은 높게 열립니다.
   - 지도의 크기는 바뀌지 않습니다. 장소에 맞출 때만 `panel.covered()` 로 가려진 만큼을 빼고, 높이만 바꿀 때는 지도가 움직이지 않습니다. 높음일 때는 중간으로 내렸을 때를 기준으로 맞춥니다.
