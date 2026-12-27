@@ -38,6 +38,7 @@ import { hasPlace, toPin } from '../../lib/trip/days';
 import { useTrip, useTrips } from '../../lib/trip/store';
 import { WITH, companionOf, line, placeMeta } from '../../lib/words';
 import { Facts, StateNotice } from './Facts';
+import { Report } from './Report';
 import styles from './place.module.css';
 import { usePlaceReasons } from './usePlaceReasons';
 
@@ -68,7 +69,8 @@ export function PlacePage(): ReactNode {
 
   const pins = useMemo(() => {
     const others = around.filter((p) => p.id !== place.data?.id);
-    return place.data ? [place.data, ...others] : others;
+    if (!place.data) return others;
+    return [{ ...place.data, status: stateOf(place.data.facts ?? []) }, ...others];
   }, [place.data, around]);
   useShowOnMap({
     places: pins,
@@ -250,6 +252,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
           </ul>
         </section>
       )}
+      {place.facts?.length === 0 && <Report placeId={place.id} about="unknown" />}
       {!isClosed && nearby}
     </>
   );

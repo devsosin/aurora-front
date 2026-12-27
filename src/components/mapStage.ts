@@ -1,10 +1,10 @@
 import { createContext, use, useEffect } from 'react';
-import type { PlacePin } from '../lib/api/types';
+import type { Checked, PlacePin } from '../lib/api/types';
 
 /** What the map shows. The page of the panel sets it, the map only draws it. */
 export interface Stage {
   /** The most important first: they keep their photo when pins are crowded */
-  places: PlacePin[];
+  places: (PlacePin & Checked)[];
   /** So many of them, from the first on, win over the route too, and the map fits them alone */
   lead: number;
   /** The place whose page is open */

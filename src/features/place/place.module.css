@@ -112,6 +112,34 @@
   margin-top: 6px;
   font-size: 14px;
 }
+/* One small line under the reviews, on almost every place */
+.quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  padding: 0 24px;
+  margin-top: 16px;
+  color: var(--ink3);
+  font-size: 14px;
+}
+.quiet:last-child {
+  padding-bottom: 40px;
+}
+.quiet .answers {
+  gap: 4px;
+  margin: 0 -8px 0 0;
+}
+.quiet .answers button {
+  background: none;
+  color: var(--ink2);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.quiet .answers button:hover {
+  color: var(--ink);
+}
 .thanks {
   display: flex;
   align-items: center;

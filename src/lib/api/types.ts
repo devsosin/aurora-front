@@ -58,7 +58,10 @@ export type FactKind = 'closed' | 'paused' | 'partial' | 'open' | 'hours' | 'fee
 
 export interface PlaceFact {
   kind: FactKind;
-  /** The sentence to show */
+  /**
+   * Only the reason and what comes next. The title comes from `kind` and `endsOn`: a text that says
+   * "closed until ..." again would repeat it.
+   */
   text: string;
   /** Dates are YYYY-MM-DD, null when not known */
   startsOn: string | null;
@@ -71,6 +74,7 @@ export interface PlaceFact {
 /** Not simply open: for the lists */
 export interface PlaceStatus {
   kind: 'closed' | 'paused' | 'partial';
+  /** As in `PlaceFact`. The lists show only the title */
   text: string;
   endsOn: string | null;
 }
@@ -80,7 +84,7 @@ export interface Checked {
   status?: PlaceStatus | null;
 }
 
-/** What a visitor can say about the facts. `open` = a paused or closed place is open again */
+/** What a visitor can say. `open` = a place that was closed, paused or partly open is open again */
 export type ReportAnswer = 'same' | 'closed' | 'open' | 'differs';
 
 /** A place is best in this season, as several people say. */

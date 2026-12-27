@@ -11,7 +11,7 @@ interface Question {
   answers: [ReportAnswer, string][];
 }
 
-const QUESTIONS: Record<PlaceStatus['kind'] | 'open', Question> = {
+const QUESTIONS: Record<PlaceStatus['kind'] | 'open' | 'unknown', Question> = {
   closed: {
     text: '혹시 지금 영업하고 있나요?',
     answers: [
@@ -26,11 +26,10 @@ const QUESTIONS: Record<PlaceStatus['kind'] | 'open', Question> = {
       ['same', '아직 쉬고 있어요'],
     ],
   },
-  // `open` is only for places that were shut.
   partial: {
     text: '벌써 다시 열었나요?',
     answers: [
-      ['differs', '전부 열었어요'],
+      ['open', '전부 열었어요'],
       ['same', '아직 일부만 열어요'],
     ],
   },
@@ -40,6 +39,14 @@ const QUESTIONS: Record<PlaceStatus['kind'] | 'open', Question> = {
       ['same', '맞아요'],
       ['differs', '달라요'],
       ['closed', '폐업했어요'],
+    ],
+  },
+  // Most places: nothing was checked yet.
+  unknown: {
+    text: '이곳에 달라진 점이 있나요?',
+    answers: [
+      ['closed', '폐업했어요'],
+      ['differs', '달라졌어요'],
     ],
   },
 };
@@ -58,17 +65,19 @@ export function Report({ placeId, about }: { placeId: number; about: keyof typeo
     networkMode: 'always',
   });
   const { text, answers } = QUESTIONS[about];
+  const isQuiet = about === 'unknown';
+  const className = isQuiet ? `${styles.report} ${styles.quiet}` : styles.report;
   if (report.isSuccess) {
     return (
-      <p ref={focusOn} tabIndex={-1} className={`${styles.report} ${styles.thanks}`}>
+      <p ref={focusOn} tabIndex={-1} className={`${className} ${styles.thanks}`}>
         <Icon name="check" />
         알려 주셔서 고마워요. 확인해 볼게요.
       </p>
     );
   }
   return (
-    <div className={styles.report} role="group" aria-labelledby={questionId}>
-      <h3 id={questionId}>{text}</h3>
+    <div className={className} role="group" aria-labelledby={questionId}>
+      {isQuiet ? <p id={questionId}>{text}</p> : <h3 id={questionId}>{text}</h3>}
       <div className={styles.answers}>
         {answers.map(([answer, label]) => (
           <Button

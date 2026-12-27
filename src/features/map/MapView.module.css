@@ -41,6 +41,11 @@
   position: relative;
   transition: transform 0.16s var(--ease);
 }
+/* Only the photo turns grey, not the number of the route on it. */
+.closed {
+  background-color: #888;
+  background-blend-mode: luminosity;
+}
 .name {
   text-shadow:
     0 0 3px var(--bg),

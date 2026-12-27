@@ -116,8 +116,30 @@ it('does not link to a source that is no web page', async () => {
   expect(screen.queryByRole('link', { name: '휴관 기사 보기' })).not.toBeInTheDocument();
 });
 
-it.each([{}, { facts: [] }])('asks nothing without facts: %o', async (over) => {
-  open(over);
+it('asks quietly below the reviews when nothing is known', async () => {
+  const { user, sent } = open({ facts: [], reasons: [reason('노을이 예뻐요.')] });
+
+  const question = await screen.findByText('이곳에 달라진 점이 있나요?');
+  expect(screen.queryByRole('heading', { name: /달라진/ })).not.toBeInTheDocument();
+  expect(screen.queryByText('가기 전에 알아 두세요')).not.toBeInTheDocument();
+  expect(isBefore(screen.getByText('노을이 예뻐요'), question)).toBe(true);
+  expect(isBefore(question, await screen.findByRole('heading', { name: '가까운 곳' }))).toBe(true);
+  expect(button('폐업했어요')).toBeVisible();
+  await user.click(button('달라졌어요'));
+  expect(await screen.findByText(/알려 주셔서 고마워요/)).toHaveFocus();
+  expect(sent).toEqual([{ answer: 'differs' }]);
+});
+
+it('reports a partly open place as open once all of it is', async () => {
+  const { user, sent } = open({ facts: [fact({ kind: 'partial' })] });
+  await user.click(await screen.findByRole('button', { name: '전부 열었어요' }));
+  await waitFor(() => {
+    expect(sent).toEqual([{ answer: 'open' }]);
+  });
+});
+
+it('asks nothing of a server from before the facts', async () => {
+  open({});
   expect(await screen.findByRole('button', { name: '일정에 담기' })).toBeVisible();
   expect(screen.queryByText(/나요\?/)).not.toBeInTheDocument();
   expect(screen.queryByText('가기 전에 알아 두세요')).not.toBeInTheDocument();
