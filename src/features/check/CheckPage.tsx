@@ -33,7 +33,7 @@ export function CheckPage(): ReactNode {
   const places = useMemo(() => days.flat(), [days]);
   useShowOnMap({ places, frame: `my-route|${city}`, whole: true });
   usePageTitle('AI로 일정 점검하기');
-  usePanelPage(`check|${city}`);
+  usePanelPage(`check|${city}`, { title: 'AI로 일정 점검하기' });
 
   const change = (next: Partial<Trip>) => {
     updateTrip(city, next);

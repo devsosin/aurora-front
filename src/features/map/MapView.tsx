@@ -9,12 +9,13 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { use, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, categoryIcon } from '../../components/Icon';
 import { colorVar } from '../../components/dayColor';
 import { MapBare, MapLoading } from '../../components/MapMessage';
 import type { Stage } from '../../components/mapStage';
+import { PanelContext } from '../../components/panel';
 import { hasRouteCard, isMotionReduced, isNarrow } from '../../components/screen';
 import { photoOf } from '../../components/photos';
 import type { Checked, PlacePin } from '../../lib/api/types';
@@ -39,15 +40,16 @@ const DOT: PinLook = { kind: 'dot', shift: 0 };
 const CARD_WIDTH = 344;
 
 const moveTime = () => (isMotionReduced() ? 0 : MOVE_MS);
-const padding = () =>
+/** On a phone the panel covers so much of the lower end (`covered`). */
+const padding = (covered: number) =>
   isNarrow()
-    ? { top: 40, bottom: 56, left: 50, right: 50 }
+    ? { top: 40, bottom: 40 + covered, left: 50, right: 50 }
     : { top: 60, bottom: 60, left: 60, right: hasRouteCard() ? CARD_WIDTH + 56 : 60 };
 /** Around places that must show as a whole: a pin with two lines of name, the buttons and the credit */
-const leadPadding = () =>
+const leadPadding = (covered: number) =>
   isNarrow()
-    ? { top: 36, bottom: 84, left: 52, right: 52 }
-    : { ...padding(), top: 50, bottom: 90, left: 100 };
+    ? { top: 36, bottom: 68 + covered, left: 52, right: 52 }
+    : { ...padding(covered), top: 50, bottom: 90, left: 100 };
 
 interface MapViewProps {
   stage: Stage;
@@ -84,6 +86,21 @@ function createMap(
   return map;
 }
 
+/** From the middle of the map to the middle of what can be seen of it */
+const middle = (covered: number): [number, number] => [
+  hasRouteCard() ? -CARD_WIDTH / 2 : 0,
+  -covered / 2,
+];
+
+function moveToPlace(map: MapLibre, { lng, lat }: PlacePin, covered: number, duration: number) {
+  map.easeTo({
+    center: [lng, lat],
+    zoom: Math.max(map.getZoom(), PLACE_ZOOM),
+    offset: middle(covered),
+    duration,
+  });
+}
+
 /** The map under the pages. It stays while pages change. Without WebGL it throws. */
 export default function MapView({
   stage,
@@ -94,6 +111,7 @@ export default function MapView({
   onOpen,
   hrefOf,
 }: MapViewProps) {
+  const panel = use(PanelContext);
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'bare'>('loading');
@@ -202,16 +220,12 @@ export default function MapView({
     const last = camera.current;
     const selected = places.find((place) => place.id === selectedId);
     const duration = last.frame || last.back ? moveTime() : 0;
+    const covered = panel.covered();
     if (selected) {
       if (last.frame && !last.back) {
         last.back = { center: map.getCenter().toArray(), zoom: map.getZoom() };
       }
-      map.easeTo({
-        center: [selected.lng, selected.lat],
-        zoom: Math.max(map.getZoom(), PLACE_ZOOM),
-        offset: [hasRouteCard() ? -CARD_WIDTH / 2 : 0, 0],
-        duration,
-      });
+      moveToPlace(map, selected, covered, duration);
     } else if (last.frame !== frame) {
       const bounds = new LngLatBounds();
       const inSight =
@@ -222,7 +236,7 @@ export default function MapView({
             : inFirstView(targets, isNarrow());
       inSight.forEach(({ lng, lat }) => bounds.extend([lng, lat]));
       map.fitBounds(bounds, {
-        padding: lead > 0 ? leadPadding() : padding(),
+        padding: lead > 0 ? leadPadding(covered) : padding(covered),
         maxZoom: lead > 1 ? LEAD_ZOOM : LIST_ZOOM,
         duration,
       });
@@ -231,7 +245,21 @@ export default function MapView({
       map.easeTo({ ...last.back, duration });
       last.back = null;
     }
-  }, [map, places, lead, preview, whole, selectedId, frame]);
+  }, [map, panel, places, lead, preview, whole, selectedId, frame]);
+
+  // The credit of the map stays above the panel.
+  useEffect(() => {
+    const credit = map?.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-bottom-left');
+    return credit ? panel.carry(credit) : undefined;
+  }, [map, panel]);
+
+  const open = (place: PlacePin) => {
+    onOpen(place.id);
+    if (!map || place.id !== selectedId) return;
+    // Its page is open already, so nothing else brings it into view.
+    panel.raise();
+    moveToPlace(map, place, panel.covered(), moveTime());
+  };
 
   return (
     <div className={styles.frame}>
@@ -255,7 +283,7 @@ export default function MapView({
             }
             href={hrefOf(place.id)}
             onHover={onHover}
-            onOpen={onOpen}
+            onOpen={open}
           />
         ))}
     </div>
@@ -288,7 +316,7 @@ interface PinProps {
   depth: number;
   href: string;
   onHover: (id: number | null) => void;
-  onOpen: (id: number) => void;
+  onOpen: (place: PlacePin) => void;
 }
 
 function Pin({ map, place, look, order, active, depth, href, onHover, onOpen }: PinProps) {
@@ -326,7 +354,7 @@ function Pin({ map, place, look, order, active, depth, href, onHover, onOpen }: 
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
-        onOpen(id);
+        onOpen(place);
       }}
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse') onHover(id);

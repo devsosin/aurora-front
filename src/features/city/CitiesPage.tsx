@@ -56,7 +56,7 @@ export function CitiesPage(): ReactNode {
   const search = useSearch({ from: '__root__' });
   const cities = useQuery(citiesQuery);
   usePageTitle('도시 고르기');
-  usePanelPage('cities');
+  usePanelPage('cities', { title: '도시 고르기' });
 
   const groups = [...ALL_REGIONS.map((region) => region.name), OTHER]
     .map((name) => ({ name, cities: cities.data?.filter((c) => regionOf(c) === name) ?? [] }))

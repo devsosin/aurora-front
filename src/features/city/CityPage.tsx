@@ -61,7 +61,12 @@ export function CityPage(): ReactNode {
   });
   const isStart = city === DEFAULT_CITY && !q && view === 'top' && themes.length === 0;
   usePageTitle(isStart ? undefined : city);
-  usePanelPage(`city|${city}`, true);
+
+  const first = picks.data?.pages[0];
+  const line = q
+    ? found.data && `'${q}' 검색 결과 ${found.data.length}곳`
+    : first?.view.open && summary(first, themes);
+  usePanelPage(`city|${city}`, { title: city, note: line || undefined, restores: true });
 
   const show = (next: ListSearch, replace = false) =>
     void navigate({ to: '/city/$city', params: { city }, search: next, replace });
@@ -80,12 +85,8 @@ export function CityPage(): ReactNode {
     );
   }
 
-  const first = picks.data?.pages[0];
   const knownFirst = known.data?.pages[0];
   const openViews = cities.data?.find((c) => c.city === city)?.views.filter((v) => v.open) ?? [];
-  const line = q
-    ? found.data && `'${q}' 검색 결과 ${found.data.length}곳`
-    : first?.view.open && summary(first, themes);
 
   return (
     <>

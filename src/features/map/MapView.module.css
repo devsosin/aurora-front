@@ -145,8 +145,8 @@
   .map :global(.maplibregl-ctrl-top-left) {
     display: none;
   }
-  /* Above the round corners of the panel, which covers the edge of the map */
+  /* Above what is left of the panel. It goes up with it: `carry` in `components/panel.ts`. */
   .map :global(.maplibregl-ctrl-bottom-left) {
-    bottom: 16px;
+    bottom: var(--strip, 0);
   }
 }

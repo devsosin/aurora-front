@@ -9,12 +9,14 @@ import {
   useSearch,
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { Suspense, lazy, useCallback, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { PREVIEW_COLOR, dayColor } from '../components/dayColor';
 import { MapLoading } from '../components/MapMessage';
 import { EMPTY_STAGE, MapStageContext } from '../components/mapStage';
+import type { PanelLine } from '../components/panel';
 import { PanelContext, createPanel } from '../components/panel';
+import type { PanelHeight } from '../components/panelStops';
 import { ToastView } from '../components/ToastView';
 import { RouteCard } from '../features/route/RouteCard';
 import { APP_NAME, TAGLINE } from '../components/usePageTitle';
@@ -36,6 +38,13 @@ const PAGES: Record<string, 'routes' | 'saved' | 'my-route' | 'shared' | 'check'
   '/city/$city/check': 'check',
 };
 
+/** What the handle does next */
+const HANDLE_LABEL: Record<PanelHeight, string> = {
+  low: '내용 펼쳐 보기',
+  middle: '지도 가리고 넓게 보기',
+  high: '지도 다시 보기',
+};
+
 export function AppShell(): ReactNode {
   const { city: openCity } = useParams({ strict: false });
   const city = openCity ?? DEFAULT_CITY;
@@ -47,10 +56,20 @@ export function AppShell(): ReactNode {
   const showsMap = useAfterList();
   const [stage, setStage] = useState(EMPTY_STAGE);
   const [hovered, setHovered] = useState<number | null>(null);
-  const [isMapCovered, setMapCovered] = useState(false);
-  const [panel] = useState(() => createPanel(setMapCovered));
+  /** Where the panel rests on a phone, null where it is no sheet over the map */
+  const [height, setHeight] = useState<PanelHeight | null>(null);
+  const [line, setLine] = useState<PanelLine>({ title: city });
+  const [panel] = useState(() => createPanel(setHeight, setLine));
   // Must stay the same: a new one is detached for a moment while a page opens.
   const attachPanel = useCallback((element: HTMLElement) => panel.attach(element), [panel]);
+
+  useEffect(
+    () =>
+      router.history.subscribe(({ action }) => {
+        panel.travel(action.type !== 'PUSH' && action.type !== 'REPLACE');
+      }),
+    [router, panel],
+  );
 
   const { days } = useTrip(city);
   const lines = useMemo(
@@ -115,13 +134,17 @@ export function AppShell(): ReactNode {
         </header>
         <div className={page === 'check' ? `${styles.main} ${styles.reading}` : styles.main}>
           <main ref={attachPanel} className={styles.panel} tabIndex={-1}>
-            <div className={styles.gap} />
-            <div className={styles.sheet} data-full={isMapCovered || undefined}>
+            <div className={styles.gap}>
+              <div />
+              <div />
+            </div>
+            <div className={styles.sheet} data-height={height ?? undefined}>
               <div className={styles.bar}>
+                <p className={styles.strip} data-title={line.title} data-note={line.note} />
                 <button
                   type="button"
                   className={styles.handle}
-                  aria-label={isMapCovered ? '지도 다시 보기' : '지도 가리고 넓게 보기'}
+                  aria-label={HANDLE_LABEL[height ?? 'middle']}
                   onClick={panel.toggle}
                 />
               </div>
@@ -132,19 +155,21 @@ export function AppShell(): ReactNode {
               </div>
             </div>
           </main>
-          <div className={styles.map} inert={isMapCovered}>
+          <div className={styles.map} inert={height === 'high'}>
             <CatchBoundary getResetKey={() => 'map'} errorComponent={MapUnavailable}>
               <Suspense fallback={<MapLoading />}>
                 {showsMap ? (
-                  <MapView
-                    stage={stage}
-                    lines={lines}
-                    hovered={hovered}
-                    dark={dark}
-                    onHover={setHovered}
-                    onOpen={(id) => void navigate(place(id))}
-                    hrefOf={(id) => router.buildLocation(place(id)).href}
-                  />
+                  <PanelContext value={panel}>
+                    <MapView
+                      stage={stage}
+                      lines={lines}
+                      hovered={hovered}
+                      dark={dark}
+                      onHover={setHovered}
+                      onOpen={(id) => void navigate(place(id))}
+                      hrefOf={(id) => router.buildLocation(place(id)).href}
+                    />
+                  </PanelContext>
                 ) : (
                   <MapLoading />
                 )}
