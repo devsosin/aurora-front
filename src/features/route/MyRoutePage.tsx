@@ -20,7 +20,10 @@ export function MyRoutePage(): ReactNode {
   const places = useMemo(() => days.flat(), [days]);
   useShowOnMap({ places, frame: `my-route|${city}`, whole: true });
   usePageTitle('내 일정');
-  usePanelPage(`my-route|${city}`);
+  usePanelPage(`my-route|${city}`, {
+    title: '내 일정',
+    note: days.length ? countLabel(days) : undefined,
+  });
 
   const isEmpty = days.length === 0;
   return (

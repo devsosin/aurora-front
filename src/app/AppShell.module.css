@@ -187,9 +187,15 @@
    */
   .main:not(.reading):not(:has(> .map > [role='status'])) {
     position: relative;
+    /* What is left of a low sheet, above the buttons of the phone */
+    --strip: calc(56px + env(safe-area-inset-bottom));
+    /* The map above a sheet at middle height */
+    --view: calc(42dvh - 16px);
+    /* As large as it can be seen: it never changes its size while the sheet moves over it. */
     .map {
       position: absolute;
-      inset: 0 0 auto;
+      inset: 0;
+      height: auto;
     }
     .panel {
       position: absolute;
@@ -204,10 +210,20 @@
       scroll-snap-type: y mandatory;
       scrollbar-width: none;
     }
+    /* Each part starts at a height where the sheet rests: low, then middle. */
     .gap {
-      display: block;
-      height: calc(42dvh - 16px);
+      display: flex;
+      flex-direction: column;
+      height: calc(100% - var(--strip));
+    }
+    .gap > * {
+      flex: 1;
       scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+    .gap > :last-child {
+      flex: none;
+      height: var(--view);
     }
     .sheet {
       min-height: 100%;
@@ -215,11 +231,11 @@
       background: var(--bg);
       pointer-events: auto;
       scroll-snap-align: start;
-      /* A flick stops here, between the map and the list. */
+      /* A flick goes to the next height, and never from the map into the list. */
       scroll-snap-stop: always;
       transition: border-radius 0.15s var(--ease);
     }
-    .sheet[data-full] {
+    .sheet[data-height='high'] {
       border-radius: 0;
     }
     .bar {
@@ -230,6 +246,49 @@
       height: 16px;
       border-radius: inherit;
       background: var(--bg);
+    }
+    /* Lies over the page, and `components/panel.ts` fades it in on the way down. */
+    .strip {
+      position: absolute;
+      inset: 0 0 auto;
+      height: var(--strip);
+      padding: 18px 20px 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 24px 8px;
+      border-radius: inherit;
+      background: var(--bg);
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .strip::before,
+    .strip::after {
+      line-height: 24px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    /* The page has the same words: only a low sheet says them here. */
+    .strip::before {
+      content: attr(data-title);
+      max-width: 100%;
+      font-size: 16px;
+      font-weight: 600;
+    }
+    /* On a line of its own, out of sight, where it does not fit */
+    .strip[data-note]::after {
+      content: attr(data-note);
+      color: var(--ink2);
+      font-size: 14px;
+    }
+    .sheet[data-height='low'] .handle {
+      left: 0;
+      width: 100%;
+      height: var(--strip);
+    }
+    .sheet[data-height='low'] .handle::before {
+      left: calc(50% - 18px);
     }
     /* A step of a mouse wheel is shorter than the way to the next stop: it would always go back. */
     @media (pointer: fine) {

@@ -28,7 +28,7 @@ export function SharedPage(): ReactNode {
   const code = useLocation({ select: (location) => location.hash });
   const trip = useMemo(() => decodeTrip(city, code), [city, code]);
   usePageTitle(`공유받은 ${city} 일정`);
-  usePanelPage(`shared|${city}|${code}`, true);
+  usePanelPage(`shared|${city}|${code}`, { title: `공유받은 ${city} 일정`, restores: true });
   return typeof trip === 'string' ? (
     <BadLink problem={trip} city={city} />
   ) : (

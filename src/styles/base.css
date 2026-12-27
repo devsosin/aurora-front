@@ -41,6 +41,13 @@ body,
 #root {
   height: 100%;
 }
+/* On a phone the page itself does not scroll: pulling at it must not reload it. */
+@media (max-width: 899px) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+}
 body {
   background: var(--bg);
   color: var(--ink);

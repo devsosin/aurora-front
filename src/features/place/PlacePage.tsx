@@ -79,7 +79,7 @@ export function PlacePage(): ReactNode {
     frame: `place|${placeId}`,
   });
   usePageTitle(place.data?.name ?? city);
-  usePanelPage(`place|${placeId}`);
+  usePanelPage(`place|${placeId}`, { title: place.data?.name ?? city });
 
   const missing = !Number.isInteger(id) || isNotFound(place.error);
   return (

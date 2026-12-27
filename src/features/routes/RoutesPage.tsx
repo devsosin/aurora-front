@@ -56,7 +56,7 @@ export function RoutesPage(): ReactNode {
     whole: true,
   });
   usePageTitle(`${city} 여행 코스`);
-  usePanelPage(`routes|${city}`, true);
+  usePanelPage(`routes|${city}`, { title: `${city} 여행 코스`, restores: true });
 
   const show = (change: ListSearch) =>
     void navigate({

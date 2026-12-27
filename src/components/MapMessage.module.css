@@ -4,6 +4,13 @@
   bottom: 40px;
   color: var(--ink2);
 }
+/* In the part that the panel leaves free */
+@media (max-width: 899px) {
+  .loading {
+    bottom: auto;
+    top: calc(var(--view, 42dvh) - 48px);
+  }
+}
 .bare {
   padding: 8px 24px;
   background: var(--bg);

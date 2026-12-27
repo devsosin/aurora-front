@@ -25,7 +25,7 @@ export function SavedPage(): ReactNode {
     frame: `saved|${city}|${(shown && shownId?.moved) ?? ''}`,
   });
   usePageTitle('저장한 장소와 코스');
-  usePanelPage(`saved|${city}`, true);
+  usePanelPage(`saved|${city}`, { title: '저장한 장소와 코스', restores: true });
 
   const cities = [...new Set([city, ...places.map((p) => p.city), ...routes.map((r) => r.city)])]
     .map((name) => ({
