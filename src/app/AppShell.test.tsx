@@ -65,3 +65,19 @@ it('starts the map after the list', async () => {
   answer?.();
   expect(await screen.findByText('지도')).toBeVisible();
 });
+
+it('takes the map out of reach while the panel covers it', async () => {
+  mockApi({ '/picks': () => picks([picked(1, '첫 탑')]) });
+  // The gap that shows the map is all that has a height here.
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+  const { user } = renderApp('/city/가상시');
+  await user.click(await screen.findByRole('button', { name: '지도 가리고 넓게 보기' }));
+  screen.getByRole('main').dispatchEvent(new Event('scroll'));
+  expect(await screen.findByRole('button', { name: '지도 다시 보기' })).toHaveFocus();
+  const map = screen.getByRole('main').nextElementSibling;
+  expect(map).toHaveAttribute('inert');
+  await user.click(screen.getByRole('button', { name: '지도 다시 보기' }));
+  screen.getByRole('main').dispatchEvent(new Event('scroll'));
+  expect(await screen.findByRole('button', { name: '지도 가리고 넓게 보기' })).toBeVisible();
+  expect(map).not.toHaveAttribute('inert');
+});

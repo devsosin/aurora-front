@@ -5,6 +5,13 @@ import { afterEach, vi } from 'vitest';
 // What jsdom lacks. There is no WebGL either: the pages are tested without the map.
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined }));
 vi.stubGlobal('scrollTo', () => undefined);
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    disconnect() {}
+  },
+);
 Element.prototype.scrollTo = function (this: Element, to?: ScrollToOptions | number) {
   if (typeof to === 'object') this.scrollTop = to.top ?? 0;
 };

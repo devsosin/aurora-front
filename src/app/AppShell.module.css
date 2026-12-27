@@ -88,6 +88,11 @@
 .panel:focus {
   outline: none;
 }
+/* Only where the panel is a sheet over the map, see below */
+.gap,
+.bar {
+  display: none;
+}
 .map {
   flex: 1;
   position: relative;
@@ -174,6 +179,89 @@
   .reading .panel {
     margin-top: 0;
     border-radius: 0;
+  }
+  /*
+   * With a map to see, the panel is a sheet that comes up over it. `.panel` is one scroller over the
+   * whole area: a gap that shows the map, then the sheet. Scrolling through the gap raises the sheet,
+   * scrolling on moves the list. `components/panel.ts` does the rest.
+   */
+  .main:not(.reading):not(:has(> .map > [role='status'])) {
+    position: relative;
+    .map {
+      position: absolute;
+      inset: 0 0 auto;
+    }
+    .panel {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      border-radius: 0;
+      background: none;
+      /* The map behind the gap gets the touches. */
+      pointer-events: none;
+      overscroll-behavior-y: none;
+      overflow-anchor: none;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: none;
+    }
+    .gap {
+      display: block;
+      height: calc(42dvh - 16px);
+      scroll-snap-align: start;
+    }
+    .sheet {
+      min-height: 100%;
+      border-radius: 16px 16px 0 0;
+      background: var(--bg);
+      pointer-events: auto;
+      scroll-snap-align: start;
+      /* A flick stops here, between the map and the list. */
+      scroll-snap-stop: always;
+      transition: border-radius 0.15s var(--ease);
+    }
+    .sheet[data-full] {
+      border-radius: 0;
+    }
+    .bar {
+      display: block;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      height: 16px;
+      border-radius: inherit;
+      background: var(--bg);
+    }
+    /* A step of a mouse wheel is shorter than the way to the next stop: it would always go back. */
+    @media (pointer: fine) {
+      .panel {
+        scroll-snap-type: none;
+      }
+    }
+    /* Focus must not end under the bar. */
+    .page :is(a, button, input, textarea) {
+      scroll-margin-top: 24px;
+    }
+  }
+  /* Larger to touch than to look at */
+  .handle {
+    position: absolute;
+    top: 0;
+    left: calc(50% - 32px);
+    width: 64px;
+    height: 44px;
+  }
+  .handle::before {
+    content: '';
+    position: absolute;
+    top: 7px;
+    left: 14px;
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ink3);
+  }
+  .handle:focus-visible {
+    outline-offset: -2px;
   }
 }
 /* The name stays at any width; what is less important makes room for it. */

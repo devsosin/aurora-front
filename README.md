@@ -94,6 +94,7 @@ scripts/verify.sh           # 병합 전: 전체 테스트와 build 까지
 
 - 지도는 MapLibre GL 과 [OpenFreeMap](https://openfreemap.org) 입니다. 출처 표시를 지우지 마세요. Google Maps 는 비용 때문에 쓰지 않습니다.
 - 지도는 첫 목록을 받은 뒤에 불러옵니다(`src/app/useAfterList.ts`). WebGL 이 없거나 지도 파일을 못 받으면 지도 자리에 안내를 보여 주고 나머지는 그대로 동작합니다.
+- 폭 900px 미만에서는 목록이 지도 위로 올라오는 sheet 입니다. 높이는 반과 전체 두 가지이고, 손잡이나 목록을 밀어 바꿉니다. 따로 터치를 처리하지 않고 scroll 하나로 움직입니다: panel 맨 앞에 지도가 보이는 빈칸이 있고, 그만큼 스크롤하면 전체 높이가 됩니다(CSS scroll snap). 화면을 옮겨도 높이와 목록 위치를 지키는 일은 `src/components/panel.ts` 가 합니다. 지도가 없는 화면에는 sheet 도 없습니다.
 - 첫 화면은 도시 안의 장소에 맞춥니다. 멀리 떨어진 몇 곳(파리의 베르사유, 디즈니랜드)은 지도에 그대로 있지만 화면 밖에서 시작합니다. 기준은 `src/features/map/pins.ts` 의 `inFirstView` 에 있습니다.
 - 사진은 `public/photos/<장소 ID>.webp`(800×600 을 덮는 크기, 장소 화면)와 `public/photos/small/<장소 ID>.webp`(짧은 변 240px, 목록과 핀)입니다.
 - Wikimedia Commons 와 Flickr 의 CC0, public domain, CC BY, CC BY-SA 사진만 씁니다. 블로그, 네이버, Google, 공식 사이트, AI 사진은 쓰지 않습니다. 맞는 사진이 없으면 아이콘을 둡니다. 틀린 사진은 없는 것보다 나쁩니다.
