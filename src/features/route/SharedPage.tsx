@@ -1,11 +1,11 @@
 import { Link, useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useMemo, useState } from 'react';
+import { use, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, dialogActions } from '../../components/Dialog';
 import { PlaceRow } from '../../components/PlaceRow';
 import { colorVar, dayColor } from '../../components/dayColor';
 import { useShowOnMap } from '../../components/mapStage';
-import { usePanelPage } from '../../components/panel';
+import { PanelContext, usePanelPage } from '../../components/panel';
 import { importRoute } from '../../components/routeActions';
 import { hasRouteCard } from '../../components/screen';
 import { Button, LoadError, LoadingRows, Notice, primaryButton } from '../../components/ui';
@@ -183,6 +183,9 @@ const hasAll = (own: Trip, { days, notes, date }: Shared) =>
 
 function ImportBar({ city, shared, missing }: { city: string; shared: Shared; missing: number }) {
   const navigate = useNavigate();
+  const panel = use(PanelContext);
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => (bar.current ? panel.keep(bar.current) : undefined), [panel]);
   const own = useTrip(city);
   const [isAsking, setIsAsking] = useState(false);
   const noteCount = Object.keys(own.notes).length;
@@ -198,7 +201,7 @@ function ImportBar({ city, shared, missing }: { city: string; shared: Shared; mi
   };
 
   return (
-    <div className={styles.bar}>
+    <div ref={bar} className={styles.bar}>
       {hasAll(own, shared) ? (
         <Button primary onClick={openRoute}>
           내 일정에서 보기

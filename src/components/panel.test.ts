@@ -2,61 +2,55 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPanel } from './panel';
 
 const VIEW = 300;
-const GAP = 700;
-const MIDDLE = GAP - VIEW;
 const SCREEN = 800;
-const BAR = 16;
+const STRIP = 100;
+/** How far down the sheet is at each height */
+const DOWN = { low: SCREEN - STRIP, middle: VIEW, high: 0 };
 
 /** The parts of the panel with the sizes of a phone. jsdom has no layout. */
-function setUp(pageHeight = 5000) {
-  const sizes = { gap: GAP, view: VIEW, page: pageHeight };
+function setUp() {
+  const sizes = { screen: SCREEN, view: VIEW };
   document.body.innerHTML =
-    '<main><div><div></div><div></div></div><section><div><p></p><button></button></div><div><h1 tabindex="-1">곳</h1><input type="search" /></div></section></main>';
-  const [scroller, gap, view, bar, page] = [
-    'main',
-    'main > div',
-    'main > div > div + div',
-    'section > div',
-    'section > div + div',
-  ].map((selector) => document.querySelector<HTMLElement>(selector));
-  if (!scroller || !gap || !view || !bar || !page) throw new Error('A part is missing');
-  Object.defineProperty(scroller, 'clientHeight', { get: () => SCREEN });
-  Object.defineProperty(gap, 'offsetHeight', { get: () => sizes.gap });
+    '<main><div><p></p><i></i><button></button></div><div><h1 tabindex="-1">곳</h1><input type="search" /></div></main>';
+  const [scroller, bar, strip, view, page] = ['main', 'main > div', 'p', 'i', 'div + div'].map(
+    (selector) => document.querySelector<HTMLElement>(selector),
+  );
+  if (!scroller || !bar || !strip || !view || !page) throw new Error('A part is missing');
+  Object.defineProperty(scroller, 'clientHeight', { get: () => sizes.screen });
+  Object.defineProperty(strip, 'offsetHeight', { get: () => STRIP });
   Object.defineProperty(view, 'offsetHeight', { get: () => sizes.view });
-  Object.defineProperty(bar, 'offsetHeight', { get: () => BAR });
-  Object.defineProperty(page, 'offsetHeight', { get: () => sizes.page });
-  const scroll = (top: number) => {
-    scroller.scrollTop = top;
-    scroller.dispatchEvent(new Event('scroll'));
-  };
-  vi.spyOn(scroller, 'scrollTo').mockImplementation((to?: ScrollToOptions | number) => {
-    if (typeof to === 'object') scroll(to.top ?? 0);
-  });
   const onRest = vi.fn();
   const panel = createPanel(onRest);
-  const detach = panel.attach(scroller);
+  panel.attach(scroller);
   panel.open('list', true);
-  /** What the user sees: the height of the sheet, and how far the page is scrolled in it */
-  const seen = () => {
-    const cut = -Number.parseFloat(page.style.marginTop || '0') || 0;
-    const at = { 0: 'low', [sizes.gap - sizes.view]: 'middle' }[scroller.scrollTop];
-    return {
-      sheet: scroller.scrollTop >= sizes.gap ? 'high' : (at ?? 'between'),
-      top: cut + Math.max(0, scroller.scrollTop - sizes.gap),
-    };
+  /** How far down the sheet is, or is going */
+  const down = () => Number(/translateY\((.*)px\)/.exec(scroller.style.transform)?.[1]);
+  const isSmooth = () => scroller.style.transition.startsWith('transform');
+  const rest = () => vi.advanceTimersByTime(250);
+  const touch = (on: HTMLElement, type: string, at?: { x?: number; y: number }, time = 0) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'timeStamp', { value: time });
+    const touches = at ? [{ clientX: at.x ?? 100, clientY: at.y }] : [];
+    Object.assign(event, { touches });
+    on.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  /** A finger that goes through these points, 100 ms apart, or 10 for a flick */
+  const drag = (on: HTMLElement, ys: number[], isFlick = false) => {
+    const pace = isFlick ? 10 : 100;
+    ys.forEach((y, i) => touch(on, i === 0 ? 'touchstart' : 'touchmove', { y }, i * pace));
+    touch(on, 'touchend', undefined, (ys.length - 1) * pace + (isFlick ? 5 : 100));
+  };
+  const goTo = (height: 'low' | 'high') => {
+    if (height === 'high') panel.toggle();
+    else drag(page, [100, 110, 600]);
+    rest();
   };
   const go = (to: string, restores: boolean) => {
     panel.leave('list');
     panel.open(to, restores);
   };
-  const touch = (on: HTMLElement, type: string, y?: number, time = 0) => {
-    const event = new Event(type, { bubbles: true });
-    Object.defineProperty(event, 'timeStamp', { value: time });
-    Object.assign(event, { touches: y === undefined ? [] : [{ clientY: y }] });
-    on.dispatchEvent(event);
-  };
-  const rest = () => vi.advanceTimersByTime(200);
-  return { panel, scroller, bar, page, sizes, scroll, seen, go, touch, rest, onRest, detach };
+  return { panel, scroller, bar, page, sizes, down, isSmooth, touch, drag, goTo, go, rest, onRest };
 }
 
 let resized: () => void = () => undefined;
@@ -73,6 +67,15 @@ beforeEach(() => {
       disconnect() {}
     },
   );
+  vi.stubGlobal(
+    'DOMMatrixReadOnly',
+    class {
+      m42: number;
+      constructor(transform: string) {
+        this.m42 = Number(/translateY\((.*)px\)/.exec(transform)?.[1]);
+      }
+    },
+  );
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -80,160 +83,188 @@ afterEach(() => {
 });
 
 it('starts at middle height, and goes on with the handle', () => {
-  const { panel, scroll, seen, rest, onRest } = setUp();
-  expect(seen()).toEqual({ sheet: 'middle', top: 0 });
+  const { panel, goTo, down, isSmooth, rest, onRest } = setUp();
+  expect(down()).toBe(DOWN.middle);
   panel.toggle();
-  expect(seen()).toEqual({ sheet: 'high', top: 0 });
+  expect(down()).toBe(DOWN.high);
+  expect(isSmooth()).toBe(true);
   expect(onRest).not.toHaveBeenCalled();
   rest();
   expect(onRest).toHaveBeenLastCalledWith('high');
   panel.toggle();
   rest();
-  expect(seen()).toEqual({ sheet: 'middle', top: 0 });
-  scroll(0);
-  rest();
+  expect(down()).toBe(DOWN.middle);
+  goTo('low');
   expect(onRest).toHaveBeenLastCalledWith('low');
   panel.toggle();
   rest();
-  expect(seen()).toEqual({ sheet: 'middle', top: 0 });
   expect(onRest).toHaveBeenLastCalledWith('middle');
 });
 
-it('lets nothing but the handle be reached in a low sheet', () => {
-  const { page, scroll, rest } = setUp();
-  document.querySelector('h1')?.focus();
-  scroll(0);
-  rest();
-  expect(page).toHaveAttribute('inert');
-  expect(document.querySelector('button')).toHaveFocus();
-  scroll(MIDDLE);
-  rest();
-  expect(page).not.toHaveAttribute('inert');
+it('follows the finger, and moves on in the moment it is lifted', () => {
+  const { page, down, isSmooth, touch } = setUp();
+  touch(page, 'touchstart', { y: 500 });
+  // The browser must not scroll. Nothing moves before the direction is clear.
+  expect(touch(page, 'touchmove', { y: 502 }, 10)).toBe(false);
+  expect(touch(page, 'touchmove', { y: 510 }, 100)).toBe(true);
+  expect(down()).toBe(DOWN.middle);
+  touch(page, 'touchmove', { y: 550 }, 200);
+  expect(down()).toBe(DOWN.middle + 40);
+  expect(isSmooth()).toBe(false);
+  touch(page, 'touchmove', { y: 450 }, 300);
+  expect(down()).toBe(DOWN.middle - 60);
+  touch(page, 'touchend', undefined, 400);
+  expect(down()).toBe(DOWN.middle);
+  expect(isSmooth()).toBe(true);
 });
 
 it.each([
-  ['up', 'middle', MIDDLE, 460, GAP + 400, 'high'],
-  ['up, short', 'middle', MIDDLE, 460, MIDDLE + 40, 'high'],
-  ['down', 'high', GAP, 540, 0, 'middle'],
-])('ends a flick %s from %s one height further', (_, __, from, to, thrown, sheet) => {
-  const { page, scroll, touch, rest, seen } = setUp();
-  scroll(from);
-  rest();
-  touch(page, 'touchstart', 500, 0);
-  touch(page, 'touchmove', to, 40);
-  scroll(from + 500 - to);
-  touch(page, 'touchend', undefined, 41);
-  scroll(thrown);
-  rest();
-  rest();
-  expect(seen()).toEqual({ sheet, top: 0 });
+  ['a flick up', [500, 490, 470], true, DOWN.high],
+  ['a flick down', [500, 510, 530], true, DOWN.low],
+  ['a short drag up', [500, 490, 400], false, DOWN.middle],
+  ['a long drag up', [500, 490, 300], false, DOWN.high],
+  ['a long drag down', [500, 510, 760], false, DOWN.low],
+])('ends %s from the middle at the right height', (_, ys, isFlick, end) => {
+  const { page, drag, down } = setUp();
+  drag(page, ys, isFlick);
+  expect(down()).toBe(end);
+});
+
+it('scrolls the page with what the finger has left above the upper end', () => {
+  const { page, scroller, down, touch } = setUp();
+  touch(page, 'touchstart', { y: 700 });
+  touch(page, 'touchmove', { y: 690 }, 100);
+  touch(page, 'touchmove', { y: 340 }, 200);
+  expect([down(), scroller.scrollTop]).toEqual([0, 50]);
+  touch(page, 'touchmove', { y: 440 }, 300);
+  expect([down(), scroller.scrollTop]).toEqual([50, 0]);
+});
+
+it('leaves a high page to the browser, but for a pull at its start', () => {
+  const { page, scroller, goTo, down, touch } = setUp();
+  goTo('high');
+  expect(scroller.style.overflowY).toBe('');
+  scroller.scrollTop = 400;
+  touch(page, 'touchstart', { y: 300 });
+  expect(touch(page, 'touchmove', { y: 330 }, 10)).toBe(false);
+  expect(down()).toBe(DOWN.high);
+  // The browser has scrolled it to its start, and the finger goes on.
+  scroller.scrollTop = 0;
+  touch(page, 'touchmove', { y: 700 }, 200);
+  touch(page, 'touchmove', { y: 720 }, 300);
+  expect(down()).toBe(390);
+});
+
+it('leaves a row that is swept sideways to the browser', () => {
+  const { page, down, touch } = setUp();
+  touch(page, 'touchstart', { x: 300, y: 500 });
+  expect(touch(page, 'touchmove', { x: 280, y: 505 }, 10)).toBe(false);
+  touch(page, 'touchmove', { x: 200, y: 560 }, 20);
+  touch(page, 'touchend', undefined, 25);
+  expect(down()).toBe(DOWN.middle);
+});
+
+it('is caught by a finger on its way', () => {
+  const { panel, page, scroller, down, isSmooth, touch } = setUp();
+  panel.toggle();
+  scroller.style.transform = 'translateY(120px)'; // Where it is seen by now
+  touch(page, 'touchstart', { y: 400 });
+  expect(down()).toBe(120);
+  expect(isSmooth()).toBe(false);
+  touch(page, 'touchmove', { y: 410 }, 100);
+  touch(page, 'touchmove', { y: 430 }, 200);
+  expect(down()).toBe(140);
+  touch(page, 'touchend', undefined, 400);
+  expect(down()).toBe(DOWN.high);
+});
+
+it('jumps where less motion is wanted', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const { panel, down, isSmooth, onRest } = setUp();
+  panel.toggle();
+  expect(down()).toBe(DOWN.high);
+  expect(isSmooth()).toBe(false);
+  expect(onRest).toHaveBeenLastCalledWith('high');
+});
+
+it('lets nothing but the handle be reached in a low sheet', () => {
+  const { panel, page, goTo } = setUp();
+  document.querySelector('h1')?.focus();
+  goTo('low');
+  expect(page).toHaveAttribute('inert');
+  expect(document.querySelector('button')).toHaveFocus();
+  panel.toggle();
+  expect(page).not.toHaveAttribute('inert');
 });
 
 it('opens a place that was asked for at middle height, and goes back to the low sheet', () => {
-  const { panel, scroll, seen, go, rest } = setUp();
-  scroll(0);
-  rest();
+  const { panel, goTo, go, rest, down } = setUp();
+  goTo('low');
   go('place', false);
   rest();
-  expect(seen()).toEqual({ sheet: 'middle', top: 0 });
+  expect(down()).toBe(DOWN.middle);
   panel.leave('place');
   panel.travel(true);
   panel.open('list', true);
   rest();
-  expect(seen()).toEqual({ sheet: 'low', top: 0 });
+  expect(down()).toBe(DOWN.low);
 });
 
-it('says how much of the map is covered once it is seen again', () => {
-  const { panel, scroll, rest } = setUp();
-  expect(panel.covered()).toBe(SCREEN - VIEW);
-  scroll(GAP);
-  rest();
-  expect(panel.covered()).toBe(SCREEN - VIEW);
-  scroll(0);
-  rest();
-  expect(panel.covered()).toBe(SCREEN - GAP);
-});
-
-it('keeps the place in the list when the handle takes the sheet down and up', () => {
-  const { panel, scroll, scroller, page, seen, rest } = setUp();
-  scroll(GAP + 1200);
-  rest();
-  panel.toggle();
-  rest();
-  expect(seen()).toEqual({ sheet: 'middle', top: 1200 });
-  panel.toggle();
-  expect(seen()).toEqual({ sheet: 'high', top: 1200 });
-  rest();
-  // At rest it is an ordinary scrolled list again, up to its top.
-  expect(page.style.marginTop).toBe('');
-  expect(scroller.scrollTop).toBe(GAP + 1200);
-});
-
-it('changes nothing under a finger that is still down', () => {
-  const { bar, page, scroll, seen, touch, rest } = setUp();
-  scroll(GAP + 1200);
-  rest();
-  touch(bar, 'touchstart', 60);
-  expect(seen()).toEqual({ sheet: 'high', top: 1200 });
-  expect(page.style.marginTop).toBe('-1200px');
-  rest();
-  expect(page.style.marginTop).toBe('-1200px');
-  touch(bar, 'touchend');
-  rest();
-  expect(page.style.marginTop).toBe('');
-  expect(seen()).toEqual({ sheet: 'high', top: 1200 });
-});
-
-it('keeps the height between pages, and the place in the list', () => {
-  const { panel, scroll, seen, go, rest } = setUp();
-  scroll(GAP + 900);
+it('keeps the height between pages, and the place in the list at any height', () => {
+  const { panel, scroller, goTo, go, rest, down } = setUp();
+  goTo('high');
+  scroller.scrollTop = 900;
   go('place', false);
-  expect(seen()).toEqual({ sheet: 'high', top: 0 });
+  expect([down(), scroller.scrollTop]).toEqual([DOWN.high, 0]);
   expect(document.querySelector('h1')).toHaveFocus();
   panel.toggle();
   rest();
   panel.open('list', true);
-  expect(seen()).toEqual({ sheet: 'middle', top: 900 });
+  expect([down(), scroller.scrollTop]).toEqual([DOWN.middle, 900]);
 });
 
-it('keeps the height over a page without a map, and when the phone is turned', () => {
-  const { panel, scroller, scroll, sizes, seen, go, onRest } = setUp();
-  scroll(GAP + 900);
-  sizes.gap = sizes.view = 0;
-  go('check', false);
+it('goes from height to height with a wheel, once for each turn, and with keys', () => {
+  const { scroller, down, rest } = setUp();
+  const wheel = (deltaY: number, time: number) => {
+    const event = new WheelEvent('wheel', { deltaY });
+    Object.defineProperty(event, 'timeStamp', { value: time });
+    scroller.dispatchEvent(event);
+  };
+  wheel(-20, 1000);
+  wheel(-20, 1050);
+  expect(down()).toBe(DOWN.low);
+  wheel(20, 2000);
+  expect(down()).toBe(DOWN.middle);
+  rest();
+  scroller.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+  expect(down()).toBe(DOWN.high);
+});
+
+it('says how much of the map is covered once it is seen again', () => {
+  const { panel, goTo } = setUp();
+  expect(panel.covered()).toBe(SCREEN - VIEW);
+  goTo('high');
+  expect(panel.covered()).toBe(SCREEN - VIEW);
+  panel.toggle();
+  goTo('low');
+  expect(panel.covered()).toBe(STRIP);
+});
+
+it('keeps the height when the phone is turned, and is no sheet without a map', () => {
+  const { panel, scroller, sizes, goTo, down, rest, onRest } = setUp();
+  goTo('high');
+  sizes.view = 0;
   resized();
-  expect(scroller.scrollTop).toBe(0);
+  expect(scroller.style.transform).toBe('');
   expect(onRest).toHaveBeenLastCalledWith(null);
-  sizes.gap = 350;
+  panel.toggle();
+  rest();
+  expect(scroller.style.transform).toBe('');
   sizes.view = 150;
-  panel.open('list', true);
+  sizes.screen = 400;
   resized();
-  expect(seen()).toEqual({ sheet: 'high', top: 900 });
+  expect(down()).toBe(0);
   expect(onRest).toHaveBeenLastCalledWith('high');
-});
-
-it('leaves no empty sheet when the page becomes shorter at middle height', () => {
-  const { panel, scroll, sizes, seen, rest } = setUp();
-  scroll(GAP + 3000);
   panel.toggle();
-  rest();
-  sizes.page = 1000;
-  resized();
-  expect(seen()).toEqual({ sheet: 'middle', top: 1000 - (SCREEN - VIEW - BAR) });
-});
-
-it('is no sheet without a gap', () => {
-  const { panel, scroller, sizes, scroll, seen, onRest, rest } = setUp();
-  sizes.gap = sizes.view = 0;
-  resized();
-  scroll(400);
-  panel.toggle();
-  rest();
-  expect(scroller.scrollTop).toBe(400);
-  expect(onRest).toHaveBeenLastCalledWith(null);
-  // The window becomes narrow: the sheet comes in at middle height, with the page where it was.
-  sizes.gap = GAP;
-  sizes.view = VIEW;
-  resized();
-  expect(seen()).toEqual({ sheet: 'middle', top: 400 });
+  expect(down()).toBe(150);
 });

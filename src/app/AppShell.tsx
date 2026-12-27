@@ -133,26 +133,26 @@ export function AppShell(): ReactNode {
           </Link>
         </header>
         <div className={page === 'check' ? `${styles.main} ${styles.reading}` : styles.main}>
-          <main ref={attachPanel} className={styles.panel} tabIndex={-1}>
-            <div className={styles.gap}>
-              <div />
-              <div />
+          <main
+            ref={attachPanel}
+            className={styles.panel}
+            data-height={height ?? undefined}
+            tabIndex={-1}
+          >
+            <div className={styles.bar}>
+              <p className={styles.strip} data-title={line.title} data-note={line.note} />
+              <div className={styles.view} />
+              <button
+                type="button"
+                className={styles.handle}
+                aria-label={HANDLE_LABEL[height ?? 'middle']}
+                onClick={panel.toggle}
+              />
             </div>
-            <div className={styles.sheet} data-height={height ?? undefined}>
-              <div className={styles.bar}>
-                <p className={styles.strip} data-title={line.title} data-note={line.note} />
-                <button
-                  type="button"
-                  className={styles.handle}
-                  aria-label={HANDLE_LABEL[height ?? 'middle']}
-                  onClick={panel.toggle}
-                />
-              </div>
-              <div className={styles.page}>
-                <PanelContext value={panel}>
-                  <Outlet />
-                </PanelContext>
-              </div>
+            <div className={styles.page}>
+              <PanelContext value={panel}>
+                <Outlet />
+              </PanelContext>
             </div>
           </main>
           <div className={styles.map} inert={height === 'high'}>

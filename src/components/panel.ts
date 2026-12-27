@@ -1,19 +1,23 @@
 import { createContext, use, useLayoutEffect } from 'react';
 import type { PanelHeight, Stops } from './panelStops';
-import { FLICK, nearest, settle, stopsOf } from './panelStops';
+import { next, nearest, settle, stopsOf } from './panelStops';
 import { isMotionReduced, isTouch } from './screen';
 
-/** So long after the last movement the panel rests. Not `scrollend`: older Safari has none. */
-const REST_MS = 120;
-/** After so many of them the sheet goes where it should be without a movement. */
-const MOST_WAITS = 5;
+/** From any height to any other: fast at the start, a short end, and no bounce. */
+const MOVE_MS = 190;
+/** The movement starts so far in: its first frame would show the sheet where it was. */
+const HEAD_START_MS = 16;
+const EASE = 'cubic-bezier(0.25, 0.75, 0.4, 1)';
+/** The direction of a finger is clear after so many pixels. */
+const SLOP = 4;
 /** A finger that stood still for so long before it was lifted did not flick. */
 const HOLD_MS = 80;
-/** A flick goes on outside of the page's thread: so long it finds nothing to scroll, then it is over. */
-const HALT_MS = 80;
+/** So close to the top the sheet counts as there: the next touch already scrolls its page. */
+const ALMOST = 12;
+/** Movements of a wheel that follow each other this closely are one. */
+const WHEEL_MS = 200;
 /** The strip of the low sheet comes in over this last part of the way down. */
 const STRIP_FADE = 96;
-const SMOOTH = '0.3s cubic-bezier(0.22, 1, 0.36, 1)';
 
 /** One line on the page, for the strip that is left of a low sheet */
 export interface PanelLine {
@@ -25,42 +29,58 @@ export interface PanelLine {
 /** The parts of the panel, in the order of `AppShell` */
 interface Parts {
   scroller: HTMLElement;
-  gap: HTMLElement;
-  /** The part of the gap that shows the map at middle height */
-  view: HTMLElement;
-  sheet: HTMLElement;
   bar: HTMLElement;
   /** What is left of the sheet when it is low */
   strip: HTMLElement;
+  /** Not seen: as high as the map above a sheet at middle height */
+  view: HTMLElement;
   handle: HTMLElement;
   page: HTMLElement;
 }
 
 function partsOf(scroller: HTMLElement): Parts {
-  const [gap, sheet] = scroller.children;
-  const view = gap?.children[1];
-  const [bar, page] = sheet?.children ?? [];
-  const [strip, handle] = bar?.children ?? [];
+  const [bar, page] = scroller.children;
+  const [strip, view, handle] = bar?.children ?? [];
   if (
-    !(gap instanceof HTMLElement && view instanceof HTMLElement) ||
-    !(sheet instanceof HTMLElement && bar instanceof HTMLElement && page instanceof HTMLElement) ||
-    !(strip instanceof HTMLElement && handle instanceof HTMLElement)
+    !(bar instanceof HTMLElement && page instanceof HTMLElement) ||
+    !(strip instanceof HTMLElement && view instanceof HTMLElement) ||
+    !(handle instanceof HTMLElement)
   ) {
     throw new Error('The panel lacks a part');
   }
-  return { scroller, gap, view, sheet, bar, strip, handle, page };
+  return { scroller, bar, strip, view, handle, page };
+}
+
+const measure = ({ scroller, strip, view }: Parts): Stops =>
+  view.offsetHeight
+    ? stopsOf(scroller.clientHeight - strip.offsetHeight, view.offsetHeight)
+    : stopsOf(0, 0);
+
+/** One finger on the panel */
+interface Touch {
+  x: number;
+  y: number;
+  /** Where the sheet and its page were when the finger took them */
+  up: number;
+  top: number;
+  /** Where the page is now */
+  scrolled: number;
+  /** The height it started from */
+  from: number;
+  /** What follows it: nothing yet, the sheet, or what the browser scrolls: the page, or a row in it */
+  moves: 'nothing' | 'sheet' | 'page' | 'row';
+  isOnBar: boolean;
+  /** Its last movements */
+  trail: { y: number; time: number }[];
 }
 
 /**
  * The panel scrolls instead of the window: where its pages were, and which one was last.
  *
- * On a phone it is also a sheet over the map. The same scroller then starts with a gap: at 0 the
- * sheet is low, a part of the way through the gap it is at middle height, once the gap is scrolled
- * away it is high, and beyond that its page scrolls. The browser does all of the moving, so one
- * touch goes from the sheet to the page and back.
- *
- * A page that was scrolled when the sheet went down keeps its place by `cut`: so much of its top is
- * cut off until the sheet is high again and rests.
+ * On a phone it is also a sheet over the map, which rests at three heights. It is as tall as the
+ * whole area and moves down with `transform`, so that its page is never laid out again. Below the
+ * upper end the finger moves it here and not by scrolling: the browser would add its own momentum
+ * and take its own time. At the upper end the page scrolls as any other.
  */
 export function createPanel(
   onRest: (height: PanelHeight | null) => void = () => undefined,
@@ -73,305 +93,299 @@ export function createPanel(
   let parts: Parts | null = null;
   let last: string | null = null;
   let isBack = false;
-  /** Where the sheet is, or where it is going when it moves by itself */
+  /** Where the sheet is, or where it is going */
   let height: PanelHeight = 'middle';
+  /** `high` is 0 where the panel is no sheet. */
+  let stops: Stops = stopsOf(0, 0);
+  /** How far the sheet is raised from low */
+  let up = 0;
   let isMoving = false;
-  /** So often it was not there yet when it should have come to rest */
-  let waits = 0;
-  let cut = 0;
-  /** Without a gap the panel is no sheet. */
-  let stops: Stops = { low: 0, middle: 0, high: 0 };
-  let seenTop = 0;
-  /** The height the sheet started from */
-  let restedAt = 0;
-  let isTouched = false;
-  /** Where a flick has to end */
-  let goal: { height: PanelHeight; top: number } | null = null;
+  let touch: Touch | null = null;
   let restTimer: ReturnType<typeof setTimeout> | undefined;
-  let haltTimer: ReturnType<typeof setTimeout> | undefined;
   /** Of the map: moves with the sheet, so that it is not covered. */
   let rider: HTMLElement | null = null;
+  /** Of the page: sticks to its lower end, which is out of sight below the upper height. */
+  let footer: HTMLElement | null = null;
 
-  const measure = ({ gap, view }: Parts) => stopsOf(gap.offsetHeight, view.offsetHeight);
+  const isSheet = () => stops.high > 0;
 
-  /** How far the page is scrolled */
-  const pageTop = ({ scroller }: Parts) => cut + Math.max(0, scroller.scrollTop - stops.high);
-
-  const cutPage = ({ page }: Parts, top: number, isSmooth = false) => {
-    if (isSmooth) {
-      page.style.clipPath = `inset(${cut}px 0 0)`;
-      page.getBoundingClientRect(); // Starts the transition from here.
+  /** Puts the sheet there, and what goes with it. */
+  const place = (panel: Parts, to: number, isSmooth = false) => {
+    const { scroller, strip } = panel;
+    up = to;
+    const down = stops.high - to;
+    const move = (element: HTMLElement, property: 'transform' | 'opacity', value: string) => {
+      element.style.transition = isSmooth
+        ? `${property} ${MOVE_MS}ms ${EASE} -${HEAD_START_MS}ms`
+        : 'none';
+      element.style[property] = value;
+    };
+    move(scroller, 'transform', isSheet() ? `translateY(${down}px)` : '');
+    const shown = isSheet() ? Math.max(0, 1 - to / STRIP_FADE) : 0;
+    if (shown || !isSmooth) strip.style.visibility = shown ? '' : 'hidden';
+    move(strip, 'opacity', String(shown));
+    if (rider) {
+      move(rider, 'transform', isSheet() ? `translateY(${-Math.min(to, stops.middle)}px)` : '');
     }
-    cut = top;
-    page.style.transition = isSmooth ? `margin-top ${SMOOTH}, clip-path ${SMOOTH}` : '';
-    page.style.marginTop = top ? `${-top}px` : '';
-    page.style.clipPath = top || isSmooth ? `inset(${top}px 0 0)` : '';
+    if (footer) {
+      const end = footer.offsetTop + footer.offsetHeight - scroller.scrollTop;
+      const hidden = Math.min(down, stops.high - stops.middle) - (scroller.clientHeight - end);
+      move(footer, 'transform', hidden > 0 ? `translateY(${-hidden}px)` : '');
+    }
   };
 
-  /** The most that can be cut off at middle height without an empty end */
-  const maxCut = ({ scroller, view, bar, page }: Parts) =>
-    Math.max(0, page.offsetHeight - (scroller.clientHeight - view.offsetHeight - bar.offsetHeight));
-
-  /** What moves with the sheet but is not in it: only `transform` and `opacity`. */
-  const follow = ({ scroller, strip }: Parts) => {
-    const top = scroller.scrollTop;
-    const shown = stops.high ? Math.max(0, 1 - top / STRIP_FADE) : 0;
-    strip.style.opacity = String(shown);
-    strip.style.visibility = shown ? '' : 'hidden';
-    if (rider) rider.style.transform = `translateY(${-Math.min(top, stops.middle)}px)`;
+  /** Stops the sheet where it is seen. */
+  const hold = (panel: Parts) => {
+    if (!isMoving) return;
+    clearTimeout(restTimer);
+    isMoving = false;
+    const { transform } = getComputedStyle(panel.scroller);
+    const seen = transform && transform !== 'none' ? new DOMMatrixReadOnly(transform).m42 : 0;
+    place(panel, Math.min(stops.high, Math.max(0, stops.high - seen)));
   };
 
-  /** In a low sheet nothing can be reached but the handle. */
-  const lock = ({ page, handle }: Parts) => {
-    const isLow = stops.high > 0 && height === 'low';
+  /** Only a high sheet scrolls. In a low one nothing can be reached but the handle. */
+  const lock = ({ scroller, page, handle }: Parts) => {
+    const isLow = isSheet() && height === 'low';
+    scroller.style.overflowY = isSheet() && height !== 'high' ? 'hidden' : '';
     if (isLow && page.contains(document.activeElement)) handle.focus({ preventScroll: true });
-    page.toggleAttribute('inert', isLow);
-  };
-
-  /** Scrolls the page, and leaves the sheet at its height. */
-  const scrollPage = (panel: Parts, top: number, behavior?: ScrollBehavior) => {
-    seenTop = top;
-    if (stops.high && height !== 'high') {
-      cutPage(panel, Math.min(top, maxCut(panel)), behavior === 'smooth');
-      if (!isMoving) panel.scroller.scrollTo({ top: stops[height] });
-    } else {
-      if (cut) cutPage(panel, 0);
-      panel.scroller.scrollTo({ top: stops.high + top, ...(behavior && { behavior }) });
-    }
-  };
-
-  /** The page stays as it is, but from here on the sheet can go down without scrolling it back. */
-  const holdPage = (panel: Parts) => {
-    if (!stops.high || panel.scroller.scrollTop <= stops.high) return;
-    cutPage(panel, pageTop(panel));
-    panel.scroller.scrollTo({ top: stops.high });
-  };
-
-  const stopHalt = ({ scroller }: Parts) => {
-    clearTimeout(haltTimer);
-    scroller.style.overflowY = '';
-  };
-
-  const moveSheet = (panel: Parts, to: PanelHeight) => {
-    if (to !== 'high') holdPage(panel);
-    height = to;
-    goal = null;
-    stopHalt(panel);
-    isMoving = true;
-    waits = 0;
-    lock(panel);
-    panel.scroller.scrollTo({
-      top: stops[to],
-      behavior: isMotionReduced() ? 'auto' : 'smooth',
-    });
-    restSoon();
-  };
-
-  /** Scrolls until this part of the page is at the top. */
-  const show = (panel: Parts, part: HTMLElement) => {
-    const edge = stops.high
-      ? panel.bar.getBoundingClientRect().bottom
-      : panel.scroller.getBoundingClientRect().top;
-    const distance = part.getBoundingClientRect().top - edge;
-    scrollPage(
-      panel,
-      Math.max(0, pageTop(panel) + distance),
-      isMotionReduced() ? 'auto' : 'smooth',
-    );
+    if (page.hasAttribute('inert') !== isLow) page.toggleAttribute('inert', isLow);
   };
 
   const rest = () => {
-    if (!parts || isTouched) return;
-    const top = parts.scroller.scrollTop;
-    if (isMoving && stops.high && Math.abs(top - stops[height]) > 1) {
-      // A slow phone may not even have started to move.
-      waits += 1;
-      if (waits >= MOST_WAITS) parts.scroller.scrollTo({ top: stops[height] });
-      restSoon();
+    if (!parts) return;
+    isMoving = false;
+    if (isSheet()) place(parts, stops[height]);
+    lock(parts);
+    onRest(isSheet() ? height : null);
+  };
+
+  const moveSheet = (panel: Parts, to: PanelHeight) => {
+    clearTimeout(restTimer);
+    height = to;
+    // The page becomes inert at rest: until then that would only delay the movement.
+    if (to !== 'low') lock(panel);
+    if (isMotionReduced()) {
+      rest();
       return;
     }
-    isMoving = false;
-    if (stops.high) {
-      // Scroll snap already did this, except for a mouse: a step of its wheel is short, so any counts.
-      const to =
-        goal?.height ?? settle(stops, restedAt, top, isTouch() ? 0 : Math.sign(top - restedAt));
-      goal = null;
-      if (Math.abs(top - stops[to]) > 1 && top < stops.high) {
-        moveSheet(parts, to);
-        return;
-      }
-      height = to;
-      restedAt = stops[to];
-      if (cut && to === 'high') scrollPage(parts, pageTop(parts));
-    }
-    lock(parts);
-    onRest(stops.high ? height : null);
+    isMoving = true;
+    place(panel, stops[to], true);
+    restTimer = setTimeout(rest, MOVE_MS);
   };
-  const restSoon = () => {
-    clearTimeout(restTimer);
-    restTimer = setTimeout(rest, REST_MS);
+
+  /** One height further in this direction, if there is one */
+  const step = (panel: Parts, direction: number) => {
+    const to = next(height, direction);
+    if (to) moveSheet(panel, to);
+  };
+
+  /** Scrolls until this part of the page is at the top. */
+  const show = ({ scroller, bar }: Parts, part: HTMLElement) => {
+    const edge = isSheet()
+      ? bar.getBoundingClientRect().bottom
+      : scroller.getBoundingClientRect().top;
+    const distance = part.getBoundingClientRect().top - edge;
+    scroller.scrollTo({
+      top: Math.max(0, scroller.scrollTop + distance),
+      behavior: isMotionReduced() ? 'auto' : 'smooth',
+    });
+  };
+
+  const onTouchStart = (panel: Parts, event: TouchEvent) => {
+    const finger = event.touches[0];
+    if (!isSheet() || !finger || !(event.target instanceof Element)) return;
+    if (event.touches.length > 1 || event.target.closest('dialog')) return;
+    if (isMoving) {
+      hold(panel);
+      if (height === 'high' && stops.high - up < ALMOST) rest();
+    }
+    touch = {
+      x: finger.clientX,
+      y: finger.clientY,
+      up,
+      top: panel.scroller.scrollTop,
+      scrolled: panel.scroller.scrollTop,
+      from: stops[nearest(stops, up)],
+      moves: 'nothing',
+      isOnBar: panel.bar.contains(event.target),
+      trail: [{ y: finger.clientY, time: event.timeStamp }],
+    };
+  };
+
+  const take = ({ scroller }: Parts, by: Touch, y: number) => {
+    const top = scroller.scrollTop;
+    Object.assign(by, { moves: 'sheet', y, up, top, scrolled: top });
+  };
+
+  const onTouchMove = (panel: Parts, event: TouchEvent) => {
+    const finger = event.touches[0];
+    if (!touch || !finger || event.touches.length > 1) return;
+    const { scroller } = panel;
+    const { clientX: x, clientY: y } = finger;
+    const lastY = touch.trail.at(-1)?.y ?? y;
+    if (touch.moves === 'nothing') {
+      const [right, down] = [x - touch.x, y - touch.y];
+      if (Math.hypot(right, down) < SLOP) return;
+      const isOwn =
+        touch.isOnBar ||
+        up < stops.high ||
+        (down > 0 && scroller.scrollTop <= 0 && !isInside(event));
+      if (Math.abs(right) > Math.abs(down) && !touch.isOnBar) touch.moves = 'row';
+      else if (isOwn) take(panel, touch, y);
+      else touch.moves = 'page';
+    } else if (
+      // The browser has scrolled the page back to its start, and the finger goes on.
+      touch.moves === 'page' &&
+      up === stops.high &&
+      scroller.scrollTop <= 0 &&
+      y > lastY &&
+      !isInside(event)
+    ) {
+      take(panel, touch, lastY);
+      scroller.style.overflowY = 'hidden';
+    }
+    touch.trail = [
+      ...touch.trail.filter(({ time }) => event.timeStamp - time < HOLD_MS),
+      { y, time: event.timeStamp },
+    ];
+    if (touch.moves !== 'sheet') return;
+    if (event.cancelable) event.preventDefault();
+    const to = touch.up + touch.y - y;
+    // What the finger has left above the upper end scrolls the page, and comes back with it.
+    const top = touch.top + (touch.isOnBar ? 0 : Math.max(0, to - stops.high));
+    if (top !== touch.scrolled) scroller.scrollTop = touch.scrolled = top;
+    place(panel, Math.min(stops.high, Math.max(0, to)));
+  };
+
+  const onTouchEnd = (panel: Parts, event: TouchEvent) => {
+    if (!touch || event.touches.length > 0) return;
+    const { moves, trail, from } = touch;
+    touch = null;
+    // A tap, unless it stopped the sheet on its way
+    if (moves !== 'sheet' && Object.values(stops).includes(up)) return;
+    const [first, end] = [trail[0], trail.at(-1)];
+    const isFlick =
+      event.type === 'touchend' &&
+      moves === 'sheet' &&
+      first &&
+      end &&
+      end.time > first.time &&
+      event.timeStamp - end.time <= HOLD_MS;
+    const speed = isFlick ? (first.y - end.y) / (end.time - first.time) : 0;
+    moveSheet(panel, settle(stops, from, up, speed));
   };
 
   const attach = (scroller: HTMLElement) => {
     const panel = partsOf(scroller);
-    const { gap, sheet, bar, handle, page } = panel;
+    const { view, handle, page } = panel;
     parts = panel;
     stops = measure(panel);
-    if (stops.high) {
-      scroller.scrollTop = stops[height] + (height === 'high' ? seenTop : 0);
-      restedAt = stops[height];
-    }
+    place(panel, stops[height]);
     lock(panel);
-    follow(panel);
     const listeners = new AbortController();
-    const options = { passive: true, signal: listeners.signal };
+    const { signal } = listeners;
+    const passive = { passive: true, signal };
 
     scroller.addEventListener(
-      'scroll',
-      () => {
-        // While the gap changes, the browser scrolls too: that is not the user.
-        if (gap.offsetHeight === stops.high) {
-          const top = scroller.scrollTop;
-          if (goal && (top - goal.top) * Math.sign(goal.top - restedAt) > 1) halt(goal.top);
-          if (stops.high && !isMoving) height = nearest(stops, scroller.scrollTop);
-          seenTop = pageTop(panel);
-          follow(panel);
-        }
-        restSoon();
-      },
-      options,
-    );
-
-    scroller.addEventListener(
-      'wheel',
-      () => {
-        isMoving = false;
-      },
-      options,
-    );
-
-    /** Ends what is left of a flick. */
-    const halt = (top: number) => {
-      scroller.style.overflowY = 'hidden';
-      scroller.scrollTo({ top });
-      clearTimeout(haltTimer);
-      haltTimer = setTimeout(() => {
-        scroller.scrollTo({ top });
-        scroller.style.overflowY = '';
-      }, HALT_MS);
-    };
-    /** The last movements of the finger */
-    let trail: { y: number; time: number }[] = [];
-    const onTouch = (event: TouchEvent) => {
-      isTouched = event.touches.length > 0;
-      const y = event.touches[0]?.clientY;
-      if (event.type === 'touchstart') {
-        isMoving = false;
-        goal = null;
-        // Also when it was caught on its way.
-        if (stops.high) restedAt = stops[nearest(stops, scroller.scrollTop)];
-        trail = [];
-      }
-      if (y !== undefined) {
-        trail = [
-          ...trail.filter(({ time }) => event.timeStamp - time < HOLD_MS),
-          {
-            y,
-            time: event.timeStamp,
-          },
-        ];
-        return;
-      }
-      const [first, end] = [trail[0], trail.at(-1)];
-      const isHeld = !end || event.timeStamp - end.time > HOLD_MS;
-      const speed =
-        first && !isHeld && end.time > first.time ? (first.y - end.y) / (end.time - first.time) : 0;
-      if (event.type === 'touchend') release(speed);
-      restSoon();
-    };
-    /**
-     * The browser snaps by itself. A very fast flick can jump over a height, or go on into the page,
-     * and a short one may not count for it: `goal` is where the sheet has to end.
-     */
-    const release = (speed: number) => {
-      const top = scroller.scrollTop;
-      if (!stops.high || (restedAt === stops.high && top >= stops.high)) return;
-      const to = settle(stops, restedAt, top, speed);
-      // The finger may have gone on into the page: there it stays.
-      if (Math.abs(speed) >= FLICK)
-        goal = { height: to, top: Math.max(stops[to], to === 'high' ? top : 0) };
-      if (goal && top >= stops.high) halt(goal.top);
-      // Without motion there is no snapping to watch: the sheet is there when the finger is gone.
-      else if (isMotionReduced() && top !== stops[to]) halt(stops[to]);
-    };
-    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) {
-      scroller.addEventListener(type, onTouch, options);
-    }
-    // The bar moves the sheet, also when the page is scrolled.
-    bar.addEventListener(
       'touchstart',
-      () => {
-        holdPage(panel);
+      (event) => {
+        onTouchStart(panel, event);
       },
-      options,
+      passive,
     );
+    // Not passive: where the sheet follows the finger, the browser must not scroll.
+    scroller.addEventListener(
+      'touchmove',
+      (event) => {
+        onTouchMove(panel, event);
+      },
+      { passive: false, signal },
+    );
+    for (const type of ['touchend', 'touchcancel'] as const) {
+      scroller.addEventListener(
+        type,
+        (event) => {
+          onTouchEnd(panel, event);
+        },
+        passive,
+      );
+    }
 
     // A tap anywhere on a low sheet: what is seen of it belongs to a page that cannot be reached.
-    sheet.addEventListener(
+    scroller.addEventListener(
       'click',
       ({ target }) => {
         if (target !== handle) raise();
       },
-      options,
+      passive,
+    );
+
+    // With a mouse or keys the sheet goes from height to height, until its page scrolls.
+    let wheeledAt = -Infinity;
+    scroller.addEventListener(
+      'wheel',
+      ({ deltaY, timeStamp }) => {
+        const isNew = timeStamp - wheeledAt > WHEEL_MS;
+        wheeledAt = timeStamp;
+        if (!isSheet() || !isNew || !deltaY) return;
+        if (height !== 'high' || (deltaY < 0 && scroller.scrollTop <= 0)) step(panel, deltaY);
+      },
+      passive,
+    );
+    scroller.addEventListener(
+      'keydown',
+      ({ key, target }) => {
+        if (!isSheet() || (target instanceof Element && target.closest(OWN_KEYS))) return;
+        const direction = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[key];
+        if (!direction) return;
+        if (height !== 'high' || (direction < 0 && scroller.scrollTop <= 0)) step(panel, direction);
+      },
+      passive,
     );
 
     page.addEventListener(
       'focusin',
       ({ target }) => {
-        if (!(target instanceof HTMLElement) || !stops.high) return;
+        if (!(target instanceof HTMLElement) || !isSheet() || height === 'high') return;
         // The keyboard of a phone covers the sheet below: what is found needs the room.
-        if (height !== 'high' && isTouch() && target.matches('input[type="search"]')) {
-          stopHalt(panel);
-          height = 'high';
+        if (isTouch() && target.matches('input[type="search"]')) {
+          moveSheet(panel, 'high');
           show(panel, target);
-        } else if (
-          cut &&
-          target.matches(':focus-visible') &&
-          target.getBoundingClientRect().top < bar.getBoundingClientRect().bottom
-        ) {
-          show(panel, target);
+          return;
         }
+        // The lower part of the sheet is out of sight.
+        const end = target.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top;
+        const isHidden = end > scroller.clientHeight - (stops.high - stops[height]);
+        if (isHidden && target.matches(':focus-visible')) moveSheet(panel, 'high');
       },
-      options,
+      passive,
     );
 
-    // The phone was turned, the map came or went, or the page became shorter.
+    // The phone was turned, the map came or went, or the page became longer.
     const sizes = new ResizeObserver(() => {
-      const next = measure(panel);
-      if (next.high !== stops.high || next.middle !== stops.middle) {
-        stops = next;
-        isMoving = false;
-        restedAt = stops[height];
-        scrollPage(panel, seenTop);
-        lock(panel);
-        follow(panel);
-        onRest(stops.high ? height : null);
-      } else if (cut > maxCut(panel) && height !== 'high') cutPage(panel, maxCut(panel));
+      const now = measure(panel);
+      if (now.high !== stops.high || now.middle !== stops.middle) {
+        stops = now;
+        touch = null;
+        clearTimeout(restTimer);
+        if (!isSheet()) place(panel, 0);
+        rest();
+      } else if (!isMoving && !touch) place(panel, up);
     });
-    sizes.observe(gap);
-    sizes.observe(page);
+    for (const part of [scroller, view, page]) sizes.observe(part);
 
     return () => {
       parts = null;
+      touch = null;
       clearTimeout(restTimer);
-      stopHalt(panel);
       listeners.abort();
       sizes.disconnect();
     };
   };
 
   const raise = () => {
-    if (parts && stops.high && height === 'low') moveSheet(parts, 'middle');
+    if (parts && isSheet() && height === 'low') moveSheet(parts, 'middle');
   };
 
   return {
@@ -383,10 +397,10 @@ export function createPanel(
      */
     open: (page: string, restores: boolean) => {
       if (parts && last !== null && last !== page) {
-        scrollPage(parts, restores ? (positions.get(page) ?? 0) : 0);
+        parts.scroller.scrollTo({ top: restores ? (positions.get(page) ?? 0) : 0 });
         if (!isBack) raise();
-        else if (stops.high && height === 'middle' && leftLow.has(page)) moveSheet(parts, 'low');
-        const isLow = stops.high > 0 && height === 'low';
+        else if (isSheet() && height === 'middle' && leftLow.has(page)) moveSheet(parts, 'low');
+        const isLow = isSheet() && height === 'low';
         const heading = parts.page.querySelector('h1') ?? parts.scroller;
         (isLow ? parts.handle : heading).focus({ preventScroll: true });
       }
@@ -397,10 +411,8 @@ export function createPanel(
     },
     leave: (page: string) => {
       if (!parts) return;
-      // The next page may already have taken the map away.
-      const isSame = parts.gap.offsetHeight === stops.high;
-      positions.set(page, isSame ? pageTop(parts) : seenTop);
-      if (stops.high && height === 'low') leftLow.add(page);
+      positions.set(page, parts.scroller.scrollTop);
+      if (isSheet() && height === 'low') leftLow.add(page);
       else leftLow.delete(page);
     },
     /** What the browser is about to open: a page one was on before, or one that was asked for */
@@ -409,13 +421,13 @@ export function createPanel(
     },
     /** From low to middle, and between middle and high */
     toggle: () => {
-      if (parts && stops.high) moveSheet(parts, height === 'middle' ? 'high' : 'middle');
+      if (parts && isSheet()) moveSheet(parts, height === 'middle' ? 'high' : 'middle');
     },
     raise,
     say: onLine,
     /** So much of the lower end of the map is covered. A high sheet covers it for now: what counts is the map that comes back. */
     covered: () => {
-      if (!parts || !stops.high) return 0;
+      if (!parts || !isSheet()) return 0;
       return (
         parts.scroller.clientHeight - (stops.high - stops[height === 'low' ? 'low' : 'middle'])
       );
@@ -423,13 +435,28 @@ export function createPanel(
     /** Keeps a part of the map above the sheet. Returns what lets go of it. */
     carry: (element: HTMLElement) => {
       rider = element;
-      if (parts) follow(parts);
+      if (parts) place(parts, up);
       return () => {
         rider = null;
       };
     },
+    /** Keeps the sticky end of a page in sight. Returns what lets go of it. */
+    keep: (element: HTMLElement) => {
+      footer = element;
+      if (parts) place(parts, up);
+      return () => {
+        footer = null;
+      };
+    },
   };
 }
+
+/** What needs the arrow keys for itself */
+const OWN_KEYS = 'input, select, textarea, dialog';
+
+/** In a field that has scrolled text of its own, the finger scrolls that. */
+const isInside = ({ target }: TouchEvent) =>
+  target instanceof HTMLTextAreaElement && target.scrollTop > 0;
 
 export const PanelContext = createContext(createPanel());
 
