@@ -17,11 +17,12 @@ import { MapBare, MapLoading } from '../../components/MapMessage';
 import type { MapPlace, Stage } from '../../components/mapStage';
 import { PanelContext } from '../../components/panel';
 import { hasRouteCard, isMotionReduced, isNarrow } from '../../components/screen';
+import { cityPhoto } from '../../components/cityPhotos';
 import { photoOf } from '../../components/photos';
 import type { PlacePin } from '../../lib/api/types';
 import styles from './MapView.module.css';
 import type { PinLook } from './pins';
-import { inFirstView, pinLabel, pinLooks, sameLooks } from './pins';
+import { cityLooks, inFirstView, pinLabel, pinLooks, sameLooks } from './pins';
 import type { DayLine } from './ribbon';
 import { ribbons } from './ribbon';
 import { ROUTE_SOURCE, TILE_SOURCE, mapStyle } from './style';
@@ -34,22 +35,24 @@ const LIST_ZOOM = 14;
 const LEAD_ZOOM = 16;
 const MOVE_MS = 600;
 /** Marker offsets that put the middle of a pin on its place */
-const OFFSET = { photo: -24, number: -12, dot: -7 };
+const OFFSET = { photo: -24, number: -12, name: -14, dot: -7 };
+/** Closer by so much, cities that cover each other are apart. */
+const CLOSER = 2;
 const DOT: PinLook = { kind: 'dot', shift: 0 };
 /** Of the route card and its margins */
 const CARD_WIDTH = 344;
 
 const moveTime = () => (isMotionReduced() ? 0 : MOVE_MS);
 /** On a phone the panel covers so much of the lower end (`covered`). */
-const padding = (covered: number) =>
+const padding = (covered: number, hasCard = hasRouteCard()) =>
   isNarrow()
     ? { top: 40, bottom: 40 + covered, left: 50, right: 50 }
-    : { top: 60, bottom: 60, left: 60, right: hasRouteCard() ? CARD_WIDTH + 56 : 60 };
+    : { top: 60, bottom: 60, left: 60, right: hasCard ? CARD_WIDTH + 56 : 60 };
 /** Around places that must show as a whole: a pin with two lines of name, the buttons and the credit */
-const leadPadding = (covered: number) =>
+const leadPadding = (covered: number, hasCard: boolean) =>
   isNarrow()
     ? { top: 36, bottom: 68 + covered, left: 52, right: 52 }
-    : { ...padding(covered), top: 50, bottom: 90, left: 100 };
+    : { ...padding(covered, hasCard), top: 50, bottom: 90, left: 100 };
 
 interface MapViewProps {
   stage: Stage;
@@ -58,6 +61,8 @@ interface MapViewProps {
   /** The day that was asked for, a new array each time */
   day: PlacePin[] | null;
   hovered: number | null;
+  /** The one that is open, or was when one began to choose another */
+  city: string | undefined;
   dark: boolean;
   onHover: (id: number | null) => void;
   onOpen: (place: MapPlace) => void;
@@ -89,8 +94,8 @@ function createMap(
 }
 
 /** From the middle of the map to the middle of what can be seen of it */
-const middle = (covered: number): [number, number] => [
-  hasRouteCard() ? -CARD_WIDTH / 2 : 0,
+const middle = (covered: number, hasCard = hasRouteCard()): [number, number] => [
+  hasCard ? -CARD_WIDTH / 2 : 0,
   -covered / 2,
 ];
 
@@ -109,6 +114,7 @@ export default function MapView({
   lines,
   day,
   hovered,
+  city,
   dark,
   onHover,
   onOpen,
@@ -120,6 +126,8 @@ export default function MapView({
   const [status, setStatus] = useState<'loading' | 'ready' | 'bare'>('loading');
   const [looks, setLooks] = useState<ReadonlyMap<number, PinLook>>(new Map());
   const { places, lead, selectedId, frame, preview, whole } = stage;
+  /** The cities of the map are there to choose from: the card with the route is not. */
+  const isChoice = places[0]?.opens !== undefined;
 
   const order = useMemo(() => orderInRoute(lines), [lines]);
   // The route comes before the list: its places keep their photo, or at least their number.
@@ -186,12 +194,14 @@ export default function MapView({
         const { x, y } = map.project([lng, lat]);
         return { id, x, y };
       });
-      const next = pinLooks(
-        points,
-        active,
-        new Set(order.keys()),
-        new Set(places.slice(0, lead).map((place) => place.id)),
-      );
+      const next = isChoice
+        ? cityLooks(points, active)
+        : pinLooks(
+            points,
+            active,
+            new Set(order.keys()),
+            new Set(places.slice(0, lead).map((place) => place.id)),
+          );
       setLooks((old) => (sameLooks(old, next) ? old : next));
     };
     const schedule = () => {
@@ -206,7 +216,7 @@ export default function MapView({
       map.off('zoom', schedule);
       cancelAnimationFrame(request);
     };
-  }, [map, pins, places, lead, order, hovered, selectedId]);
+  }, [map, pins, places, lead, isChoice, order, hovered, selectedId]);
 
   // Moves to all places of a new list, to an opened place, and back to where the list was.
   const camera = useRef<{ frame: string; back: { center: [number, number]; zoom: number } | null }>(
@@ -239,7 +249,7 @@ export default function MapView({
             : inFirstView(targets, isNarrow());
       inSight.forEach(({ lng, lat }) => bounds.extend([lng, lat]));
       map.fitBounds(bounds, {
-        padding: lead > 0 ? leadPadding(covered) : padding(covered),
+        padding: lead > 0 ? leadPadding(covered, !isChoice && hasRouteCard()) : padding(covered),
         maxZoom: lead > 1 ? LEAD_ZOOM : LIST_ZOOM,
         duration,
       });
@@ -248,7 +258,7 @@ export default function MapView({
       map.easeTo({ ...last.back, duration });
       last.back = null;
     }
-  }, [map, panel, places, lead, preview, whole, selectedId, frame]);
+  }, [map, panel, places, lead, isChoice, preview, whole, selectedId, frame]);
 
   useEffect(() => {
     if (!map || !day) return;
@@ -267,7 +277,17 @@ export default function MapView({
     return credit ? panel.carry(credit) : undefined;
   }, [map, panel]);
 
-  const open = (place: MapPlace) => {
+  const open = (place: MapPlace, wasDot: boolean) => {
+    // Nobody can tell what they chose: closer up it has a name.
+    if (map && place.opens && wasDot) {
+      map.easeTo({
+        center: place,
+        zoom: map.getZoom() + CLOSER,
+        offset: middle(panel.covered(), false),
+        duration: moveTime(),
+      });
+      return;
+    }
     onOpen(place);
     if (!map || place.id !== selectedId) return;
     // Its page is open already, so nothing else brings it into view.
@@ -289,9 +309,11 @@ export default function MapView({
             look={looks.get(place.id) ?? DOT}
             order={order.get(place.id)}
             active={place.id === hovered || place.id === selectedId}
+            isHere={place.opens !== undefined && place.opens.city === city}
             // Numbers lie over photos and those over dots, the more important ones on top.
             depth={
-              { number: 2, photo: 1, dot: 0 }[looks.get(place.id)?.kind ?? 'dot'] * pins.length +
+              { number: 2, name: 2, photo: 1, dot: 0 }[looks.get(place.id)?.kind ?? 'dot'] *
+                pins.length +
               pins.length -
               rank
             }
@@ -327,14 +349,19 @@ interface PinProps {
   /** In the route, if it is there */
   order?: Order;
   active: boolean;
+  /** The city that is open */
+  isHere: boolean;
   depth: number;
   href: string;
   onHover: (id: number | null) => void;
-  onOpen: (place: MapPlace) => void;
+  /** `wasDot`: a finger met nothing but a dot */
+  onOpen: (place: MapPlace, wasDot: boolean) => void;
 }
 
-function Pin({ map, place, look, order, active, depth, href, onHover, onOpen }: PinProps) {
-  const { id, lng, lat } = place;
+function Pin({ map, place, look, order, active, isHere, depth, href, onHover, onOpen }: PinProps) {
+  const { id, lng, lat, opens } = place;
+  // The focus that comes with a touch makes the pin large before the click.
+  const wasDot = useRef(false);
   const { kind, shift } = look;
   const [marker] = useState(
     () =>
@@ -355,9 +382,14 @@ function Pin({ map, place, look, order, active, depth, href, onHover, onOpen }: 
     marker.getElement().style.zIndex = String(active ? 1000 : depth);
   }, [marker, kind, shift, active, depth]);
 
-  const photo = photoOf(id);
+  const photo = opens ? cityPhoto(opens.city) : photoOf(id);
   const isClosed = place.status?.kind === 'closed';
-  const className = [styles.pin, kind !== 'photo' && styles[kind], active && styles.on]
+  const className = [
+    styles.pin,
+    kind !== 'photo' && styles[kind === 'name' ? 'nameOnly' : kind],
+    active && styles.on,
+    isHere && styles.here,
+  ]
     .filter(Boolean)
     .join(' ');
   return createPortal(
@@ -365,10 +397,15 @@ function Pin({ map, place, look, order, active, depth, href, onHover, onOpen }: 
       className={className}
       href={href}
       aria-label={order ? `${place.name}, ${order.label}` : place.name}
+      aria-current={isHere || undefined}
+      onPointerDown={() => {
+        wasDot.current = kind === 'dot';
+      }}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
-        onOpen(place);
+        onOpen(place, wasDot.current);
+        wasDot.current = false;
       }}
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse') onHover(id);
@@ -394,7 +431,7 @@ function Pin({ map, place, look, order, active, depth, href, onHover, onOpen }: 
           </span>
         )}
       </span>
-      <span className={styles.name}>{pinLabel(place)}</span>
+      <span className={styles.name}>{opens ? opens.city : pinLabel(place)}</span>
     </a>,
     marker.getElement(),
   );

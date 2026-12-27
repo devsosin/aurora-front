@@ -8,9 +8,9 @@ export interface PinPoint {
   y: number;
 }
 
-/** A photo with its name, only the number in the route, or a dot */
+/** A photo with its name, only the number in the route or the name, or a dot */
 export interface PinLook {
-  kind: 'photo' | 'number' | 'dot';
+  kind: 'photo' | 'number' | 'name' | 'dot';
   /** Pixels to the right, for pins that would cover each other */
   shift: number;
 }
@@ -78,6 +78,34 @@ export function pinLooks(
     }
   }
   return looks;
+}
+
+/** How close a name may be to a photo, and to another name */
+const NAME_GAP = { photo: { x: 64, y: 54 }, name: { x: 60, y: 24 } };
+
+/** Cities on the map of a continent: where a photo has no room, the name is enough to choose. */
+export function cityLooks(
+  points: PinPoint[],
+  active: ReadonlySet<number>,
+): ReadonlyMap<number, PinLook> {
+  const placed: { point: PinPoint; kind: 'photo' | 'name' }[] = [];
+  const isFree = (point: PinPoint, gaps: Record<'photo' | 'name', { x: number; y: number }>) =>
+    placed.every(
+      ({ point: other, kind }) =>
+        Math.abs(other.x - point.x) >= gaps[kind].x || Math.abs(other.y - point.y) >= gaps[kind].y,
+    );
+  return new Map(
+    points.map((point) => {
+      const kind =
+        active.has(point.id) || isFree(point, { photo: { x: GAP, y: GAP }, name: NAME_GAP.photo })
+          ? 'photo'
+          : isFree(point, NAME_GAP)
+            ? 'name'
+            : 'dot';
+      if (kind !== 'dot') placed.push({ point, kind });
+      return [point.id, { kind, shift: 0 }];
+    }),
+  );
 }
 
 export const sameLooks = (a: ReadonlyMap<number, PinLook>, b: ReadonlyMap<number, PinLook>) =>

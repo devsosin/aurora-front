@@ -1,9 +1,25 @@
 import { createContext, use, useEffect } from 'react';
-import type { Checked, PlacePin } from '../lib/api/types';
+import type { Checked, City, PlacePin } from '../lib/api/types';
 import type { TripPlace } from '../lib/trip/types';
 
 /** A place on the map. Its page is that of its own city, when it says one, or else of the open city. */
-export type MapPlace = PlacePin & Checked & Partial<Pick<TripPlace, 'city'>>;
+export type MapPlace = PlacePin & Checked & Partial<Pick<TripPlace, 'city'>> & Partial<CityPin>;
+
+/** Stands for a whole city, to choose from. */
+interface CityPin {
+  opens: City;
+}
+
+/** IDs below zero: those of places are above. */
+export const cityPins = (cities: City[]): (PlacePin & CityPin)[] =>
+  cities.map((city, i) => ({
+    id: -1 - i,
+    name: city.city,
+    category: '',
+    lat: city.lat,
+    lng: city.lng,
+    opens: city,
+  }));
 
 /** What the map shows. The page of the panel sets it, the map only draws it. */
 export interface Stage {

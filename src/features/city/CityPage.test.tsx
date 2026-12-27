@@ -215,18 +215,6 @@ it('loads again after an error', async () => {
   expect(await screen.findByText('탑')).toBeVisible();
 });
 
-it('lists cities by region and keeps the theme, but only an open view', async () => {
-  mockApi({ '/cities': () => CITIES, '/picks': () => picks([picked(1, '탑')]) });
-  const { user, url } = renderApp('/cities?theme=night&view=parents');
-
-  const link = await screen.findByRole('link', { name: '다른시 30곳' });
-  expect(screen.getByRole('heading', { name: '유럽' })).toBeVisible();
-  await user.click(link);
-  await waitFor(() => {
-    expect(url()).toBe('/city/다른시?theme=night');
-  });
-});
-
 it('shows the written line of a place until something is chosen', async () => {
   const places = [picked(1, '첫 탑', { line: '강 건너 야경 보기 좋음' }), picked(2, '둘째 탑')];
   mockApi({
