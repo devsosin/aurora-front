@@ -10,7 +10,9 @@ export function ToastView() {
   const [held, setHeld] = useState(false);
   useEffect(() => {
     if (!toast || held) return;
-    const timer = setTimeout(hideToast, SHOWN_MS);
+    const timer = setTimeout(() => {
+      hideToast();
+    }, SHOWN_MS);
     return () => {
       clearTimeout(timer);
     };

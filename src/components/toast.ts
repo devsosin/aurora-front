@@ -17,13 +17,15 @@ function set(next: Toast | null) {
   });
 }
 
-/** Tells what was done, for a moment. */
+/** Tells what was done, for a moment. Returns its ID. */
 export function showToast(text: string, undo?: () => void) {
   set({ id: ++count, text, undo });
+  return count;
 }
 
-export function hideToast() {
-  if (toast) set(null);
+/** With an ID, only that one: another may have taken its place. */
+export function hideToast(id = toast?.id) {
+  if (toast && toast.id === id) set(null);
 }
 
 function subscribe(listener: () => void) {
