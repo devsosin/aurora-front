@@ -20,18 +20,30 @@ export async function get<T>(path: string, params: Params, signal: AbortSignal):
     if (value !== undefined && value !== '') query.set(key, String(value));
   }
   const url = query.size > 0 ? `${path}?${query}` : path;
+  const response = await request(url, path, {}, signal);
+  return (await response.json()) as T;
+}
 
+/** Sends to the API, which answers without content. */
+export async function post(path: string, body: unknown): Promise<void> {
+  const headers = { 'Content-Type': 'application/json' };
+  await request(path, path, { method: 'POST', headers, body: JSON.stringify(body) });
+}
+
+async function request(url: string, path: string, init: RequestInit, signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetch(url, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
+      ...init,
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
   } catch (error) {
-    if (signal.aborted) throw error;
+    if (signal?.aborted) throw error;
     throw new ApiError(0, `No answer: ${path}`);
   }
   if (!response.ok) throw new ApiError(response.status, `${response.status}: ${path}`);
-  return (await response.json()) as T;
+  return response;
 }
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;

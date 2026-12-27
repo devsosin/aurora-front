@@ -17,7 +17,7 @@ import { MapBare, MapLoading } from '../../components/MapMessage';
 import type { Stage } from '../../components/mapStage';
 import { hasRouteCard, isMotionReduced, isNarrow } from '../../components/screen';
 import { photoOf } from '../../components/photos';
-import type { PlacePin } from '../../lib/api/types';
+import type { Checked, PlacePin } from '../../lib/api/types';
 import styles from './MapView.module.css';
 import type { PinLook } from './pins';
 import { inFirstView, pinLabel, pinLooks, sameLooks } from './pins';
@@ -104,7 +104,7 @@ export default function MapView({
   // The route comes before the list: its places keep their photo, or at least their number.
   const pins = useMemo(() => {
     const open = places.filter((place) => place.id === selectedId);
-    const all = [
+    const all: (PlacePin & Checked)[] = [
       ...open,
       ...places.slice(0, lead),
       ...lines.flatMap((line) => line.places),
@@ -280,7 +280,7 @@ const orderInRoute = (lines: DayLine[]) =>
 
 interface PinProps {
   map: MapLibre;
-  place: PlacePin;
+  place: PlacePin & Checked;
   look: PinLook;
   /** In the route, if it is there */
   order?: Order;
@@ -314,6 +314,7 @@ function Pin({ map, place, look, order, active, depth, href, onHover, onOpen }: 
   }, [marker, kind, shift, active, depth]);
 
   const photo = photoOf(id);
+  const isClosed = place.status?.kind === 'closed';
   const className = [styles.pin, kind !== 'photo' && styles[kind], active && styles.on]
     .filter(Boolean)
     .join(' ');
@@ -340,7 +341,10 @@ function Pin({ map, place, look, order, active, depth, href, onHover, onOpen }: 
         onHover(null);
       }}
     >
-      <span className={styles.photo} style={photo && { backgroundImage: `url(${photo.small})` }}>
+      <span
+        className={isClosed ? `${styles.photo} ${styles.closed}` : styles.photo}
+        style={photo && { backgroundImage: `url(${photo.small})` }}
+      >
         {!photo && <Icon name={categoryIcon(place.category)} />}
         {order && (
           <span className={styles.order} style={colorVar(order.color)}>

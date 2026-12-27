@@ -6,6 +6,7 @@ import type {
   PlacePin,
   PicksPage,
   PlaceDetail,
+  PlaceFact,
   Reason,
   View,
   ViewStatus,
@@ -95,5 +96,16 @@ export const place = (over: Partial<PlaceDetail> = {}): PlaceDetail => ({
   inCity: null,
   reasons: [reason('바람이 시원해요.')],
   articles: [],
+  ...over,
+});
+
+export const fact = (over: Partial<PlaceFact> = {}): PlaceFact => ({
+  kind: 'paused',
+  text: '지붕을 고치고 있어요.',
+  startsOn: null,
+  endsOn: null,
+  sourceUrl: 'https://news.example/1',
+  sourceLabel: '휴관 기사 보기',
+  checkedOn: '2026-12-27',
   ...over,
 });

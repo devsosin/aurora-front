@@ -1,7 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { ThemeKey } from '../themes';
 import { themeNames } from '../themes';
-import { get } from './client';
+import { get, post } from './client';
 import type {
   City,
   CityRoutesPage,
@@ -10,6 +10,7 @@ import type {
   PicksPage,
   PlaceDetail,
   ReasonsPage,
+  ReportAnswer,
   View,
 } from './types';
 
@@ -94,3 +95,6 @@ export const getReasons = (
   params: { companion?: Companion; page: number; pageSize: number },
   signal: AbortSignal,
 ) => get<ReasonsPage>(`/v1/places/${id}/reasons`, params, signal);
+
+export const sendReport = (id: number, answer: ReportAnswer) =>
+  post(`/v1/places/${id}/reports`, { answer });

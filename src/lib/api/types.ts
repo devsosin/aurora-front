@@ -53,6 +53,40 @@ export interface Described {
   line?: string | null;
 }
 
+/** What was checked about a place. `open` = it is certain that it is open */
+export type FactKind = 'closed' | 'paused' | 'partial' | 'open' | 'hours' | 'fee' | 'booking';
+
+export interface PlaceFact {
+  kind: FactKind;
+  /**
+   * Only the reason and what comes next. The title comes from `kind` and `endsOn`: a text that says
+   * "closed until ..." again would repeat it.
+   */
+  text: string;
+  /** Dates are YYYY-MM-DD, null when not known */
+  startsOn: string | null;
+  endsOn: string | null;
+  sourceUrl: string | null;
+  sourceLabel: string | null;
+  checkedOn: string | null;
+}
+
+/** Not simply open: for the lists */
+export interface PlaceStatus {
+  kind: 'closed' | 'paused' | 'partial';
+  /** As in `PlaceFact`. The lists show only the title */
+  text: string;
+  endsOn: string | null;
+}
+
+export interface Checked {
+  /** null when there is nothing to say, missing on servers from before the facts */
+  status?: PlaceStatus | null;
+}
+
+/** What a visitor can say. `open` = a place that was closed, paused or partly open is open again */
+export type ReportAnswer = 'same' | 'closed' | 'open' | 'differs';
+
 /** A place is best in this season, as several people say. */
 export interface SeasonLabel {
   when: string;
@@ -63,7 +97,7 @@ export interface SeasonLabel {
   authorCount: number;
 }
 
-export interface PickedPlace extends PlacePin, Described {
+export interface PickedPlace extends PlacePin, Described, Checked {
   authorCount: number;
   reason: Reason | null;
   companions: CompanionStat[];
@@ -96,7 +130,7 @@ export interface PicksPage {
   total: number;
 }
 
-export interface FoundPlace extends PlacePin {
+export interface FoundPlace extends PlacePin, Checked {
   /** The other name that matched. null when the current name did */
   matchedAlias: string | null;
   seasons?: SeasonLabel[];
@@ -112,6 +146,8 @@ export interface Article {
 
 export interface PlaceDetail extends PlacePin, Described {
   aliases: string[];
+  /** Missing on servers from before the facts: those take no reports either */
+  facts?: PlaceFact[];
   themes: { name: string; score: number }[];
   authorCount: number;
   inCity: { city: string; authorCount: number; companions: CompanionStat[] } | null;

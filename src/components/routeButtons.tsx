@@ -27,9 +27,15 @@ export function AddButton({ city, place }: AddProps) {
   );
 }
 
+interface AddIconProps extends AddProps {
+  /** Closed for good: it can only be taken out */
+  isClosed?: boolean;
+}
+
 /** The same for a row of a list */
-export function AddIconButton({ city, place }: AddProps) {
+export function AddIconButton({ city, place, isClosed }: AddIconProps) {
   const isIn = hasPlace(useTrip(city).days, place.id);
+  if (isClosed && !isIn) return null;
   return (
     <button
       type="button"
