@@ -81,7 +81,7 @@ export function TripsButton({ onOpen }: OpenProps) {
           setIsOpen(true);
         }}
       >
-        다른 일정 만들기
+        일정 목록 보기
       </button>
       {isOpen && (
         <TripList

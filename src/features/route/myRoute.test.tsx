@@ -137,7 +137,7 @@ it('asks once about a place far away, and can start another trip with it', async
   keepOld({ 오사카: { days: [[castle]] } });
   const { user } = renderApp('/city/파리');
   await user.click(await press('철탑 일정에 담기'));
-  expect(screen.getByText('지금 일정(오사카)과 멀리 떨어진 곳이에요.')).toBeVisible();
+  expect(screen.getByText('지금 일정(오사카)에서 먼 곳이에요.')).toBeVisible();
   expect(tripNames()).toEqual([['성']]);
   await user.click(await press('새 일정에 담기'));
   expect(screen.getByText("'파리' 일정 1일차에 담았어요")).toBeVisible();
@@ -202,7 +202,7 @@ it('hardly shows someone with one trip that there can be more', async () => {
   const { user } = renderApp('/city/오사카/my-route');
   expect(await screen.findByRole('heading', { name: '1일차한 곳' })).toBeVisible();
   expect(screen.queryByText('오사카')).not.toBeInTheDocument();
-  await user.click(await press('다른 일정 만들기'));
+  await user.click(await press('일정 목록 보기'));
   await user.click(await press('새 일정 만들기'));
   expect(screen.getByRole('link', { name: '장소 고르기' })).toBeVisible();
 });

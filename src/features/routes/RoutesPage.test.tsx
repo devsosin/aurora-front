@@ -78,8 +78,10 @@ it('makes another trip of a route, with a way back to the old one', async () => 
   mockApi({ '/routes': () => page([cityRoute(1, [tower, park])]), '/picks': () => picks([]) });
   const { user, url } = renderApp('/city/가상시/routes');
   await user.click(await screen.findByRole('button', { name: '내 일정으로 가져오기' }));
-  expect(screen.getByText('지금 일정: 가상시, 1일, 1곳')).toBeVisible();
-  await user.click(screen.getByRole('button', { name: '새 일정 만들기' }));
+  expect(
+    screen.getByText('지금 일정: 가상시 (1일, 1곳). 지금 일정에 담으면 2일차로 들어가요.'),
+  ).toBeVisible();
+  await user.click(screen.getByRole('button', { name: '새 일정에 담기' }));
   expect(url()).toBe('/city/가상시/my-route');
   expect(await screen.findByRole('link', { name: '공원' })).toBeVisible();
   expect(screen.queryByRole('link', { name: '시장' })).not.toBeInTheDocument();
@@ -101,7 +103,7 @@ it('adds a route as a day, and knows in which city its stops are', async () => {
   });
   const { user } = renderApp('/city/가상시/routes');
   await user.click(await screen.findByRole('button', { name: '내 일정으로 가져오기' }));
-  await user.click(screen.getByRole('button', { name: '지금 일정에 더하기' }));
+  await user.click(screen.getByRole('button', { name: '지금 일정에 담기' }));
   expect(screen.getByText('2일차에 담았어요')).toBeVisible();
   expect(kept().trips).toHaveLength(1);
   expect(kept().trips[0]?.days.map((day) => day.map((p) => [p.name, p.city]))).toEqual([

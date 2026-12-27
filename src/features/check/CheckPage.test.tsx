@@ -25,7 +25,7 @@ it('builds the question from what is chosen, and copies it', async () => {
   await user.selectOptions(screen.getByLabelText('동행'), '혼자');
   await user.click(screen.getByRole('checkbox', { name: '비가 올 때 대신 갈 곳' }));
   const text = (await question()).textContent;
-  expect(text).toContain('2027-03-01부터 가상시에서 1일 동안 여행해요. 혼자 가요.');
+  expect(text).toContain('2027-03-01부터 1일 동안 가상시에서 여행해요. 혼자 가요.');
   expect(text).toContain('- 비가 올 때 대신 갈 곳');
 
   await user.click(screen.getByRole('button', { name: '질문 복사하기' }));

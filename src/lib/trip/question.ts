@@ -30,7 +30,7 @@ export function buildQuestion(trip: Trip) {
   });
   const items = CHECK_ITEMS.filter((item) => trip.items.includes(item.key));
   const intro = [
-    `${date && `${date}부터 `}${cities.join(', ')}에서 ${days.length}일 동안 여행해요.`,
+    `${date && `${date}부터 `}${days.length}일 동안 ${cities.join(', ')}에서 여행해요.`,
     companion && `${WITH[companion]} 가요.`,
   ];
   return [

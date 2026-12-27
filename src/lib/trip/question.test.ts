@@ -13,7 +13,7 @@ it('asks about the numbered places of all days', () => {
     companion: 'parents',
     items: ['rain'],
   });
-  expect(question).toContain('2027-02-28부터 가상시에서 2일 동안 여행해요. 부모님과 가요.');
+  expect(question).toContain('2027-02-28부터 2일 동안 가상시에서 여행해요. 부모님과 가요.');
   expect(question).toContain('1일차 (2월 28일 일요일)\n[1] 탑 (1.011, 1)\n[2] 공원');
   expect(question).toContain('2일차 (3월 1일 월요일)\n[3] 시장');
   expect(question).toContain('확인할 것\n- 비가 올 때 대신 갈 곳\n\n');
@@ -22,7 +22,7 @@ it('asks about the numbered places of all days', () => {
 it('says where the places are when a day goes through several cities', () => {
   const dayTrip = [[stop(11, '성'), stop(12, '절', { city: '옛시' }), stop(13, '역')]];
   const question = buildQuestion({ ...EMPTY_TRIP, days: dayTrip });
-  expect(question).toMatch(/^가상시, 옛시에서 1일 동안 여행해요\.\n/);
+  expect(question).toMatch(/^1일 동안 가상시, 옛시에서 여행해요\.\n/);
   expect(question).toContain(
     '[1] 성 (가상시, 1.011, 1)\n[2] 절 (옛시, 1.012, 1)\n[3] 역 (가상시, 1.013, 1)',
   );
@@ -30,7 +30,7 @@ it('says where the places are when a day goes through several cities', () => {
 
 it('leaves out what the user did not say', () => {
   const question = buildQuestion({ ...EMPTY_TRIP, days, items: [] });
-  expect(question).toMatch(/^가상시에서 2일 동안 여행해요\.\n/);
+  expect(question).toMatch(/^2일 동안 가상시에서 여행해요\.\n/);
   expect(question).toContain('\n\n1일차\n');
   expect(question).not.toContain('확인할 것');
 });

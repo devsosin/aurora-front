@@ -65,7 +65,7 @@ export function togglePlace(city: string, pin: PlacePin) {
   );
   ask({
     title: '어느 일정에 담을까요?',
-    text: `지금 일정(${tripName(trip)})과 멀리 떨어진 곳이에요.`,
+    text: `지금 일정(${tripName(trip)})에서 먼 곳이에요.`,
     options: [
       {
         label: '지금 일정에 담기',
@@ -124,19 +124,19 @@ export function startFrom(
   }
   ask({
     title: '코스를 어디에 담을까요?',
-    text: `지금 일정: ${tripName(trip)}, ${countLabel(trip.days)}`,
+    text: `지금 일정: ${tripName(trip)} (${countLabel(trip.days)}). 지금 일정에 담으면 ${trip.days.length + 1}일차로 들어가요.`,
     options: [
       {
-        label: '지금 일정에 더하기',
+        label: '지금 일정에 담기',
         run: () => {
           const others = stops.filter((stop) => !hasPlace(trip.days, stop.id));
-          if (others.length === 0) showToast('이미 모두 담은 장소예요');
+          if (others.length === 0) showToast('코스의 장소가 이미 모두 일정에 있어요');
           else tell(() => updateTrip({ days: [...trip.days, others] }, trip), addedText);
           onDone();
         },
       },
       {
-        label: '새 일정 만들기',
+        label: '새 일정에 담기',
         run: () => {
           start(EMPTY_TRIP);
         },
@@ -174,7 +174,7 @@ export function deleteTrip({ id }: Trip) {
   const { trips, currentId } = getTrips();
   const others = trips.filter((trip) => trip.id !== id);
   const next = id === currentId ? (others.at(-1)?.id ?? '') : currentId;
-  tell(() => updateTrips({ trips: others, currentId: next }), '일정을 지웠어요');
+  tell(() => updateTrips({ trips: others, currentId: next }), '일정을 삭제했어요');
 }
 
 export function addNotes(notes: Record<string, string>) {
