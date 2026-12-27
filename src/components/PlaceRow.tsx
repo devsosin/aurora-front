@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
-import type { PlacePin, SeasonLabel } from '../lib/api/types';
+import type { Checked, PlacePin, SeasonLabel } from '../lib/api/types';
+import { statusLine } from '../lib/facts';
 import type { ListSearch } from '../lib/search';
 import { seasonLine } from '../lib/seasons';
 import { line } from '../lib/words';
@@ -10,7 +11,7 @@ import { AddIconButton } from './routeButtons';
 import styles from './PlaceRow.module.css';
 
 interface PlaceRowProps {
-  place: PlacePin;
+  place: PlacePin & Checked;
   city: string;
   search: ListSearch;
   reason?: string;
@@ -35,6 +36,8 @@ export function PlaceRow({
 }: PlaceRowProps) {
   const [hovered, setHovered] = useHoveredPlace();
   const photo = photoOf(place.id);
+  const { status } = place;
+  const isClosed = status?.kind === 'closed';
   const enter = () => {
     setHovered(place.id);
   };
@@ -58,7 +61,12 @@ export function PlaceRow({
         onBlur={leave}
       >
         {photo ? (
-          <img className={styles.thumb} src={photo.small} alt="" loading="lazy" />
+          <img
+            className={isClosed ? `${styles.thumb} ${styles.closed}` : styles.thumb}
+            src={photo.small}
+            alt=""
+            loading="lazy"
+          />
         ) : (
           <span className={styles.thumb}>
             <Icon name={categoryIcon(place.category)} />
@@ -67,13 +75,14 @@ export function PlaceRow({
         {order && <span className={styles.order}>{order}</span>}
         <span>
           <span className={styles.name}>{place.name}</span>
+          {status && <span className={styles.status}>{statusLine(status)}</span>}
           {reason && <span className={styles.reason}>{line(reason)}</span>}
           {seasons.length > 0 && <span className={styles.season}>{seasonLine(seasons)}</span>}
           <span className={styles.meta}>{meta}</span>
           {note && <span className={styles.note}>{note}</span>}
         </span>
       </Link>
-      {!order && <AddIconButton city={city} place={place} />}
+      {!order && <AddIconButton city={city} place={place} isClosed={isClosed} />}
     </li>
   );
 }

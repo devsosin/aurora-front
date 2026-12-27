@@ -29,13 +29,15 @@ import type {
   PlaceDetail,
   Reason,
 } from '../../lib/api/types';
+import { stateOf } from '../../lib/facts';
 import { distanceKm, distanceLabel } from '../../lib/geo';
 import { bySeason, placesInSeason, seasonKey, seasonName, seasonNote } from '../../lib/seasons';
 import type { ListSearch } from '../../lib/search';
 import { writtenLine } from '../../lib/search';
-import { toPin } from '../../lib/trip/days';
-import { useTrips } from '../../lib/trip/store';
+import { hasPlace, toPin } from '../../lib/trip/days';
+import { useTrip, useTrips } from '../../lib/trip/store';
 import { WITH, companionOf, line, placeMeta } from '../../lib/words';
+import { Facts, StateNotice } from './Facts';
 import styles from './place.module.css';
 import { usePlaceReasons } from './usePlaceReasons';
 
@@ -134,9 +136,27 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
   const quotes = others.filter((r) => !told.some((t) => isSame(t, r)));
   const naver = new URLSearchParams({ query: `${city} ${place.name}` });
 
+  // Servers from before the facts take no reports: without the field nothing is asked.
+  const facts = place.facts ?? [];
+  const state = stateOf(facts);
+  const isClosed = state?.kind === 'closed';
+  const isInRoute = hasPlace(useTrip(city).days, place.id);
+  const nearby = <Nearby place={place} city={city} search={search} around={around} />;
+  const findMore = (
+    <ButtonLink href={`https://search.naver.com/search.naver?${naver}`}>
+      네이버에서 찾아보기
+    </ButtonLink>
+  );
+
   return (
     <>
-      {photo && <img className={styles.hero} src={photo.url} alt={place.name} />}
+      {photo && (
+        <img
+          className={isClosed ? `${styles.hero} ${styles.closed}` : styles.hero}
+          src={photo.url}
+          alt={place.name}
+        />
+      )}
       <div className={styles.head}>
         {photo && (
           <p className={styles.credit}>
@@ -161,10 +181,11 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
         <p className={styles.meta}>
           {placeMeta(place.category, place.inCity?.authorCount ?? place.authorCount)}
         </p>
+        {state && <StateNotice placeId={place.id} state={state} />}
         {leadText && <p className={styles.lead}>{line(leadText)}</p>}
         {lead && <SourceLink reason={lead} wanted={companion} />}
         <div className={styles.action}>
-          <AddButton city={city} place={place} />
+          {isClosed && !isInRoute ? findMore : <AddButton city={city} place={place} />}
           <SaveButton
             name={place.name}
             saved={isSaved}
@@ -178,12 +199,13 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
             }}
           />
         </div>
-        <div className={styles.search}>
-          <ButtonLink href={`https://search.naver.com/search.naver?${naver}`}>
-            네이버에서 찾아보기
-          </ButtonLink>
-        </div>
+        {(!isClosed || isInRoute) && <div className={styles.search}>{findMore}</div>}
       </div>
+      {isClosed ? (
+        nearby
+      ) : (
+        <Facts placeId={place.id} facts={facts.filter((fact) => fact !== state)} asks={!state} />
+      )}
       {warnings.map((warning) => (
         <section key={warning.companion} className={styles.warning}>
           <h2>{WITH[warning.companion]} 간다면</h2>
@@ -195,7 +217,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
       <Companions stats={place.inCity?.companions ?? []} />
       {(quotes.length > 0 || hasMore) && (
         <section className={styles.section}>
-          <h2>다녀온 여행자의 후기</h2>
+          <h2>{isClosed ? '폐업 전에 다녀온 여행자의 후기' : '다녀온 여행자의 후기'}</h2>
           <ul className={styles.quotes}>
             {quotes.map((reason) => (
               <li key={`${reason.articleId}|${reason.text}`}>
@@ -228,7 +250,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
           </ul>
         </section>
       )}
-      <Nearby place={place} city={city} search={search} around={around} />
+      {!isClosed && nearby}
     </>
   );
 }
