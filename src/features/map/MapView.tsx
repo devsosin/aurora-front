@@ -22,10 +22,10 @@ import { photoOf } from '../../components/photos';
 import type { City, PlacePin } from '../../lib/api/types';
 import styles from './MapView.module.css';
 import { Signs } from './Signs';
-import type { Box } from './neighbours';
+import type { Box, Taken } from './neighbours';
 import { arrivedAt, neighboursOf } from './neighbours';
 import type { PinLook } from './pins';
-import { cityLooks, inFirstView, pinLabel, pinLooks, sameLooks } from './pins';
+import { cityLooks, inFirstView, pinBoxes, pinLabel, pinLooks, sameLooks } from './pins';
 import type { DayLine } from './ribbon';
 import { ribbons } from './ribbon';
 import { ROUTE_SOURCE, TILE_SOURCE, mapStyle } from './style';
@@ -214,17 +214,13 @@ export default function MapView({
     };
   }, [map, lines]);
 
-  // How large pins are depends on the zoom, and on what is hovered or open.
-  useEffect(() => {
-    if (!map) return;
-    let request = 0;
-    const update = () => {
-      const active = new Set([hovered, selectedId].filter((id) => id !== null));
+  const measure = useCallback(
+    (map: MapLibre, active: ReadonlySet<number>) => {
       const points = pins.map(({ id, lng, lat }) => {
         const { x, y } = map.project([lng, lat]);
         return { id, x, y };
       });
-      const next = isChoice
+      const looks = isChoice
         ? cityLooks(points, active)
         : pinLooks(
             points,
@@ -232,6 +228,18 @@ export default function MapView({
             new Set(order.keys()),
             new Set(places.slice(0, lead).map((place) => place.id)),
           );
+      return { points, looks };
+    },
+    [pins, places, lead, isChoice, order],
+  );
+
+  // How large pins are depends on the zoom, and on what is hovered or open.
+  useEffect(() => {
+    if (!map) return;
+    let request = 0;
+    const update = () => {
+      const active = new Set([hovered, selectedId].filter((id) => id !== null));
+      const next = measure(map, active).looks;
       setLooks((old) => (sameLooks(old, next) ? old : next));
     };
     const schedule = () => {
@@ -246,7 +254,7 @@ export default function MapView({
       map.off('zoom', schedule);
       cancelAnimationFrame(request);
     };
-  }, [map, pins, places, lead, isChoice, order, hovered, selectedId]);
+  }, [map, measure, hovered, selectedId]);
 
   // Moves to all places of a new list, to an opened place, and back to where the list was.
   const camera = useRef<{
@@ -365,6 +373,25 @@ export default function MapView({
         };
   }, [map, panel]);
 
+  // Measured anew, and not from `looks`: those are drawn a moment later. What is only pointed at does
+  // not count: signs would move away under the pointer.
+  const taken = useCallback((): Taken => {
+    const all: Taken = { photos: [], numbers: [] };
+    if (!map) return all;
+    const { points, looks } = measure(map, new Set(selectedId === null ? [] : [selectedId]));
+    points.forEach((point, i) => {
+      const [look, place] = [looks.get(point.id), pins[i]];
+      if (!look || !place) return;
+      const boxes = pinBoxes(point, look, {
+        label: pinLabel(place),
+        isNumbered: order.has(point.id),
+        isOpen: point.id === selectedId,
+      });
+      all[look.kind === 'number' ? 'numbers' : 'photos'].push(...boxes);
+    });
+    return all;
+  }, [map, measure, pins, order, selectedId]);
+
   // The credit of the map stays above the panel.
   useEffect(() => {
     const credit = map?.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-bottom-left');
@@ -400,6 +427,7 @@ export default function MapView({
             here={way.here}
             cities={way.cities}
             seen={seen}
+            taken={taken}
             height={height}
             hrefOf={hrefOfCity}
             onGo={(city) => {

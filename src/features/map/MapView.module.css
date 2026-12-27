@@ -203,6 +203,26 @@
   color: var(--ink2);
   transform: rotate(var(--way));
 }
+/* The map has come to rest: they slide to where they have room. */
+.settling .sign {
+  transition: transform 0.2s var(--ease);
+}
+/* Where a whole sign would cover a photo */
+.small {
+  gap: 2px;
+  height: 32px;
+  padding: 0 6px 0 10px;
+  font-size: 13px;
+}
+.small :is(img, small) {
+  display: none;
+}
+/* As large to touch as the others */
+.small::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
 /* It lies on the city: nothing to point at. */
 .reached svg {
   display: none;

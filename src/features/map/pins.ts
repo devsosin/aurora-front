@@ -80,6 +80,34 @@ export function pinLooks(
   return looks;
 }
 
+/** From the middle of a photo to its end */
+const PHOTO_HALF = 24;
+/** The open photo is larger. */
+const ON = 1.18;
+/** The number of the route hangs over the upper left corner. */
+const NUMBER_OVER = 9;
+/** The name is under the photo, on two lines at most. */
+const NAME_BOX = { width: 92, line: 15, letter: 12 };
+
+/** What a pin covers of the map, in pixels: nothing worth keeping free when it is a dot. */
+export function pinBoxes(
+  { x, y }: PinPoint,
+  { kind, shift }: PinLook,
+  { label, isNumbered, isOpen }: { label: string; isNumbered: boolean; isOpen: boolean },
+) {
+  const middle = x + shift;
+  if (kind === 'dot' || kind === 'name') return [];
+  const half = kind === 'number' ? NUMBER.width / 2 : PHOTO_HALF * (isOpen ? ON : 1);
+  const over = kind === 'photo' && isNumbered ? half + NUMBER_OVER : half;
+  const sign = { left: middle - over, right: middle + half, top: y - over, bottom: y + half };
+  if (kind === 'number') return [sign];
+  const wanted = label.length * NAME_BOX.letter;
+  const name = Math.min(NAME_BOX.width, wanted) / 2;
+  const lines = wanted > NAME_BOX.width ? 2 : 1;
+  const bottom = y + PHOTO_HALF + 4 + lines * NAME_BOX.line;
+  return [sign, { left: middle - name, right: middle + name, top: y, bottom }];
+}
+
 /** How close a name may be to a photo, and to another name */
 const NAME_GAP = { photo: { x: 64, y: 54 }, name: { x: 60, y: 24 } };
 
