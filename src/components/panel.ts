@@ -5,6 +5,8 @@ import { isMotionReduced, isTouch } from './screen';
 
 /** So long after the last movement the panel rests. Not `scrollend`: older Safari has none. */
 const REST_MS = 120;
+/** After so many of them the sheet goes where it should be without a movement. */
+const MOST_WAITS = 5;
 /** A finger that stood still for so long before it was lifted did not flick. */
 const HOLD_MS = 80;
 /** A flick goes on outside of the page's thread: so long it finds nothing to scroll, then it is over. */
@@ -26,6 +28,7 @@ interface Parts {
   gap: HTMLElement;
   /** The part of the gap that shows the map at middle height */
   view: HTMLElement;
+  sheet: HTMLElement;
   bar: HTMLElement;
   /** What is left of the sheet when it is low */
   strip: HTMLElement;
@@ -40,12 +43,12 @@ function partsOf(scroller: HTMLElement): Parts {
   const [strip, handle] = bar?.children ?? [];
   if (
     !(gap instanceof HTMLElement && view instanceof HTMLElement) ||
-    !(bar instanceof HTMLElement && page instanceof HTMLElement) ||
+    !(sheet instanceof HTMLElement && bar instanceof HTMLElement && page instanceof HTMLElement) ||
     !(strip instanceof HTMLElement && handle instanceof HTMLElement)
   ) {
     throw new Error('The panel lacks a part');
   }
-  return { scroller, gap, view, bar, strip, handle, page };
+  return { scroller, gap, view, sheet, bar, strip, handle, page };
 }
 
 /**
@@ -73,6 +76,8 @@ export function createPanel(
   /** Where the sheet is, or where it is going when it moves by itself */
   let height: PanelHeight = 'middle';
   let isMoving = false;
+  /** So often it was not there yet when it should have come to rest */
+  let waits = 0;
   let cut = 0;
   /** Without a gap the panel is no sheet. */
   let stops: Stops = { low: 0, middle: 0, high: 0 };
@@ -142,11 +147,18 @@ export function createPanel(
     panel.scroller.scrollTo({ top: stops.high });
   };
 
+  const stopHalt = ({ scroller }: Parts) => {
+    clearTimeout(haltTimer);
+    scroller.style.overflowY = '';
+  };
+
   const moveSheet = (panel: Parts, to: PanelHeight) => {
     if (to !== 'high') holdPage(panel);
     height = to;
     goal = null;
+    stopHalt(panel);
     isMoving = true;
+    waits = 0;
     lock(panel);
     panel.scroller.scrollTo({
       top: stops[to],
@@ -170,8 +182,15 @@ export function createPanel(
 
   const rest = () => {
     if (!parts || isTouched) return;
-    isMoving = false;
     const top = parts.scroller.scrollTop;
+    if (isMoving && stops.high && Math.abs(top - stops[height]) > 1) {
+      // A slow phone may not even have started to move.
+      waits += 1;
+      if (waits >= MOST_WAITS) parts.scroller.scrollTo({ top: stops[height] });
+      restSoon();
+      return;
+    }
+    isMoving = false;
     if (stops.high) {
       // Scroll snap already did this, except for a mouse: a step of its wheel is short, so any counts.
       const to =
@@ -195,7 +214,7 @@ export function createPanel(
 
   const attach = (scroller: HTMLElement) => {
     const panel = partsOf(scroller);
-    const { gap, bar, page } = panel;
+    const { gap, sheet, bar, handle, page } = panel;
     parts = panel;
     stops = measure(panel);
     if (stops.high) {
@@ -283,7 +302,7 @@ export function createPanel(
         goal = { height: to, top: Math.max(stops[to], to === 'high' ? top : 0) };
       if (goal && top >= stops.high) halt(goal.top);
       // Without motion there is no snapping to watch: the sheet is there when the finger is gone.
-      else if (isMotionReduced()) halt(stops[to]);
+      else if (isMotionReduced() && top !== stops[to]) halt(stops[to]);
     };
     for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) {
       scroller.addEventListener(type, onTouch, options);
@@ -297,12 +316,22 @@ export function createPanel(
       options,
     );
 
+    // A tap anywhere on a low sheet: what is seen of it belongs to a page that cannot be reached.
+    sheet.addEventListener(
+      'click',
+      ({ target }) => {
+        if (target !== handle) raise();
+      },
+      options,
+    );
+
     page.addEventListener(
       'focusin',
       ({ target }) => {
         if (!(target instanceof HTMLElement) || !stops.high) return;
         // The keyboard of a phone covers the sheet below: what is found needs the room.
         if (height !== 'high' && isTouch() && target.matches('input[type="search"]')) {
+          stopHalt(panel);
           height = 'high';
           show(panel, target);
         } else if (
@@ -335,8 +364,7 @@ export function createPanel(
     return () => {
       parts = null;
       clearTimeout(restTimer);
-      clearTimeout(haltTimer);
-      scroller.style.overflowY = '';
+      stopHalt(panel);
       listeners.abort();
       sizes.disconnect();
     };
