@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon';
 import { PlaceRow } from '../../components/PlaceRow';
 import { AddButton, SaveButton } from '../../components/routeButtons';
 import { toggleSavedPlace } from '../../components/routeActions';
+import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
 import { creditQuery, licenceLabel, licenceUrl, photoOf } from '../../components/photos';
@@ -49,7 +50,8 @@ const NEARBY_KM = 10;
 const NO_THEMES: never[] = [];
 
 export function PlacePage(): ReactNode {
-  const { city, placeId } = useParams({ from: '/city/$city/place/$placeId' });
+  const city = useCity();
+  const { placeId } = useParams({ from: '/city/$city/place/$placeId' });
   const search = useSearch({ from: '__root__' });
   const { view = 'top', theme: themes = NO_THEMES, season } = search;
   const companion = companionOf(view);
@@ -79,7 +81,7 @@ export function PlacePage(): ReactNode {
     frame: `place|${placeId}`,
   });
   usePageTitle(place.data?.name ?? city);
-  usePanelPage(`place|${placeId}`, { title: place.data?.name ?? city });
+  usePanelPage(`place|${placeId}`, { title: place.data?.name ?? '장소' });
 
   const missing = !Number.isInteger(id) || isNotFound(place.error);
   return (

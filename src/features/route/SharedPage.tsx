@@ -1,8 +1,9 @@
-import { Link, useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PlaceRow } from '../../components/PlaceRow';
 import { colorVar, dayColor } from '../../components/dayColor';
+import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { PanelContext, usePanelPage } from '../../components/panel';
 import { importRoute, openTrip } from '../../components/routeActions';
@@ -22,7 +23,7 @@ import { useSharedRoute } from './sharedPlaces';
 
 /** A route that someone sent as a link, to look at and to take over. */
 export function SharedPage(): ReactNode {
-  const { city } = useParams({ from: '/city/$city/shared' });
+  const city = useCity();
   const code = useLocation({ select: (location) => location.hash });
   const trip = useMemo(() => decodeTrip(city, code), [city, code]);
   const title = `공유받은 ${typeof trip === 'string' ? city : cityList(trip.days.flat())} 일정`;

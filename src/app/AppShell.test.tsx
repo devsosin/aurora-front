@@ -1,8 +1,9 @@
-import { screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
+import { lastCity } from '../components/destination';
 import { mockApi } from '../test/api';
-import { city, picked, picks } from '../test/fixtures';
+import { city, keepOld, picked, picks, pin } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 
 const mapView = vi.hoisted(() => vi.fn((): ReactNode => null));
@@ -16,9 +17,67 @@ it('has the name in the title, and a logo that leads to the start page', async (
   });
   await user.click(screen.getByRole('link', { name: '오로라 첫 화면' }));
   await waitFor(() => {
-    expect(document.title).toBe('오로라 - 당신의 여행 나침반');
+    expect(document.title).toBe('타이베이 - 오로라');
   });
   expect(url()).toBe('/city/타이베이');
+});
+
+const CITIES = [city('가상시', '일본', ['top', 'parents']), city('다른시', '일본', ['top'])];
+const API = {
+  '/cities': () => CITIES,
+  '/picks': () => picks([picked(1, '첫 탑')]),
+  '/routes': () => ({ routes: [], hasMore: false, total: 0 }),
+};
+
+it('changes the city from the header, on the page one is on', async () => {
+  mockApi(API);
+  const { user, url, back } = renderApp('/city/가상시/routes?with=parents&view=parents');
+  await user.click(await screen.findByRole('link', { name: '가상시, 도시 바꾸기' }));
+  expect(screen.queryByRole('navigation', { name: '메뉴' })).not.toBeInTheDocument();
+  await user.click(await screen.findByRole('link', { name: /^다른시/ }));
+  await waitFor(() => {
+    // The view is not open there.
+    expect(url()).toBe('/city/다른시/routes?with=parents');
+  });
+  expect(await screen.findByRole('link', { name: '다른시, 도시 바꾸기' })).toBeVisible();
+  expect(screen.getByRole('link', { name: '여행 코스' })).toHaveAttribute('aria-current', 'page');
+
+  back(); // Not to the choice again
+  await waitFor(() => {
+    expect(url()).toBe('/city/가상시/routes?view=parents&with=parents');
+  });
+});
+
+it('closes the choice where it was opened', async () => {
+  mockApi(API);
+  const { user, url } = renderApp('/city/가상시?theme=night');
+  await screen.findByText('첫 탑');
+  await user.click(screen.getByRole('link', { name: '가상시, 도시 바꾸기' }));
+  await user.click(await screen.findByRole('button', { name: '가상시, 도시 고르기 닫기' }));
+  await waitFor(() => {
+    expect(url()).toBe('/city/가상시?theme=night');
+  });
+});
+
+it('starts in the city that was open last, but not in one that it does not know', async () => {
+  mockApi(API);
+  renderApp('/city/다른시/saved');
+  await waitFor(() => {
+    expect(lastCity()).toBe('다른시');
+  });
+  cleanup();
+  renderApp('/city/없는시/saved');
+  await screen.findByRole('link', { name: '없는시, 도시 바꾸기' });
+  cleanup();
+  const { url } = renderApp('/');
+  await waitFor(() => {
+    expect(url()).toBe('/city/다른시');
+  });
+});
+
+it('starts in the city of the trip for whoever was here before', () => {
+  keepOld({ 옛시: { days: [[pin(1, '탑')]] } });
+  expect(lastCity()).toBe('옛시');
 });
 
 it.each(['/auth/callback?access_token=secret&user=%7B%7D', '/index.html'])(

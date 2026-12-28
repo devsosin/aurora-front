@@ -1,8 +1,9 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { RouteStory } from '../../components/RouteStory';
+import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
 import { Button, LoadError, LoadingRows, Notice, field, tabs } from '../../components/ui';
@@ -16,11 +17,12 @@ import { WITH, durationLabel } from '../../lib/words';
 import styles from './routes.module.css';
 import { toTravellerRoute } from './travellerRoute';
 
+const TITLE = '다른 여행자의 코스 둘러보기';
 const COMPANIONS = Object.entries(WITH) as [Companion, string][];
 
 /** Orders of places from real blog posts, to look at and to start from. */
 export function RoutesPage(): ReactNode {
-  const { city } = useParams({ from: '/city/$city/routes' });
+  const city = useCity();
   const search = useSearch({ from: '__root__' });
   const { with: companion, topic, duration } = search;
   const navigate = useNavigate();
@@ -56,7 +58,7 @@ export function RoutesPage(): ReactNode {
     whole: true,
   });
   usePageTitle(`${city} 여행 코스`);
-  usePanelPage(`routes|${city}`, { title: `${city} 여행 코스`, restores: true });
+  usePanelPage(`routes|${city}`, { title: TITLE, restores: true });
 
   const show = (change: ListSearch) =>
     void navigate({
@@ -69,7 +71,7 @@ export function RoutesPage(): ReactNode {
   return (
     <>
       <div className={styles.head}>
-        <h1 tabIndex={-1}>다른 여행자의 코스 둘러보기</h1>
+        <h1 tabIndex={-1}>{TITLE}</h1>
         <p>블로그 후기에 나온 방문 순서예요. 내 일정으로 가져와 자유롭게 바꿔 보세요.</p>
       </div>
       <div className={tabs} role="group" aria-label="동행">

@@ -15,6 +15,10 @@
 | `/city/타이베이/check`    | AI 로 일정 점검하기: 질문 만들기와 복사, 받은 답변을 장소별 메모로 남기기                                  |
 | `/cities`                 | 도시 고르기                                                                                                |
 
+도시는 header 의 도시 버튼에서 바꿉니다. 장소, 여행 코스, 저장은 고른 도시를 따르고, 도시를 바꿔도 보던 화면에 머뭅니다(`/cities?page=routes`). 테마와 동행은 그대로 두고, 추천 기준은 새 도시에도 있을 때만 남깁니다. 도시를 읽는 곳은 `src/components/destination.ts` 의 `useCity` 하나입니다. 나중에 여러 도시를 함께 보게 되면 여기를 바꿉니다.
+
+`/` 는 마지막으로 본 도시로 갑니다(localStorage 의 `aurora-city`, 없으면 지금 일정의 첫 도시, 그것도 없으면 타이베이).
+
 고른 것은 URL 에 남아 그대로 공유할 수 있습니다. 예: `/city/타이베이?theme=food,night&view=parents`, `/city/타이베이?q=101`
 
 - `theme`: `sights`, `food`, `night`, `nature`, `cafe`, `shopping`, `culture`, `activity`, `rest`. 여러 개면 **하나라도 맞는 곳**을, 많이 맞는 곳과 그 테마를 말한 사람이 많은 곳부터 보여 줍니다(API 규칙). API 이름과의 짝은 `src/lib/themes.ts` 에 있습니다.
