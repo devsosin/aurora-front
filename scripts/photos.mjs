@@ -42,6 +42,8 @@ const LARGE = { width: 800, height: 600 };
 /** Lists show it at 80 pixels, pins at 40. */
 const SMALL = { width: 240, height: 240 };
 const WEBP = { quality: 65, effort: 6 };
+/** The thumbnail widths we ask Commons for. It answers 429 to other than its standard ones. */
+const THUMB_WIDTHS = [1920, 3840];
 
 const readJson = (path, fallback) =>
   existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : fallback;
@@ -126,6 +128,7 @@ function toFile(page) {
     width: info.width,
     height: info.height,
     mime: info.mime,
+    original: info.url,
     thumb: info.thumburl,
     author: meta('Attribution') || meta('Artist'),
     licence: meta('LicenseShortName').replace(/^CC0 1\.0$/, 'CC0'),
@@ -416,7 +419,7 @@ async function add() {
         action: 'query',
         titles: onCommons,
         ...FILE_PROPS,
-        iiurlwidth: '1920',
+        iiurlwidth: String(THUMB_WIDTHS[0]),
       });
       files.push(...query.pages.filter((page) => page.imageinfo).map(toFile));
     }
@@ -430,7 +433,8 @@ async function add() {
       const other = Object.keys(credits).find((k) => k !== id && credits[k].source === file.source);
       if (other) throw new Error(`${id}: ${title} is the photo of ${other}`);
 
-      const response = await request(file.thumb, COMMONS.gapMs);
+      const url = isFlickr(title) ? file.thumb : await downloadUrl(file, crop);
+      const response = await request(url, COMMONS.gapMs);
       await encode(id, await response.arrayBuffer(), crop);
       const changes = crop ? '잘라 냄, 크기 조정' : '크기 조정';
       credits[id] = { author: file.author, licence: file.licence, source: file.source, changes };
@@ -440,6 +444,23 @@ async function add() {
     };
     await Promise.all(batch.map(save));
   }
+}
+
+/** The smallest download from which the cropped part still covers the large size */
+async function downloadUrl({ title, width, height, thumb, original }, crop) {
+  if (!crop) return thumb;
+  const [, , w, h] = crop;
+  const needed = Math.max(LARGE.width / w, (LARGE.height / h) * (width / height));
+  const step = THUMB_WIDTHS.find((size) => size >= needed);
+  if (step === THUMB_WIDTHS[0]) return thumb;
+  if (!step || step >= width) return original;
+  const { query } = await commons({
+    action: 'query',
+    titles: title,
+    ...FILE_PROPS,
+    iiurlwidth: String(step),
+  });
+  return toFile(query.pages[0]).thumb;
 }
 
 const isFrom = (source, title) =>
