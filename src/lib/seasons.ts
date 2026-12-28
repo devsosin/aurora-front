@@ -1,4 +1,4 @@
-import type { PickedPlace, SeasonLabel, SeasonalPlaces } from './api/types';
+import type { SeasonLabel } from './api/types';
 
 const SEASONS = ['봄', '여름', '가을', '겨울'];
 
@@ -8,13 +8,6 @@ export const seasonKey = ({ when, what }: Pick<SeasonLabel, 'when' | 'what'>) =>
 /** Which labels there are is up to the API: here only the form counts. */
 export const isSeasonKey = (value: unknown): value is string =>
   typeof value === 'string' && SEASONS.some((when) => value.startsWith(`${when} `));
-
-/** Always the same one: it is a dependency of memos. */
-const NO_PLACES: PickedPlace[] = [];
-
-/** The places of the chosen label. Older servers send no labels. */
-export const placesInSeason = (seasonal: SeasonalPlaces[] | undefined, key: string | undefined) =>
-  seasonal?.find((group) => seasonKey(group) === key)?.places ?? NO_PLACES;
 
 /** How a label is shown and what its places are called, by key. Without the season where it is clear. */
 const LABELS: Record<string, { name: string; places: string } | undefined> = {

@@ -16,14 +16,17 @@ import { colorVar } from '../../components/dayColor';
 import { MapBare, MapLoading } from '../../components/MapMessage';
 import type { MapPlace, Stage } from '../../components/mapStage';
 import { PanelContext } from '../../components/panel';
-import { hasRouteCard, isMotionReduced, isNarrow } from '../../components/screen';
+import { CARD_WIDTH, hasRouteCard, isMotionReduced, isNarrow } from '../../components/screen';
 import { cityPhoto } from '../../components/cityPhotos';
 import { photoOf } from '../../components/photos';
 import type { City, PlacePin } from '../../lib/api/types';
+import type { Bounds, Box, View } from '../../lib/area';
+import { formatView, waitBefore } from '../../lib/area';
 import styles from './MapView.module.css';
 import { Signs } from './Signs';
-import type { Box, Taken } from './neighbours';
-import { arrivedAt, neighboursOf } from './neighbours';
+import { nearestLabel } from './label';
+import type { Here, Taken } from './neighbours';
+import { neighboursOf } from './neighbours';
 import type { PinLook } from './pins';
 import { cityLooks, inFirstView, pinBoxes, pinLabel, pinLooks, sameLooks } from './pins';
 import type { DayLine } from './ribbon';
@@ -37,8 +40,6 @@ const PLACE_ZOOM = 12.6;
 const LIST_ZOOM = 14;
 const LEAD_ZOOM = 16;
 const MOVE_MS = 600;
-/** The map must rest for so long: a finger may be about to move it further. */
-const REST_MS = 350;
 /** Marker offsets that put the middle of a pin on its place */
 const OFFSET = { photo: -24, number: -12, name: -14, dot: -7 };
 /** Closer by so much, cities that cover each other are apart. */
@@ -46,8 +47,6 @@ const CLOSER = 2;
 const DOT: PinLook = { kind: 'dot', shift: 0 };
 /** On a phone, above the pins of a list: a sign has its place there. */
 const SIGN_ROOM = 80;
-/** Of the route card and its margins */
-const CARD_WIDTH = 344;
 
 const moveTime = () => (isMotionReduced() ? 0 : MOVE_MS);
 /** On a phone the panel covers so much of the lower end (`covered`). */
@@ -61,12 +60,10 @@ const leadPadding = (covered: number, hasCard: boolean) =>
     ? { top: 36, bottom: 68 + covered, left: 52, right: 52 }
     : { ...padding(covered, hasCard), top: 50, bottom: 90, left: 100 };
 
-/** From the open city to others */
+/** From where one looks to the cities close by */
 export interface Way {
-  here: City;
+  here: Here;
   cities: City[];
-  /** Whether moving the map to another city opens it, as its sign does */
-  followsMap: boolean;
 }
 
 interface MapViewProps {
@@ -79,25 +76,27 @@ interface MapViewProps {
   /** The one that is open, or was when one began to choose another */
   city: string | undefined;
   dark: boolean;
-  /** null where the page is not about the city as a whole */
+  /** null where the page is not about an area as a whole */
   way: Way | null;
   /** Of the panel on a phone */
   height: string | null;
   onHover: (id: number | null) => void;
   onOpen: (place: MapPlace) => void;
   hrefOf: (place: MapPlace) => string;
-  /** `byMap`: the map is there already */
-  onGo: (city: City, byMap: boolean) => void;
+  /** Somebody has moved the map, and it rests. null where the page does not follow it */
+  onRest: ((view: View) => void) | null;
+  /** An area that has no name but maybe on the map */
+  asked: { frame: string; bounds: Bounds } | null;
+  onLabel: (label: { frame: string; name: string | null }) => void;
+  onGo: (city: City) => void;
   hrefOfCity: (city: City) => string;
-  /** Loads what the page of the city shows first */
-  prepare: (city: City) => Promise<void>;
 }
 
 function createMap(
   container: HTMLElement,
   dark: boolean,
   lines: DayLine[],
-  first?: PlacePin,
+  first?: Pick<PlacePin, 'lat' | 'lng'>,
 ): MapLibre {
   const map = new MapLibreMap({
     container,
@@ -145,16 +144,18 @@ export default function MapView({
   onHover,
   onOpen,
   hrefOf,
+  onRest,
+  asked,
+  onLabel,
   onGo,
   hrefOfCity,
-  prepare,
 }: MapViewProps) {
   const panel = use(PanelContext);
   const container = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'bare'>('loading');
   const [looks, setLooks] = useState<ReadonlyMap<number, PinLook>>(new Map());
-  const { places, lead, selectedId, frame, preview, whole } = stage;
+  const { places, lead, selectedId, frame, view, preview, whole } = stage;
   /** The cities of the map are there to choose from: the card with the route is not. */
   const isChoice = places[0]?.opens !== undefined;
   const hasSigns = way !== null && neighboursOf(way.here, way.cities).length > 0;
@@ -173,7 +174,7 @@ export default function MapView({
   }, [places, lead, selectedId, lines]);
 
   const start = useEffectEvent((element: HTMLElement) => {
-    const created = createMap(element, dark, lines, (preview ?? places)[0]);
+    const created = createMap(element, dark, lines, view ?? (preview ?? places)[0]);
     setMap(created);
     return created;
   });
@@ -188,7 +189,16 @@ export default function MapView({
     created.on('error', () => {
       setStatus((now) => (now === 'loading' ? 'bare' : now));
     });
+    // The library sees no release over what lies on the map or beside it: the drag would go on.
+    const release = (event: MouseEvent) => {
+      const inside = created.getCanvasContainer();
+      if (!created.dragPan.isActive() || inside.contains(event.target as Node)) return;
+      const { button, clientX, clientY } = event;
+      inside.dispatchEvent(new MouseEvent('mouseup', { button, clientX, clientY }));
+    };
+    window.addEventListener('mouseup', release);
     return () => {
+      window.removeEventListener('mouseup', release);
       created.remove();
     };
   }, []);
@@ -256,30 +266,53 @@ export default function MapView({
     };
   }, [map, measure, hovered, selectedId]);
 
-  // Moves to all places of a new list, to an opened place, and back to where the list was.
+  // Moves to where a new list is, to an opened place, and back to where the list was.
   const camera = useRef<{
+    /** Of the stage: where the map is, apart from an open place */
     frame: string;
+    /** Somebody has moved the map on from this frame, and the stage does not know it yet. */
+    left: string | null;
     back: { center: [number, number]; zoom: number } | null;
-    /** The city that one has moved the map to: its list must not move it again. */
-    arrived?: string;
-  }>({ frame: '', back: null });
+    selected: number | null;
+  }>({ frame: '', left: null, back: null, selected: null });
   useEffect(() => {
     const targets = preview ?? places;
     // Without a height the map is hidden: it moves when a page shows it again.
-    if (!map || targets.length === 0 || !map.getContainer().clientHeight) return;
-    map.resize();
+    if (!map || (!view && targets.length === 0) || !map.getContainer().clientHeight) return;
     const last = camera.current;
     const selected = places.find((place) => place.id === selectedId);
     const duration = last.frame || last.back ? moveTime() : 0;
     const covered = panel.covered();
     if (selected) {
+      last.left = null;
+      // Once: the places around it change when somebody moves the map on from here.
+      if (last.selected === selected.id) return;
+      last.selected = selected.id;
       if (last.frame && !last.back) {
         last.back = { center: map.getCenter().toArray(), zoom: map.getZoom() };
       }
+      map.resize();
       moveToPlace(map, selected, covered, duration);
-    } else if (last.arrived && frame.startsWith(`${last.arrived}|`)) {
-      camera.current = { frame, back: null };
-    } else if (last.frame !== frame) {
+      return;
+    }
+    // Its page is open, but where it is has not come yet.
+    if (selectedId !== null) return;
+    last.selected = null;
+    if (last.left === frame) return;
+    last.left = null;
+    if (last.frame !== frame) {
+      camera.current = { ...last, frame, back: null };
+      // Only here: it ends every movement, and somebody may be dragging the map while a list comes.
+      map.resize();
+      if (view) {
+        map.flyTo({
+          center: [view.lng, view.lat],
+          zoom: view.zoom,
+          offset: middle(covered),
+          duration,
+        });
+        return;
+      }
       const bounds = new LngLatBounds();
       const inSight =
         whole || preview
@@ -296,12 +329,11 @@ export default function MapView({
         maxZoom: lead > 1 ? LEAD_ZOOM : LIST_ZOOM,
         duration,
       });
-      camera.current = { frame, back: null };
     } else if (last.back) {
       map.easeTo({ ...last.back, duration });
       last.back = null;
     }
-  }, [map, panel, places, lead, isChoice, hasSigns, preview, whole, selectedId, frame]);
+  }, [map, panel, places, lead, isChoice, hasSigns, preview, whole, selectedId, frame, view]);
 
   useEffect(() => {
     if (!map || !day) return;
@@ -314,40 +346,35 @@ export default function MapView({
     });
   }, [map, panel, day]);
 
-  // One has moved the map to another city and leaves it there: the page follows. Its list is loaded
-  // before, so that everything changes at once and the map does not become empty.
-  const followed = way?.followsMap ? way : null;
-  const under = useEffectEvent(() => {
-    if (!map || !followed) return undefined;
+  // The list follows when somebody moves the map and leaves it there, not when the app moves it.
+  const follows = onRest !== null;
+  const sent = useRef<number[]>([]);
+  const report = useEffectEvent(() => {
+    if (!map || !onRest) return;
     const { clientWidth, clientHeight } = map.getContainer();
     const [right, down] = middle(panel.covered());
-    const seen = map.unproject([clientWidth / 2 + right, clientHeight / 2 + down]);
-    return arrivedAt(seen, map.getZoom(), followed.here, followed.cities);
+    const { lat, lng } = map.unproject([clientWidth / 2 + right, clientHeight / 2 + down]);
+    const next = { lat, lng, zoom: map.getZoom() };
+    const frameOfNext = `at|${formatView(next)}`;
+    if (frameOfNext === camera.current.frame) return;
+    sent.current = [...sent.current.filter((time) => performance.now() - time < 60_000)];
+    sent.current.push(performance.now());
+    // It is there already. An open place stays open, but the way back from it is a new one.
+    const left = selectedId === null && frame !== frameOfNext ? frame : null;
+    camera.current = { ...camera.current, frame: frameOfNext, left, back: null };
+    onRest(next);
   });
-  const arrive = useEffectEvent(async (isStill: () => boolean) => {
-    const city = under();
-    if (!city) return;
-    await prepare(city);
-    if (!isStill()) return;
-    camera.current = { frame: 'arrived', back: null, arrived: city.city };
-    onGo(city, true);
-  });
-  const isFollowed = followed !== null;
-  const hereName = way?.here.city;
   useEffect(() => {
-    if (!map || !isFollowed) return;
+    if (!map || !follows) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let moves = 0;
     const start = () => {
-      moves++;
       clearTimeout(timer);
     };
     const end = (event: MapLibreEvent) => {
       // Only what someone does has one, not what the app does.
       if (!event.originalEvent) return;
-      const now = moves;
       clearTimeout(timer);
-      timer = setTimeout(() => void arrive(() => now === moves), REST_MS);
+      timer = setTimeout(report, waitBefore(sent.current, performance.now()));
     };
     map.on('movestart', start);
     map.on('moveend', end);
@@ -356,7 +383,28 @@ export default function MapView({
       map.off('movestart', start);
       map.off('moveend', end);
     };
-  }, [map, isFollowed, hereName]);
+  }, [map, follows]);
+
+  // The names on the map, where the API has none. They may still be on their way.
+  const answer = useEffectEvent(onLabel);
+  useEffect(() => {
+    if (!map || !asked) return;
+    const { frame, bounds } = asked;
+    const look = (isLast: boolean) => {
+      const name = map.getSource(TILE_SOURCE) ? nearestLabel(map, bounds) : null;
+      if (name === null && !isLast) return false;
+      answer({ frame, name });
+      return true;
+    };
+    if (look(map.loaded() && !map.isMoving())) return;
+    const onIdle = () => {
+      look(true);
+    };
+    void map.once('idle', onIdle);
+    return () => {
+      map.off('idle', onIdle);
+    };
+  }, [map, asked]);
 
   const seen = useCallback((): Box => {
     const { clientWidth, clientHeight } = map?.getContainer() ?? {
@@ -430,9 +478,7 @@ export default function MapView({
             taken={taken}
             height={height}
             hrefOf={hrefOfCity}
-            onGo={(city) => {
-              onGo(city, false);
-            }}
+            onGo={onGo}
           />
         )}
       </div>

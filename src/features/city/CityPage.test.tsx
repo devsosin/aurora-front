@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { mockApi } from '../../test/api';
-import { city, picked, picks, pin, status } from '../../test/fixtures';
+import { city, kept, picked, picks, pin } from '../../test/fixtures';
 import { renderApp } from '../../test/renderApp';
 
 const CITIES = [city('가상시', '일본', ['top', 'parents']), city('다른시', '스페인', ['top'])];
@@ -32,8 +32,10 @@ it('combines themes and a view in the URL and in the request', async () => {
 
   expect(url()).toBe('/city/가상시?theme=food,night&view=parents');
   await waitFor(() => {
-    expect(requests).toContain(
-      '/v1/cities/가상시/picks?view=parents&themes=식도락,야경/도시&page=0',
+    expect(requests).toContainEqual(
+      expect.stringMatching(
+        /^\/v1\/map\/picks\?north=.*&view=parents&themes=식도락,야경\/도시&page=0$/,
+      ),
     );
   });
   expect(await theme('야경')).toHaveAttribute('aria-pressed', 'true');
@@ -44,111 +46,73 @@ it('combines themes and a view in the URL and in the request', async () => {
   });
 });
 
-const NAMES = ['관광/명소', '식도락', '야경/도시', '카페투어'];
-/** The counts of the API: those named here, 0 for the rest */
-const counts = (places: Record<string, number>) =>
-  NAMES.map((name) => ({ name, placeCount: places[name] ?? 0 }));
-const offered = async () => {
-  const group = within(await screen.findByRole('group', { name: /무엇을 하고 싶으세요/ }));
-  return group.getAllByRole('button').map((button) => button.textContent);
-};
-
-it('hides themes without a chosen place, but not one that is chosen', async () => {
+it('offers a way on when no place of the map has the theme', async () => {
   mockApi({
+    '/cities': () => [
+      { ...CITIES[0], lat: 1, lng: 1.5 },
+      { ...CITIES[1], lat: 1, lng: 1.1 },
+    ],
+    '/map/picks': (url) => picks(url.searchParams.has('themes') ? [] : [picked(1, '탑')]),
+    '/picks': () => picks([picked(1, '탑')]),
+  });
+  const { user, url, back } = renderApp('/city/가상시?theme=shopping&at=1,1,12');
+
+  expect(
+    await screen.findByText("이 지역에는 아직 소개할 '쇼핑' 테마 장소가 없어요"),
+  ).toBeVisible();
+  const nearest = within(screen.getByRole('navigation', { name: '가까운 도시' }));
+  expect(nearest.getAllByRole('link').map((link) => link.textContent)).toEqual([
+    '다른시 11km',
+    '가상시 56km',
+  ]);
+  await user.click(screen.getByRole('button', { name: '더 넓은 지역 보기' }));
+  expect(url()).toBe('/city/가상시?theme=shopping&at=1,1,10');
+  back();
+  await user.click(await screen.findByRole('button', { name: '모든 테마 보기' }));
+  expect(url()).toBe('/city/가상시?at=1,1,12');
+  expect(await screen.findByText('탑')).toBeVisible();
+});
+
+it('says in one line that a companion has nothing here, and shows other places', async () => {
+  const requests = mockApi({
     '/cities': () => CITIES,
-    '/picks': (url) =>
-      url.searchParams.get('view') === 'parents'
-        ? picks(url.searchParams.get('themes') === '카페투어' ? [] : [picked(1, '탑')], {
-            view: status('parents'),
-            themes: counts({ '관광/명소': 1 }),
-          })
-        : picks([picked(1, '탑')], { themes: counts({ '관광/명소': 1, 카페투어: 2 }) }),
+    '/map/picks': (url) =>
+      picks(url.searchParams.get('view') === 'kids' ? [] : [picked(1, '산길')], {
+        center: { name: '산골', city: null },
+      }),
+    '/picks': () => picks([picked(1, '탑')]),
   });
-  const { user, url } = renderApp('/city/가상시');
-  await waitFor(async () => {
-    // The rest of the nine is not in the answer: it stays.
-    expect(await offered()).toEqual([
-      '전체',
-      '명소',
-      '자연',
-      '카페',
-      '쇼핑',
-      '문화, 역사',
-      '액티비티',
-      '휴양',
-    ]);
-  });
-
-  await user.click(await theme('카페'));
-  await user.click(await screen.findByRole('button', { name: '부모님과' }));
-  expect(
-    await screen.findByRole('heading', {
-      name: "'부모님과' 탭에는 '카페' 테마 추천이 아직 없어요",
-    }),
-  ).toBeVisible();
-  expect(await theme('카페')).toHaveAttribute('aria-pressed', 'true');
-
-  await user.click(await theme('카페'));
-  await waitFor(async () => {
-    expect(await offered()).not.toContain('카페');
-  });
-  expect(screen.getByRole('button', { name: '전체' })).toHaveFocus();
-  expect(url()).toBe('/city/가상시?view=parents');
-});
-
-it.each([
-  ['an older server', undefined],
-  ['no counts yet', []],
-])('shows all themes and claims no order with %s', async (_name, themes) => {
-  mockApi({ '/cities': () => CITIES, '/picks': () => picks([picked(1, '탑')], { themes }) });
-  renderApp('/city/가상시?theme=night');
-  expect(await screen.findByText("'야경' 테마 1곳")).toBeVisible();
-  expect(await offered()).toHaveLength(10);
-});
-
-it('names the order of a theme: people who mention it', async () => {
-  const themes = counts({ '야경/도시': 1, 식도락: 1 });
-  mockApi({ '/cities': () => CITIES, '/picks': () => picks([picked(1, '탑')], { themes }) });
-  const { user } = renderApp('/city/가상시?theme=night');
-  expect(await screen.findByText("'야경' 후기가 많은 1곳")).toBeVisible();
-  await user.click(await theme('맛집'));
-  expect(
-    await screen.findByText("여행자 40명의 후기에서 고른 '맛집, 야경' 테마 1곳"),
-  ).toBeVisible();
-});
-
-it('offers a way on when no chosen place has the theme', async () => {
-  mockApi({
-    '/cities': () => CITIES,
-    '/picks': (url) =>
-      url.searchParams.get('page') === '0'
-        ? picks([], { view: status('parents'), hasMore: true, total: 1 })
-        : picks([picked(2, '작은 가게')], { total: 1 }),
-  });
-  const { user, url } = renderApp('/city/가상시?theme=shopping&view=parents');
-
-  expect(
-    await screen.findByRole('heading', {
-      name: "'부모님과' 탭에는 '쇼핑' 테마 추천이 아직 없어요",
-    }),
-  ).toBeVisible();
-  expect(await screen.findByRole('heading', { name: "'쇼핑' 후기에 나온 다른 곳" })).toBeVisible();
-  expect(screen.getByText('여행자 40명의 후기에서 찾아봤어요')).toBeVisible();
-  expect(await screen.findByText('작은 가게')).toBeVisible();
-
-  await user.click(screen.getByRole('button', { name: '추천 탭에서 보기' }));
-  expect(url()).toBe('/city/가상시?theme=shopping');
+  renderApp('/city/가상시?view=kids&at=3,3,12');
+  expect(await screen.findByText('산길')).toBeVisible();
+  expect(screen.getByText(/^이 지역의 '아이와' 추천은 아직 없어요/)).toBeVisible();
+  expect(await screen.findByRole('link', { name: '산골, 도시 바꾸기' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: '아이와' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(requests.filter((r) => r.includes('/map/picks'))).toHaveLength(2);
 });
 
 it('leads from a short list of a view to the recommended places with the theme', async () => {
-  mockApi({
-    '/cities': () => CITIES,
-    '/picks': () => picks([picked(1, '탑')], { view: status('parents') }),
-  });
+  mockApi({ '/cities': () => CITIES, '/picks': () => picks([picked(1, '탑')]) });
   const { user, url } = renderApp('/city/가상시?theme=food&view=parents');
 
   await user.click(await screen.findByRole('button', { name: "추천 탭에서 '맛집' 더 보기" }));
   expect(url()).toBe('/city/가상시?theme=food');
+});
+
+it('shows places without a city with their region, and adds them under that name', async () => {
+  const spring = { ...picked(2, '온천 마을'), city: null, region: '산골' };
+  mockApi({
+    '/cities': () => CITIES,
+    '/map/picks': () => picks([{ ...picked(1, '탑'), city: '가상시', region: null }, spring]),
+    '/picks': () => picks([picked(1, '탑')]),
+  });
+  const { user } = renderApp('/city/가상시?at=1,1,10');
+  expect(await screen.findByText('산골, 명소, 12명이 다녀왔어요')).toBeVisible();
+  expect(screen.getByText('가상시, 명소, 12명이 다녀왔어요')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: '온천 마을 일정에 담기' }));
+  expect(kept().trips[0]?.days).toMatchObject([[{ id: 2, city: '산골' }]]);
 });
 
 it('adds the next page and keeps the first', async () => {
@@ -165,15 +129,6 @@ it('adds the next page and keeps the first', async () => {
   expect(await screen.findByText('둘째 탑')).toBeVisible();
   expect(screen.getByText('첫 탑')).toBeVisible();
   expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
-});
-
-it('explains a shared link to a view that is closed', async () => {
-  mockApi({ '/cities': () => CITIES, '/picks': () => picks([], { view: status('solo', false) }) });
-  const { user, url } = renderApp('/city/가상시?view=solo');
-
-  expect(await screen.findByText("가상시의 '혼자' 추천은 아직 없어요")).toBeVisible();
-  await user.click(screen.getByRole('button', { name: '추천 탭에서 보기' }));
-  expect(url()).toBe('/city/가상시');
 });
 
 it('finds a place by its former name and shows that name', async () => {
@@ -219,7 +174,7 @@ it('shows the written line of a place until something is chosen', async () => {
   const places = [picked(1, '첫 탑', { line: '강 건너 야경 보기 좋음' }), picked(2, '둘째 탑')];
   mockApi({
     '/cities': () => CITIES,
-    '/picks': (url) => picks(places, { view: status(url.searchParams.get('view') as 'top') }),
+    '/picks': () => picks(places),
   });
   const { user, back } = renderApp('/city/가상시');
   expect(await screen.findByText('강 건너 야경 보기 좋음')).toBeVisible();

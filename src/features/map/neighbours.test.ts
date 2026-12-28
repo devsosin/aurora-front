@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { city } from '../../test/fixtures';
-import { arrivedAt, neighboursOf, placeSigns, signAt } from './neighbours';
+import { neighboursOf, placeSigns, signAt } from './neighbours';
 
 const at = (name: string, lat: number, lng: number) => ({
   ...city(name, '일본', ['top']),
@@ -12,12 +12,6 @@ const KYOTO = at('교토', 35.004, 135.767);
 const NAGOYA = at('나고야', 35.171, 136.906);
 const TOKYO = at('도쿄', 35.67, 139.733);
 const CITIES = [TOKYO, NAGOYA, OSAKA, KYOTO];
-/** So far on the way from Osaka to Kyoto */
-const way = (part: number) => ({
-  lat: OSAKA.lat + (KYOTO.lat - OSAKA.lat) * part,
-  lng: OSAKA.lng + (KYOTO.lng - OSAKA.lng) * part,
-});
-
 it('knows the cities for a trip of a day, the nearest first', () => {
   const names = (here: typeof OSAKA) =>
     neighboursOf(here, CITIES).map((n) => `${n.city.city} ${Math.round(n.km)}`);
@@ -26,22 +20,13 @@ it('knows the cities for a trip of a day, the nearest first', () => {
   expect(names(TOKYO)).toEqual([]);
 });
 
-it('changes the city near the other one only, and not back at once', () => {
-  const from = (here: typeof OSAKA, part: number, zoom = 11) =>
-    arrivedAt(way(part), zoom, here, CITIES)?.city;
-  expect(from(OSAKA, 0.5)).toBeUndefined();
-  expect(from(OSAKA, 0.6)).toBeUndefined();
-  expect(from(OSAKA, 0.7)).toBe('교토');
-  expect(from(KYOTO, 0.7)).toBeUndefined();
-  expect(from(KYOTO, 0.4)).toBeUndefined();
-  expect(from(KYOTO, 0.3)).toBe('오사카');
-  // Too far away to see its places
-  expect(from(OSAKA, 1, 9)).toBeUndefined();
-});
-
-it('stays between cities, and arrives in one far away', () => {
-  expect(arrivedAt({ lat: 34, lng: 138 }, 11, OSAKA, CITIES)).toBeUndefined();
-  expect(arrivedAt(TOKYO, 11, OSAKA, CITIES)?.city).toBe('도쿄');
+it('looks from anywhere between the cities', () => {
+  const between = { city: '', lat: 35.1, lng: 136.3 };
+  expect(neighboursOf(between, CITIES).map((n) => n.city.city)).toEqual([
+    '교토',
+    '나고야',
+    '오사카',
+  ]);
 });
 
 it('puts a sign on its city, or at the edge towards it', () => {

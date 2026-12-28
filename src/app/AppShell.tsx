@@ -7,12 +7,13 @@ import {
   useRouterState,
   useSearch,
 } from '@tanstack/react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { PREVIEW_COLOR, dayColor } from '../components/dayColor';
 import { cityLink, lastCity, rememberCity, useCity } from '../components/destination';
+import { MapListContext } from '../components/area';
 import { MapLoading } from '../components/MapMessage';
 import type { MapPlace } from '../components/mapStage';
 import { EMPTY_STAGE, MapStageContext } from '../components/mapStage';
@@ -21,17 +22,19 @@ import { PanelContext, createPanel } from '../components/panel';
 import type { PanelHeight } from '../components/panelStops';
 import { ChoiceView } from '../components/ChoiceView';
 import { ToastView } from '../components/ToastView';
-import { hideToast, showToast } from '../components/toast';
 import { RouteCard } from '../features/route/RouteCard';
 import { APP_NAME, TAGLINE } from '../components/usePageTitle';
-import { citiesQuery, picksQuery } from '../lib/api/queries';
+import { citiesQuery } from '../lib/api/queries';
 import type { City, PlacePin } from '../lib/api/types';
+import type { View } from '../lib/area';
+import { formatView } from '../lib/area';
 import { useColorScheme } from '../lib/colorScheme';
 import type { ListSearch } from '../lib/search';
 import { toRoutesSearch } from '../lib/search';
 import { useTrip } from '../lib/trip/store';
 import { MapUnavailable } from './MapUnavailable';
 import { useAfterList } from './useAfterList';
+import { useMapLayout, useMapPlaces } from './useMapPlaces';
 import styles from './AppShell.module.css';
 
 const MapView = lazy(() => import('../features/map/MapView'));
@@ -89,42 +92,58 @@ export function AppShell(): ReactNode {
     if (here) rememberCity(here.city);
   }, [here]);
 
-  // To the next city on the map: the same page there. A name that is searched holds the city.
-  const client = useQueryClient();
-  const followsMap = page === undefined && !search.q;
-  const way = useMemo(
-    () =>
-      here && cities.data && (page === undefined || page === 'routes')
-        ? { here, cities: cities.data, followsMap }
-        : null,
-    [here, cities.data, page, followsMap],
-  );
+  // What the panel covers changes with its height, without another size of the map.
+  const covered = useCallback(() => panel.covered(), [panel]);
+  const { layout, measure, attachMap, attachCard } = useMapLayout(covered);
+  useEffect(measure, [measure, height]);
+
+  const hasPlaces = page === undefined || page === 'place';
+  const [label, setLabel] = useState<{ frame: string; name: string | null } | null>(null);
+  const { list, asked, isSettled, name } = useMapPlaces({
+    city: hasPlaces ? openCity : '',
+    centre: here,
+    search,
+    selected: stage.places.find(({ id }) => id === stage.selectedId),
+    layout,
+    label,
+  });
+  const { where, view } = list;
+  // While a name is searched, the map shows what was found.
+  const follows = hasPlaces && !search.q;
+  const onRest = (next: View) => {
+    measure();
+    void navigate({
+      to: '.',
+      search: (old) => ({ ...old, at: formatView(next) }),
+      replace: true,
+    });
+  };
+  // The courses, the views and what is saved belong to a city: the address goes along.
+  const cityOfMap = search.at && isSettled ? where?.city : undefined;
+  const { at } = search;
+  useEffect(() => {
+    if (page !== undefined || !openCity || !cityOfMap || cityOfMap === openCity) return;
+    void navigate({
+      to: '/city/$city',
+      params: { city: cityOfMap },
+      search: (old) => ({ ...old, at }),
+      replace: true,
+    });
+  }, [navigate, page, openCity, cityOfMap, at]);
+
+  const way = useMemo(() => {
+    if (!cities.data) return null;
+    if (page === 'routes') return here ? { here, cities: cities.data } : null;
+    if (page !== undefined) return null;
+    if (!at) return here ? { here, cities: cities.data } : null;
+    return view && { here: { ...view, city: where?.city ?? '' }, cities: cities.data };
+  }, [cities.data, page, here, at, view, where?.city]);
   const nextCity = (next: City) =>
     cityLink(next, { ...search, page: page === 'routes' ? page : undefined });
-  // What it says is no longer so in another city.
-  const arrival = useRef<{ city: string; id: number }>(null);
-  useEffect(
-    () => () => {
-      if (arrival.current?.city === openCity) hideToast(arrival.current.id);
-    },
-    [openCity],
-  );
-  const goOn = (next: City, byMap: boolean) => {
-    panel.stayAside();
-    void navigate(nextCity(next));
-    if (!byMap || !here) return;
-    const before = cityLink(here, search);
-    const id = showToast(`이제 ${next.city} 장소를 보여 드려요`, () => {
-      panel.stayAside();
-      void navigate(before);
-    });
-    arrival.current = { city: next.city, id };
-  };
-  const prepare = (next: City) => {
-    const { view = 'top', theme = [] } = nextCity(next).search;
-    // Without an answer the page of the city says so, and offers to try again.
-    return client.infiniteQuery(picksQuery(next.city, view, theme)).then(noop, noop);
-  };
+
+  // An address can name a region, such as that of a place of the trip. Only cities have courses.
+  const isRegion = cities.data !== undefined && openCity !== '' && !here;
+  const courseCity = (isRegion && lastCity()) || city || '';
 
   const { days } = useTrip();
   const lines = useMemo(
@@ -145,13 +164,17 @@ export function AppShell(): ReactNode {
     [panel],
   );
   const mapStage = useMemo(() => ({ setStage, hovered, setHovered, showDay }), [hovered, showDay]);
-  const linkOf = ({ id, city: own = openCity, opens }: MapPlace) => {
+  const inList = useMemo(() => new Set(stage.places.map(({ id }) => id)), [stage.places]);
+  const linkOf = ({ id, city: ownCity, opens }: MapPlace) => {
     // Its page takes the place of the question.
     if (opens) return { ...cityLink(opens, { ...search, page: pageOfCity }), replace: true };
+    const own = ownCity ?? openCity;
+    // A place of the trip can be far from the list: its page then starts a new one around it.
+    const kept = own === openCity ? { ...search, at: undefined } : {};
     return {
       to: '/city/$city/place/$placeId',
       params: { city: own, placeId: String(id) },
-      search: own === openCity ? search : {},
+      search: inList.has(id) ? search : kept,
     } as const;
   };
 
@@ -164,7 +187,15 @@ export function AppShell(): ReactNode {
             <span>{APP_NAME}</span>
             <span className={styles.tagline}>- {TAGLINE}</span>
           </Link>
-          {city && <CityButton city={city} page={page} search={search} pageOfCity={pageOfCity} />}
+          {city && (
+            <CityButton
+              city={city}
+              name={hasPlaces && openCity ? name : city}
+              page={page}
+              search={search}
+              pageOfCity={pageOfCity}
+            />
+          )}
           {city && page !== 'cities' && (
             <nav className={styles.nav} aria-label="메뉴">
               <Link
@@ -176,7 +207,11 @@ export function AppShell(): ReactNode {
               >
                 장소
               </Link>
-              <Link to="/city/$city/routes" params={{ city }} search={toRoutesSearch(search)}>
+              <Link
+                to="/city/$city/routes"
+                params={{ city: courseCity }}
+                search={toRoutesSearch(search)}
+              >
                 여행 코스
               </Link>
               <Link
@@ -225,11 +260,13 @@ export function AppShell(): ReactNode {
             </div>
             <div className={styles.page}>
               <PanelContext value={panel}>
-                <Outlet />
+                <MapListContext value={list}>
+                  <Outlet />
+                </MapListContext>
               </PanelContext>
             </div>
           </main>
-          <div className={styles.map} inert={height === 'high'}>
+          <div ref={attachMap} className={styles.map} inert={height === 'high'}>
             <CatchBoundary getResetKey={() => 'map'} errorComponent={MapUnavailable}>
               <Suspense fallback={<MapLoading />}>
                 {showsMap ? (
@@ -244,9 +281,15 @@ export function AppShell(): ReactNode {
                       way={way}
                       height={height}
                       onHover={setHovered}
-                      onGo={goOn}
+                      onRest={follows ? onRest : null}
+                      asked={asked}
+                      onLabel={setLabel}
+                      onGo={(next) => {
+                        // The list stays open while another city comes into it. A page of its own does not.
+                        if (page === 'routes') panel.stayAside();
+                        void navigate(nextCity(next));
+                      }}
                       hrefOfCity={(next) => router.buildLocation(nextCity(next)).href}
-                      prepare={prepare}
                       onOpen={(pin) => void navigate(linkOf(pin))}
                       hrefOf={(pin) => router.buildLocation(linkOf(pin)).href}
                     />
@@ -257,7 +300,7 @@ export function AppShell(): ReactNode {
               </Suspense>
             </CatchBoundary>
             {openCity && page !== 'my-route' && page !== 'shared' && (
-              <aside className={styles.card} aria-label="내 일정">
+              <aside ref={attachCard} className={styles.card} aria-label="내 일정">
                 <RouteCard city={openCity} search={search} onRoutes={page === 'routes'} />
               </aside>
             )}
@@ -272,6 +315,8 @@ export function AppShell(): ReactNode {
 
 interface CityButtonProps {
   city: string;
+  /** What the map shows: null for more than one city or region, empty while it is not known */
+  name: string | null;
   page: Page | undefined;
   search: ListSearch;
   /** While one chooses: the page that a city opens */
@@ -279,7 +324,7 @@ interface CityButtonProps {
 }
 
 /** Where one goes. It leads to the other cities, and from there back to this one. */
-function CityButton({ city, page, search, pageOfCity }: CityButtonProps) {
+function CityButton({ city, name, page, search, pageOfCity }: CityButtonProps) {
   const router = useRouter();
   const navigate = useNavigate();
   if (page === 'cities') {
@@ -302,7 +347,7 @@ function CityButton({ city, page, search, pageOfCity }: CityButtonProps) {
       </button>
     );
   }
-  const { theme, view, with: companion, topic } = search;
+  const { theme, view, season, with: companion, topic } = search;
   return (
     <Link
       className={styles.city}
@@ -310,16 +355,17 @@ function CityButton({ city, page, search, pageOfCity }: CityButtonProps) {
       search={{
         theme,
         view,
+        season,
         with: companion,
         topic,
         page: page === 'routes' || page === 'saved' ? page : undefined,
       }}
-      aria-label={`${city}, 도시 바꾸기`}
+      aria-label={name ? `${name}, 도시 바꾸기` : CHOOSE}
     >
-      <span>{city}</span>
+      <span>{name ?? CHOOSE}</span>
       <Icon name="down" />
     </Link>
   );
 }
 
-const noop = () => undefined;
+const CHOOSE = '도시 고르기';

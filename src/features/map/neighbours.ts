@@ -1,17 +1,10 @@
 import type { City } from '../../lib/api/types';
+import type { Box } from '../../lib/area';
 import { distanceKm } from '../../lib/geo';
 
 export interface Point {
   x: number;
   y: number;
-}
-
-/** The part of the map that is seen, in pixels */
-export interface Box {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
 }
 
 export interface Size {
@@ -21,37 +14,16 @@ export interface Size {
 
 /** A trip of a day: Kyoto from Osaka (44 km), and Nagoya from Kyoto (105 km) */
 const NEAR_KM = 120;
-/** Farther away one looks at a region, not at the places of a city. */
-const ARRIVE_ZOOM = 9.5;
-/**
- * The middle of the map is in another city from here on. It must also be twice as close to it as to
- * the open one. So between two cities nothing changes, and after a change it takes most of the way
- * back to change again.
- */
-const ARRIVE_KM = 15;
+/** Where one looks from: a city, or any part of the map, which is in no city (empty) or in one */
+export type Here = Pick<City, 'city' | 'lat' | 'lng'>;
 
 /** The nearest first */
-export const neighboursOf = (here: City, cities: City[]) =>
+export const neighboursOf = (here: Here, cities: City[]) =>
   cities
     .filter((city) => city.city !== here.city)
     .map((city) => ({ city, km: distanceKm(here, city) }))
     .filter(({ km }) => km <= NEAR_KM)
     .sort((a, b) => a.km - b.km);
-
-/** The other city that one has moved the map to, if any. `middle` is that of the map that is seen. */
-export function arrivedAt(
-  middle: { lat: number; lng: number },
-  zoom: number,
-  here: City,
-  cities: City[],
-): City | undefined {
-  if (zoom < ARRIVE_ZOOM) return undefined;
-  const [nearest] = cities
-    .map((city) => ({ city, km: distanceKm(middle, city) }))
-    .sort((a, b) => a.km - b.km);
-  if (!nearest || nearest.city.city === here.city || nearest.km > ARRIVE_KM) return undefined;
-  return distanceKm(middle, here) > 2 * nearest.km ? nearest.city : undefined;
-}
 
 /**
  * Where the middle of a sign goes: on its city, or at the edge in its direction (`angle`, clockwise

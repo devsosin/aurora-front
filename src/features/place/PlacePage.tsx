@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
@@ -6,6 +6,7 @@ import { Icon } from '../../components/Icon';
 import { PlaceRow } from '../../components/PlaceRow';
 import { AddButton, SaveButton } from '../../components/routeButtons';
 import { toggleSavedPlace } from '../../components/routeActions';
+import { NO_PLACES, useMapList } from '../../components/area';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
@@ -22,17 +23,18 @@ import {
 } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
 import { isNotFound } from '../../lib/api/client';
-import { picksQuery, placeQuery } from '../../lib/api/queries';
+import { placeQuery } from '../../lib/api/queries';
 import type {
   Companion,
   CompanionStat,
-  PickedPlace,
+  MapPickedPlace,
   PlaceDetail,
   Reason,
 } from '../../lib/api/types';
+import { formatView } from '../../lib/area';
 import { stateOf } from '../../lib/facts';
 import { distanceKm, distanceLabel } from '../../lib/geo';
-import { bySeason, placesInSeason, seasonKey, seasonName, seasonNote } from '../../lib/seasons';
+import { bySeason, seasonKey, seasonName, seasonNote } from '../../lib/seasons';
 import type { ListSearch } from '../../lib/search';
 import { writtenLine } from '../../lib/search';
 import { hasPlace, toPin } from '../../lib/trip/days';
@@ -47,27 +49,20 @@ import { usePlaceReasons } from './usePlaceReasons';
 const OFTEN = 1.3;
 const NEARBY_COUNT = 3;
 const NEARBY_KM = 10;
-const NO_THEMES: never[] = [];
 
 export function PlacePage(): ReactNode {
   const city = useCity();
   const { placeId } = useParams({ from: '/city/$city/place/$placeId' });
   const search = useSearch({ from: '__root__' });
-  const { view = 'top', theme: themes = NO_THEMES, season } = search;
+  const { view = 'top' } = search;
   const companion = companionOf(view);
   const id = Number(placeId);
   const place = useQuery({ ...placeQuery(id, companion), enabled: Number.isInteger(id) });
 
-  // The list that was left stays on the map; the city's best places are there for a shared link.
-  const list = useInfiniteQuery(picksQuery(city, view, themes));
-  const best = useInfiniteQuery(picksQuery(city, 'top', NO_THEMES));
-  const inSeason = placesInSeason(list.data?.pages[0]?.seasonal, season);
-  const around = useMemo(() => {
-    const listed = [list, best].flatMap((q) => q.data?.pages.flatMap((page) => page.places) ?? []);
-    const all = [...inSeason, ...listed];
-    return [...new Map(all.map((p) => [p.id, p])).values()];
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the data counts
-  }, [inSeason, list.data, best.data]);
+  // The list that was left stays on the map, and follows it from here too.
+  const { listed, frame, view: mapView, isRegion } = useMapList();
+  const around = listed?.places ?? NO_PLACES;
+  const missing = !Number.isInteger(id) || isNotFound(place.error);
 
   const pins = useMemo(() => {
     const others = around.filter((p) => p.id !== place.data?.id);
@@ -76,17 +71,19 @@ export function PlacePage(): ReactNode {
   }, [place.data, around]);
   useShowOnMap({
     places: pins,
-    lead: inSeason.filter((p) => p.id !== place.data?.id).length + (place.data ? 1 : 0),
-    selectedId: place.data?.id,
-    frame: `place|${placeId}`,
+    lead: place.data ? 1 : 0,
+    selectedId: missing ? null : id,
+    frame,
+    view: mapView,
   });
   usePageTitle(place.data?.name ?? city);
   usePanelPage(`place|${placeId}`, { title: place.data?.name ?? '장소' });
 
-  const missing = !Number.isInteger(id) || isNotFound(place.error);
+  // A region has no list of its own: back to the one around the place.
+  const back = isRegion && mapView ? { ...search, at: formatView(mapView) } : search;
   return (
     <>
-      <Link className={backLink} to="/city/$city" params={{ city }} search={search}>
+      <Link className={backLink} to="/city/$city" params={{ city }} search={back}>
         <Icon name="back" />
         목록
       </Link>
@@ -117,7 +114,7 @@ interface PlaceBodyProps {
   city: string;
   search: ListSearch;
   companion?: Companion;
-  around: PickedPlace[];
+  around: MapPickedPlace[];
 }
 
 function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
@@ -138,7 +135,10 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
   const seasons = place.seasons ?? [];
   const told = [...warned, ...seasons.flatMap((label) => label.reasons ?? [])];
   const quotes = others.filter((r) => !told.some((t) => isSame(t, r)));
-  const naver = new URLSearchParams({ query: `${city} ${place.name}` });
+  // The list knows the region of a place without a city.
+  const inList = around.find(({ id }) => id === place.id);
+  const home = place.inCity?.city ?? inList?.city ?? inList?.region ?? city;
+  const naver = new URLSearchParams({ query: `${home} ${place.name}` });
 
   // Servers from before the facts take no reports: without the field nothing is asked.
   const facts = place.facts ?? [];
@@ -189,18 +189,14 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
         {leadText && <p className={styles.lead}>{line(leadText)}</p>}
         {lead && <SourceLink reason={lead} wanted={companion} />}
         <div className={styles.action}>
-          {isClosed && !isInRoute ? (
-            findMore
-          ) : (
-            <AddButton city={place.inCity?.city ?? city} place={place} />
-          )}
+          {isClosed && !isInRoute ? findMore : <AddButton city={home} place={place} />}
           <SaveButton
             name={place.name}
             saved={isSaved}
             onToggle={() => {
               toggleSavedPlace({
                 ...toPin(place),
-                city,
+                city: home,
                 authorCount: place.inCity?.authorCount ?? place.authorCount,
                 reason: leadText ?? null,
               });
@@ -346,7 +342,8 @@ function Nearby({ place, city, search, around }: Omit<PlaceBodyProps, 'companion
           <PlaceRow
             key={other.id}
             place={other}
-            city={city}
+            city={other.city ?? city}
+            home={other.city ?? other.region ?? city}
             search={search}
             reason={writtenLine(other, search) ?? other.reason?.text}
             seasons={other.seasons}
