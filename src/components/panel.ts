@@ -108,6 +108,8 @@ export function createPanel(
   let restTimer: ReturnType<typeof setTimeout> | undefined;
   /** Of the map: moves with the sheet, so that it is not covered. */
   let rider: HTMLElement | null = null;
+  /** What a sheet hides below the screen is added to its page, so that all of it can be scrolled to. */
+  let hasRoom = false;
   /** Of the page: sticks to its lower end, which is out of sight below the upper height. */
   let footer: HTMLElement | null = null;
 
@@ -115,9 +117,10 @@ export function createPanel(
 
   /** Puts the sheet there, and what goes with it. */
   const place = (panel: Parts, to: number, isSmooth = false) => {
-    const { scroller, strip } = panel;
+    const { scroller, strip, page } = panel;
     up = to;
     const down = stops.high - to;
+    if (!isSmooth) page.style.paddingBottom = hasRoom && down ? `${down}px` : '';
     const move = (element: HTMLElement, property: 'transform' | 'opacity', value: string) => {
       element.style.transition = isSmooth
         ? `${property} ${MOVE_MS}ms ${EASE} -${HEAD_START_MS}ms`
@@ -159,6 +162,7 @@ export function createPanel(
   const rest = () => {
     if (!parts) return;
     isMoving = false;
+    if (height === 'high') hasRoom = false;
     if (isSheet()) place(parts, stops[height]);
     lock(parts);
     onRest(isSheet() ? height : null);
@@ -401,6 +405,8 @@ export function createPanel(
      */
     open: (page: string, restores: boolean) => {
       if (parts && last !== null && last !== page) {
+        hasRoom = false;
+        parts.page.style.paddingBottom = '';
         parts.scroller.scrollTo({ top: restores ? (positions.get(page) ?? 0) : 0 });
         if (!isBack && !isAside) raise();
         else if (isBack && isSheet() && height === 'middle' && leftLow.has(page)) {
@@ -439,6 +445,24 @@ export function createPanel(
       if (parts && isSheet()) moveSheet(parts, height === 'middle' ? 'high' : 'middle');
     },
     raise,
+    /**
+     * For something that is dragged through the page while the sheet stays: its end can be scrolled
+     * to. Returns what ends that.
+     */
+    makeRoom: () => {
+      if (!parts || !isSheet() || isMoving) return () => undefined;
+      hasRoom = true;
+      place(parts, up);
+      return () => {
+        if (!parts) return;
+        const { scroller } = parts;
+        const end = scroller.scrollHeight - scroller.clientHeight - (stops.high - up);
+        // What was scrolled to stays in sight. The room goes as the sheet rises.
+        if (scroller.scrollTop > end) return;
+        hasRoom = false;
+        place(parts, up);
+      };
+    },
     /** From high to middle: something on the map is to be seen. */
     uncover: () => {
       if (parts && isSheet() && height === 'high') moveSheet(parts, 'middle');
@@ -471,7 +495,7 @@ export function createPanel(
 }
 
 /** What needs the arrow keys for itself */
-const OWN_KEYS = 'input, select, textarea, dialog';
+const OWN_KEYS = 'input, select, textarea, dialog, [role="slider"]';
 
 /** In a field that has scrolled text of its own, the finger scrolls that. */
 const isInside = ({ target }: TouchEvent) =>

@@ -52,3 +52,6 @@ export const sourceLabel = (reason: Pick<Reason, 'companions'>, wanted?: Compani
   const who = wanted && reason.companions.includes(wanted) ? wanted : reason.companions[0];
   return who ? `${WITH[who]} 간 후기 보기` : '블로그 후기 보기';
 };
+
+/** The page with the question for an AI, and the button that leads there */
+export const CHECK_TITLE = 'AI로 일정 & 코스 점검하기';

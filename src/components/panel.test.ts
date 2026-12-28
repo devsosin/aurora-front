@@ -268,3 +268,23 @@ it('keeps the height when the phone is turned, and is no sheet without a map', (
   panel.toggle();
   expect(down()).toBe(150);
 });
+
+it('lets the end of a page scroll into sight below a sheet that stays', () => {
+  const { panel, scroller, page, goTo } = setUp();
+  const height = 1000;
+  Object.defineProperty(scroller, 'scrollHeight', {
+    get: () => height + (parseFloat(page.style.paddingBottom) || 0),
+  });
+  const end = panel.makeRoom();
+  expect(page.style.paddingBottom).toBe(`${DOWN.middle}px`);
+  end();
+  expect(page.style.paddingBottom).toBe('');
+
+  // What is only in sight because of the room stays, until the sheet has risen.
+  const endLater = panel.makeRoom();
+  scroller.scrollTop = 400;
+  endLater();
+  expect(page.style.paddingBottom).toBe(`${DOWN.middle}px`);
+  goTo('high');
+  expect(page.style.paddingBottom).toBe('');
+});

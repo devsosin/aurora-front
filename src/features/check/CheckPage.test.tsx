@@ -25,7 +25,7 @@ it('builds the question from what is chosen, and copies it', async () => {
   await user.selectOptions(screen.getByLabelText('동행'), '혼자');
   await user.click(screen.getByRole('checkbox', { name: '비가 올 때 대신 갈 곳' }));
   const text = (await question()).textContent;
-  expect(text).toContain('2027-03-01부터 1일 동안 가상시에서 여행해요. 혼자 가요.');
+  expect(text).toContain('2027년 3월 1일부터 1일 동안 가상시에서 여행해요. 혼자 가요.');
   expect(text).toContain('- 비가 올 때 대신 갈 곳');
 
   await user.click(screen.getByRole('button', { name: '질문 복사하기' }));
@@ -47,7 +47,8 @@ it('turns the answer into notes of the places that were asked about', async () =
   await user.click(await screen.findByRole('button', { name: '질문 복사하기' }));
   await screen.findByText('질문을 복사했어요');
   // The order changes after the question was copied.
-  await user.click(screen.getByRole('button', { name: '탑 뒤로' }));
+  screen.getByRole('slider', { name: '탑 순서' }).focus();
+  await user.keyboard('{ArrowDown}');
   await user.click(screen.getByLabelText('AI 답변'));
   await user.paste('[1] 9시부터, https://tower.example\n[2] 월요일 휴무');
   await user.click(screen.getByRole('button', { name: '메모로 저장하기' }));

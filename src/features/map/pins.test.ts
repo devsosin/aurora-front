@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { pin } from '../../test/fixtures';
-import { cityLooks, inFirstView, pinLabel, pinLooks } from './pins';
+import { cityLooks, inFirstView, pinBoxes, pinLabel, pinLooks } from './pins';
 
 const points = [
   { id: 1, x: 0, y: 0 },
@@ -88,4 +88,20 @@ it('shows a city as a photo, else as a name, else as a dot', () => {
     [...cityLooks(points, new Set(active)).values()].map((look) => look.kind);
   expect(kinds()).toEqual(['photo', 'name', 'dot', 'photo']);
   expect(kinds([-3])).toEqual(['photo', 'name', 'photo', 'name']);
+});
+
+it('knows what a pin covers: its photo, the number over the corner, and its name', () => {
+  const at = { id: 1, x: 100, y: 100 };
+  const pinned = { label: '성', isNumbered: true, isOpen: false };
+  expect(pinBoxes(at, { kind: 'dot', shift: 0 }, pinned)).toEqual([]);
+  expect(pinBoxes(at, { kind: 'photo', shift: 10 }, pinned)).toEqual([
+    { left: 77, right: 134, top: 67, bottom: 124 },
+    { left: 104, right: 116, top: 100, bottom: 143 },
+  ]);
+  const [, name] = pinBoxes(
+    at,
+    { kind: 'photo', shift: 0 },
+    { ...pinned, label: '아주 긴 이름의 전망대' },
+  );
+  expect(name).toEqual({ left: 54, right: 146, top: 100, bottom: 158 });
 });

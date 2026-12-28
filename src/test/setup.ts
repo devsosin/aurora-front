@@ -15,6 +15,7 @@ vi.stubGlobal(
 Element.prototype.scrollTo = function (this: Element, to?: ScrollToOptions | number) {
   if (typeof to === 'object') this.scrollTop = to.top ?? 0;
 };
+Element.prototype.scrollIntoView = () => undefined;
 // The tests see no modal, only that it is open.
 HTMLDialogElement.prototype.showModal = function () {
   this.open = true;

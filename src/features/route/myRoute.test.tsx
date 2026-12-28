@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { mockApi } from '../../test/api';
 import { city, keepOld, kept, picked, picks, pin, place } from '../../test/fixtures';
@@ -34,24 +34,79 @@ it('adds from the list, and removes with a way back', async () => {
   expect(names()).toEqual(['탑', '공원']);
 });
 
-it('moves places across days and keeps the focus on the button', async () => {
+it('moves places across days with the arrow keys, and stays on the place', async () => {
   mockApi(API);
   const { user } = renderApp('/city/가상시');
   for (const name of ['탑', '공원', '시장']) await user.click(await press(`${name} 일정에 담기`));
-  await user.click(await press('탑 다음부터 다음 날로 나누기'));
+  await user.click(await press('탑에서 다음 장소까지 100m, 여기서 날짜 나누기'));
   expect(card().getByText('2일, 3곳')).toBeVisible();
 
-  await user.click(await press('공원 앞으로'));
-  expect(card().getByRole('heading', { name: '2일차 한 곳' })).toBeVisible();
-  await waitFor(() => {
-    expect(screen.getByRole('button', { name: '공원 앞으로' })).toHaveFocus();
-  });
-  // An older undo would take back more than the move.
-  expect(screen.queryByRole('button', { name: '되돌리기' })).not.toBeInTheDocument();
+  const order = () => screen.getByRole('slider', { name: '공원 순서' });
+  expect(order()).toHaveAttribute('aria-valuetext', '2일차 1번');
+  order().focus();
+  await user.keyboard('{ArrowDown}');
+  expect(names()).toEqual(['탑', '시장', '공원']);
+  expect(screen.getByText('2일차 2번으로 옮겼어요')).toBeVisible();
+  expect(order()).toHaveFocus();
+  await user.keyboard('{ArrowUp}{ArrowUp}');
+  expect(order()).toHaveAttribute('aria-valuetext', '1일차 2번');
+  expect(order()).toHaveFocus();
+  // Each message takes back its own step.
+  await user.click(await press('되돌리기'));
+  expect(order()).toHaveAttribute('aria-valuetext', '2일차 1번');
 
-  await user.click(await press('1일차를 다음 날과 합치기'));
+  screen.getByRole('slider', { name: '탑 순서' }).focus();
+  await user.keyboard('{ArrowUp}{ArrowDown}');
   expect(names()).toEqual(['탑', '공원', '시장']);
+  expect(screen.getByText('1일차 1번으로 옮겼어요. 장소가 없는 날은 뺐어요.')).toBeVisible();
+});
+
+it('splits and joins days with keys, and stays where the line was', async () => {
+  mockApi(API);
+  keepOld({ 가상시: { days: [[pin(1, '탑'), pin(2, '공원')]] } });
+  const { user } = renderApp('/city/가상시');
+  (await press('탑에서 다음 장소까지 100m, 여기서 날짜 나누기')).focus();
+  await user.keyboard('{Enter}');
+  expect(screen.getByText('날짜를 나눴어요')).toBeVisible();
+  expect(await press('1일차를 다음 날과 합치기')).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(screen.getByText('다음 날과 합쳤어요')).toBeVisible();
+  expect(await press('탑에서 다음 장소까지 100m, 여기서 날짜 나누기')).toHaveFocus();
+});
+
+it('shows a finger what the line does before it does it', async () => {
+  mockApi(API);
+  keepOld({ 가상시: { days: [[pin(1, '탑'), pin(2, '공원'), pin(3, '시장')]] } });
+  const { user } = renderApp('/city/가상시');
+  const tap = async (name: string) => {
+    await user.pointer({ keys: '[TouchA]', target: await press(name) });
+  };
+  const [first, second] = [
+    '탑에서 다음 장소까지 100m, 여기서 날짜 나누기',
+    '공원에서 다음 장소까지 100m, 여기서 날짜 나누기',
+  ] as const;
+  await tap(first);
+  expect(screen.getByText('한 번 더 누르면 날짜를 나눠요')).toBeInTheDocument();
+  // Another line is another question.
+  await tap(second);
   expect(card().getByText('1일, 3곳')).toBeVisible();
+  await tap(second);
+  expect(card().getByText('2일, 3곳')).toBeVisible();
+  await tap('1일차를 다음 날과 합치기');
+  await user.pointer({ keys: '[TouchA]', target: screen.getByRole('main') });
+  await tap('1일차를 다음 날과 합치기');
+  expect(card().getByText('2일, 3곳')).toBeVisible();
+});
+
+it('has one button below the days, and leads on from none', async () => {
+  mockApi(API);
+  keepOld({ 가상시: { days: [[pin(1, '탑')]] } });
+  const { user } = renderApp('/city/가상시/my-route');
+  const main = within(await screen.findByRole('main'));
+  expect(await main.findByRole('link', { name: 'AI로 일정 & 코스 점검하기' })).toBeVisible();
+  expect(main.queryByRole('link', { name: '여행 코스 보기' })).not.toBeInTheDocument();
+  await user.click(await press('탑 빼기'));
+  expect(main.getByRole('link', { name: '여행 코스 보기' })).toBeVisible();
 });
 
 it('keeps the trip, also after a reload', async () => {
@@ -128,7 +183,8 @@ it('has places of several cities in one day, each leading to the page of its cit
   expect(hrefOf(/^성/)).toBe('/city/오사카/place/10');
   expect(hrefOf(/^숲/)).toBe('/city/교토/place/12?theme=food');
 
-  await user.click(await press('숲 앞으로'));
+  screen.getByRole('slider', { name: '숲 순서' }).focus();
+  await user.keyboard('{ArrowUp}');
   expect(card().getByRole('heading', { name: /^1일차교토, 오사카/ })).toBeVisible();
 });
 

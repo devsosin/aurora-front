@@ -45,6 +45,7 @@
   padding: 16px;
   max-height: 280px;
   overflow: auto;
+  position: relative;
   border-radius: 12px;
   background: var(--up);
   font:

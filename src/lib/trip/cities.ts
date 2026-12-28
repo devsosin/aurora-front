@@ -1,5 +1,5 @@
 import type { PlacePin } from '../api/types';
-import { distanceKm } from '../geo';
+import { direction, distanceKm } from '../geo';
 import type { Trip, TripPlace } from './types';
 
 export interface CityCentre {
@@ -37,4 +37,16 @@ export function cityAt(place: PlacePin, centres: readonly CityCentre[], open: st
     .filter(({ km }) => km <= IN_CITY_KM)
     .sort((a, b) => a.km - b.km);
   return nearest?.city ?? open;
+}
+
+/**
+ * For someone who has only the name: the city, or how far outside of the nearest one. The city that
+ * a place is listed under can be the one that visitors come from.
+ */
+export function whereIs(place: TripPlace, centres: readonly CityCentre[]) {
+  const nearest = [...centres].sort((a, b) => distanceKm(a, place) - distanceKm(b, place))[0];
+  if (!nearest) return place.city;
+  const km = distanceKm(nearest, place);
+  if (km <= IN_CITY_KM) return nearest.city;
+  return `${nearest.city}에서 ${direction(nearest, place)}으로 ${Math.round(km)}km`;
 }
