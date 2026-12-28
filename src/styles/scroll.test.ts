@@ -18,3 +18,11 @@ it('places what is absolute in the box that scrolls, not in the page', () => {
   const loose = boxes.filter(({ body }) => !/position: (relative|absolute|fixed)/.test(body));
   expect(loose.map(({ name }) => name)).toEqual([]);
 });
+
+it('leaves the offset of the sheet on the phone', () => {
+  // The offset is in the style attribute, so only this keeps it from pushing the panel out of the page.
+  const wide = sheets.map(
+    (css) => /@media \(min-width: 900px\) \{\s*\.panel \{([^}]*)/.exec(css)?.[1],
+  );
+  expect(wide.join('')).toContain('transform: none !important');
+});

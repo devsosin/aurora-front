@@ -107,6 +107,12 @@
   border-right: 1px solid var(--line);
   background: var(--bg);
 }
+@media (min-width: 900px) {
+  .panel {
+    /* No sheet here: `panel.ts` clears its offset only after the window has grown out of the phone. */
+    transform: none !important;
+  }
+}
 .panel:focus {
   outline: none;
 }
