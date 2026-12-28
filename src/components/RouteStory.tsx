@@ -1,4 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { citiesQuery } from '../lib/api/queries';
 import type { Companion } from '../lib/api/types';
 import { useTrips } from '../lib/trip/store';
 import type { TravellerRoute } from '../lib/trip/types';
@@ -24,6 +26,7 @@ interface RouteStoryProps {
 /** The order of places in one blog post: a look at it on the map, and a start for one's own. */
 export function RouteStory({ route, wanted, shown, onShow }: RouteStoryProps) {
   const navigate = useNavigate();
+  const cities = useQuery(citiesQuery);
   const isSaved = useTrips().routes.some((saved) => saved.articleId === route.articleId);
   const { city, stops, companions, duration } = route;
   const title = `${stops[0]?.name ?? ''}에서 ${stops.at(-1)?.name ?? ''}까지`;
@@ -68,10 +71,11 @@ export function RouteStory({ route, wanted, shown, onShow }: RouteStoryProps) {
         <Button
           primary
           onClick={() => {
-            startFrom(city, route, wanted);
-            void navigate({
-              to: hasRouteCard() ? '/city/$city' : '/city/$city/my-route',
-              params: { city },
+            startFrom(route, cities.data ?? [], wanted, () => {
+              void navigate({
+                to: hasRouteCard() ? '/city/$city' : '/city/$city/my-route',
+                params: { city },
+              });
             });
           }}
         >

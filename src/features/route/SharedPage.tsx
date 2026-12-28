@@ -1,38 +1,37 @@
 import { Link, useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Dialog, dialogActions } from '../../components/Dialog';
 import { PlaceRow } from '../../components/PlaceRow';
 import { colorVar, dayColor } from '../../components/dayColor';
 import { useShowOnMap } from '../../components/mapStage';
 import { PanelContext, usePanelPage } from '../../components/panel';
-import { importRoute } from '../../components/routeActions';
+import { importRoute, openTrip } from '../../components/routeActions';
 import { hasRouteCard } from '../../components/screen';
 import { Button, LoadError, LoadingRows, Notice, primaryButton } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
-import { isNotFound } from '../../lib/api/client';
 import type { PlacePin } from '../../lib/api/types';
+import { citiesOf, cityList } from '../../lib/trip/cities';
 import type { LinkProblem, SharedTrip } from '../../lib/trip/link';
 import { decodeTrip } from '../../lib/trip/link';
 import { dayLabel } from '../../lib/trip/question';
-import { useTrip } from '../../lib/trip/store';
-import type { Trip } from '../../lib/trip/types';
-import { placeMeta } from '../../lib/words';
+import { useTrips } from '../../lib/trip/store';
+import type { Trip, TripPlace } from '../../lib/trip/types';
+import { countLabel, placeMeta } from '../../lib/words';
 import styles from './route.module.css';
 import { useSharedRoute } from './sharedPlaces';
-import { countLabel } from './words';
 
 /** A route that someone sent as a link, to look at and to take over. */
 export function SharedPage(): ReactNode {
   const { city } = useParams({ from: '/city/$city/shared' });
   const code = useLocation({ select: (location) => location.hash });
   const trip = useMemo(() => decodeTrip(city, code), [city, code]);
-  usePageTitle(`공유받은 ${city} 일정`);
-  usePanelPage(`shared|${city}|${code}`, { title: `공유받은 ${city} 일정`, restores: true });
+  const title = `공유받은 ${typeof trip === 'string' ? city : cityList(trip.days.flat())} 일정`;
+  usePageTitle(title);
+  usePanelPage(`shared|${city}|${code}`, { title, restores: true });
   return typeof trip === 'string' ? (
     <BadLink problem={trip} city={city} />
   ) : (
-    <SharedRouteView key={code} city={city} code={code} trip={trip} />
+    <SharedRouteView key={code} city={city} code={code} title={title} trip={trip} />
   );
 }
 
@@ -71,18 +70,19 @@ const SeePlaces = ({ city }: { city: string }) => (
 interface SharedRouteViewProps {
   city: string;
   code: string;
+  title: string;
   trip: SharedTrip;
 }
 
-function SharedRouteView({ city, code, trip }: SharedRouteViewProps) {
+function SharedRouteView({ city, code, title, trip }: SharedRouteViewProps) {
   const search = useSearch({ from: '__root__' });
-  const { popular, isPending, isRetrying, retry, route } = useSharedRoute(city, trip);
-  const isLoading = popular.isPending || isPending;
+  const { lists, isPending, isRetrying, retry, route } = useSharedRoute(trip);
+  const isLoading = lists.isPending || isPending;
   const pins = useStable(isLoading ? NO_DAYS : route.days.map((day) => day.map((p) => p.pin)));
   const places = useMemo(() => pins.flat(), [pins]);
   useShowOnMap({ places, shared: pins, frame: `shared|${city}|${code}`, whole: true });
 
-  if (isNotFound(popular.error)) {
+  if (lists.isUnknown) {
     return (
       <Notice
         alert
@@ -95,13 +95,14 @@ function SharedRouteView({ city, code, trip }: SharedRouteViewProps) {
       />
     );
   }
-  if (popular.isError) return <LoadError what="일정을" onRetry={() => void popular.refetch()} />;
+  if (lists.isError) return <LoadError what="일정을" onRetry={lists.retry} />;
+  const isOneCity = citiesOf(pins.flat()).length < 2;
 
   const { days, notes, gone, failed } = route;
   return (
     <>
       <div className={styles.sharedHead}>
-        <h1 tabIndex={-1}>공유받은 {city} 일정</h1>
+        <h1 tabIndex={-1}>{title}</h1>
         <p className={styles.summary}>{isLoading ? '\u00a0' : countLabel(pins)}</p>
         <p className={styles.fixed}>보낸 사람이 나중에 바꾼 내용은 여기에 나오지 않아요.</p>
         {!isLoading && gone > 0 && (
@@ -133,6 +134,7 @@ function SharedRouteView({ city, code, trip }: SharedRouteViewProps) {
             >
               <h2 className={styles.day}>
                 {dayIndex + 1}일차
+                {!isOneCity && <b>{cityList(day.map((place) => place.pin))}</b>}
                 {trip.date && <span>{dayLabel(trip.date, dayIndex)}</span>}
               </h2>
               <ol>
@@ -140,10 +142,15 @@ function SharedRouteView({ city, code, trip }: SharedRouteViewProps) {
                   <PlaceRow
                     key={pin.id}
                     place={pin}
-                    city={city}
-                    search={search}
+                    city={pin.city}
+                    search={pin.city === city ? search : {}}
                     reason={reason}
-                    meta={placeMeta(pin.category, authorCount)}
+                    meta={[
+                      citiesOf(day.map((place) => place.pin)).length > 1 && pin.city,
+                      placeMeta(pin.category, authorCount),
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
                     order={i + 1}
                     note={notes[pin.id]}
                   />
@@ -186,70 +193,35 @@ function ImportBar({ city, shared, missing }: { city: string; shared: Shared; mi
   const panel = use(PanelContext);
   const bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => (bar.current ? panel.keep(bar.current) : undefined), [panel]);
-  const own = useTrip(city);
-  const [isAsking, setIsAsking] = useState(false);
-  const noteCount = Object.keys(own.notes).length;
-
-  const openRoute = () =>
-    void navigate({
-      to: hasRouteCard() ? '/city/$city' : '/city/$city/my-route',
-      params: { city },
-    });
-  const take = () => {
-    importRoute(city, shared);
-    openRoute();
-  };
+  const own = useTrips().trips.find((trip) => hasAll(trip, shared));
 
   return (
     <div ref={bar} className={styles.bar}>
-      {hasAll(own, shared) ? (
-        <Button primary onClick={openRoute}>
-          내 일정에서 보기
-        </Button>
-      ) : (
-        <Button
-          primary
-          onClick={() => {
-            if (own.days.length > 0) setIsAsking(true);
-            else take();
-          }}
-        >
-          {missing > 0 ? `${missing}곳 빼고 내 일정으로 가져오기` : '내 일정으로 가져오기'}
-        </Button>
-      )}
-      {isAsking && (
-        <Dialog
-          title={`지금 ${city} 일정을 바꿀까요?`}
-          onClose={() => {
-            setIsAsking(false);
-          }}
-        >
-          <p>
-            일정은 도시마다 하나만 만들 수 있어요. 가져오면 지금 일정({countLabel(own.days)})
-            {noteCount > 0 ? `과 메모 ${noteCount}개가` : '이'} 지워져요.
-          </p>
-          <div className={dialogActions}>
-            <Button
-              onClick={() => {
-                setIsAsking(false);
-              }}
-            >
-              지금 일정 유지
-            </Button>
-            <Button primary onClick={take}>
-              바꾸기
-            </Button>
-          </div>
-        </Dialog>
-      )}
+      <Button
+        primary
+        onClick={() => {
+          if (own) openTrip(own.id);
+          else importRoute(shared);
+          void navigate({
+            to: hasRouteCard() ? '/city/$city' : '/city/$city/my-route',
+            params: { city },
+          });
+        }}
+      >
+        {own
+          ? '내 일정에서 보기'
+          : missing > 0
+            ? `${missing}곳 빼고 내 일정으로 가져오기`
+            : '내 일정으로 가져오기'}
+      </Button>
     </div>
   );
 }
 
-const NO_DAYS: PlacePin[][] = [];
+const NO_DAYS: TripPlace[][] = [];
 
 /** The same array while it has the same places: the map draws again for a new one. */
-function useStable(days: PlacePin[][]) {
+function useStable(days: TripPlace[][]) {
   const [kept, setKept] = useState(days);
   if (idsOf(kept) === idsOf(days)) return kept;
   setKept(days);

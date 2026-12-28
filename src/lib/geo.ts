@@ -5,7 +5,7 @@ interface Point {
 
 const EARTH_KM = 6371;
 
-/** Straight distance, for points of one city. */
+/** Straight distance: exact within a city, good enough to tell near from far beyond. */
 export function distanceKm(a: Point, b: Point) {
   const rad = Math.PI / 180;
   const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);

@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { use, useEffect, useRef } from 'react';
 import { Icon } from '../../components/Icon';
 import { colorVar, dayColor } from '../../components/dayColor';
-import { useHoveredPlace } from '../../components/mapStage';
+import { MapStageContext, useHoveredPlace } from '../../components/mapStage';
 import {
   editNote,
   joinRoute,
@@ -10,23 +10,27 @@ import {
   removeFromRoute,
   splitRoute,
 } from '../../components/routeActions';
-import type { PlacePin } from '../../lib/api/types';
 import { distanceKm, distanceLabel } from '../../lib/geo';
 import type { ListSearch } from '../../lib/search';
+import { cityList, citiesOf } from '../../lib/trip/cities';
 import { dayKm, splitHint } from '../../lib/trip/days';
 import { useTrip } from '../../lib/trip/store';
+import type { TripPlace } from '../../lib/trip/types';
 import { Note } from './Note';
 import styles from './route.module.css';
 
 interface RouteDaysProps {
+  /** The open one: the search belongs to it */
   city: string;
   search: ListSearch;
 }
 
 /** The days of the user's route, with everything that changes them. */
 export function RouteDays({ city, search }: RouteDaysProps) {
-  const { days, notes } = useTrip(city);
+  const { days, notes } = useTrip();
   const [, setHovered] = useHoveredPlace();
+  const { showDay } = use(MapStageContext);
+  const isOneCity = citiesOf(days.flat()).length < 2;
   const list = useRef<HTMLDivElement>(null);
 
   // A pressed button may be gone after the change: another day has the place, or none has it.
@@ -43,7 +47,7 @@ export function RouteDays({ city, search }: RouteDaysProps) {
   const lastDay = days.length - 1;
   const move = (id: number, step: -1 | 1) => {
     pressed.current = { id, step };
-    moveInRoute(city, id, step);
+    moveInRoute(id, step);
   };
 
   return (
@@ -51,7 +55,21 @@ export function RouteDays({ city, search }: RouteDaysProps) {
       {days.map((day, dayIndex) => (
         <section key={dayIndex} style={colorVar(dayColor(dayIndex))}>
           <h3 className={styles.day}>
-            {dayIndex + 1}일차
+            {days.length > 1 ? (
+              <button
+                type="button"
+                title="지도에서 보기"
+                onClick={() => {
+                  showDay(day);
+                }}
+              >
+                {dayIndex + 1}일차
+                <Icon name="place" />
+              </button>
+            ) : (
+              `${dayIndex + 1}일차`
+            )}
+            {!isOneCity && <b>{cityList(day)}</b>}
             <span>{day.length > 1 ? `직선거리 ${distanceLabel(dayKm(day))}` : '한 곳'}</span>
           </h3>
           <SplitHint day={day} />
@@ -73,10 +91,11 @@ export function RouteDays({ city, search }: RouteDaysProps) {
                     <span className={styles.number}>{index + 1}</span>
                     <Link
                       to="/city/$city/place/$placeId"
-                      params={{ city, placeId: String(place.id) }}
-                      search={search}
+                      params={{ city: place.city, placeId: String(place.id) }}
+                      search={place.city === city ? search : {}}
                     >
                       {place.name}
+                      {citiesOf(day).length > 1 && <small>{` ${place.city}`}</small>}
                     </Link>
                     <StopButtons
                       place={place}
@@ -88,7 +107,7 @@ export function RouteDays({ city, search }: RouteDaysProps) {
                       onRemove={() => {
                         setHovered(null);
                         list.current?.focus({ preventScroll: true });
-                        removeFromRoute(city, place);
+                        removeFromRoute(place);
                       }}
                     />
                   </div>
@@ -99,7 +118,7 @@ export function RouteDays({ city, search }: RouteDaysProps) {
                       onChange={(text) => {
                         // Its buttons go with the note.
                         if (!text.trim()) list.current?.focus({ preventScroll: true });
-                        editNote(city, place.id, text);
+                        editNote(place.id, text);
                       }}
                     />
                   )}
@@ -110,7 +129,7 @@ export function RouteDays({ city, search }: RouteDaysProps) {
                         type="button"
                         aria-label={`${place.name} 다음부터 다음 날로 나누기`}
                         onClick={() => {
-                          splitRoute(city, dayIndex, index);
+                          splitRoute(dayIndex, index);
                         }}
                       >
                         여기서 날짜 나누기
@@ -127,7 +146,7 @@ export function RouteDays({ city, search }: RouteDaysProps) {
               className={styles.join}
               aria-label={`${dayIndex + 1}일차를 다음 날과 합치기`}
               onClick={() => {
-                joinRoute(city, dayIndex);
+                joinRoute(dayIndex);
               }}
             >
               다음 날과 합치기
@@ -139,13 +158,13 @@ export function RouteDays({ city, search }: RouteDaysProps) {
   );
 }
 
-function SplitHint({ day }: { day: PlacePin[] }) {
+function SplitHint({ day }: { day: TripPlace[] }) {
   const hint = splitHint(day);
   return hint && <p className={styles.hint}>{hint}</p>;
 }
 
 interface StopButtonsProps {
-  place: PlacePin;
+  place: TripPlace;
   isFirst: boolean;
   isLast: boolean;
   onMove: (step: -1 | 1) => void;

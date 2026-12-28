@@ -1,10 +1,14 @@
 import { createContext, use, useEffect } from 'react';
 import type { Checked, PlacePin } from '../lib/api/types';
+import type { TripPlace } from '../lib/trip/types';
+
+/** A place on the map. Its page is that of its own city, when it says one, or else of the open city. */
+export type MapPlace = PlacePin & Checked & Partial<Pick<TripPlace, 'city'>>;
 
 /** What the map shows. The page of the panel sets it, the map only draws it. */
 export interface Stage {
   /** The most important first: they keep their photo when pins are crowded */
-  places: (PlacePin & Checked)[];
+  places: MapPlace[];
   /** So many of them, from the first on, win over the route too, and the map fits them alone */
   lead: number;
   /** The place whose page is open */
@@ -14,7 +18,7 @@ export interface Stage {
   /** Someone else's route, shown instead of the user's own */
   preview: PlacePin[] | null;
   /** The days of a route that someone shared, instead of the user's own */
-  shared: PlacePin[][] | null;
+  shared: TripPlace[][] | null;
   /** All places must be in sight, also on a small screen */
   whole: boolean;
 }
@@ -33,12 +37,15 @@ interface MapStage {
   setStage: (stage: Stage) => void;
   hovered: number | null;
   setHovered: (id: number | null) => void;
+  /** Moves the map to a day */
+  showDay: (day: PlacePin[]) => void;
 }
 
 export const MapStageContext = createContext<MapStage>({
   setStage: () => undefined,
   hovered: null,
   setHovered: () => undefined,
+  showDay: () => undefined,
 });
 
 /** `places`, `preview` and `shared` must be memoized. */

@@ -14,11 +14,11 @@ import { createPortal } from 'react-dom';
 import { Icon, categoryIcon } from '../../components/Icon';
 import { colorVar } from '../../components/dayColor';
 import { MapBare, MapLoading } from '../../components/MapMessage';
-import type { Stage } from '../../components/mapStage';
+import type { MapPlace, Stage } from '../../components/mapStage';
 import { PanelContext } from '../../components/panel';
 import { hasRouteCard, isMotionReduced, isNarrow } from '../../components/screen';
 import { photoOf } from '../../components/photos';
-import type { Checked, PlacePin } from '../../lib/api/types';
+import type { PlacePin } from '../../lib/api/types';
 import styles from './MapView.module.css';
 import type { PinLook } from './pins';
 import { inFirstView, pinLabel, pinLooks, sameLooks } from './pins';
@@ -55,11 +55,13 @@ interface MapViewProps {
   stage: Stage;
   /** The user's route, or the one that is looked at */
   lines: DayLine[];
+  /** The day that was asked for, a new array each time */
+  day: PlacePin[] | null;
   hovered: number | null;
   dark: boolean;
   onHover: (id: number | null) => void;
-  onOpen: (id: number) => void;
-  hrefOf: (id: number) => string;
+  onOpen: (place: MapPlace) => void;
+  hrefOf: (place: MapPlace) => string;
 }
 
 function createMap(
@@ -105,6 +107,7 @@ function moveToPlace(map: MapLibre, { lng, lat }: PlacePin, covered: number, dur
 export default function MapView({
   stage,
   lines,
+  day,
   hovered,
   dark,
   onHover,
@@ -122,7 +125,7 @@ export default function MapView({
   // The route comes before the list: its places keep their photo, or at least their number.
   const pins = useMemo(() => {
     const open = places.filter((place) => place.id === selectedId);
-    const all: (PlacePin & Checked)[] = [
+    const all: MapPlace[] = [
       ...open,
       ...places.slice(0, lead),
       ...lines.flatMap((line) => line.places),
@@ -247,14 +250,25 @@ export default function MapView({
     }
   }, [map, panel, places, lead, preview, whole, selectedId, frame]);
 
+  useEffect(() => {
+    if (!map || !day) return;
+    const bounds = new LngLatBounds();
+    day.forEach(({ lng, lat }) => bounds.extend([lng, lat]));
+    map.fitBounds(bounds, {
+      padding: padding(panel.covered()),
+      maxZoom: LIST_ZOOM,
+      duration: moveTime(),
+    });
+  }, [map, panel, day]);
+
   // The credit of the map stays above the panel.
   useEffect(() => {
     const credit = map?.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-bottom-left');
     return credit ? panel.carry(credit) : undefined;
   }, [map, panel]);
 
-  const open = (place: PlacePin) => {
-    onOpen(place.id);
+  const open = (place: MapPlace) => {
+    onOpen(place);
     if (!map || place.id !== selectedId) return;
     // Its page is open already, so nothing else brings it into view.
     panel.raise();
@@ -281,7 +295,7 @@ export default function MapView({
               pins.length -
               rank
             }
-            href={hrefOf(place.id)}
+            href={hrefOf(place)}
             onHover={onHover}
             onOpen={open}
           />
@@ -308,7 +322,7 @@ const orderInRoute = (lines: DayLine[]) =>
 
 interface PinProps {
   map: MapLibre;
-  place: PlacePin & Checked;
+  place: MapPlace;
   look: PinLook;
   /** In the route, if it is there */
   order?: Order;
@@ -316,7 +330,7 @@ interface PinProps {
   depth: number;
   href: string;
   onHover: (id: number | null) => void;
-  onOpen: (place: PlacePin) => void;
+  onOpen: (place: MapPlace) => void;
 }
 
 function Pin({ map, place, look, order, active, depth, href, onHover, onOpen }: PinProps) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pin } from '../../test/fixtures';
+import { stop } from '../../test/fixtures';
 import { MAX_PLACES, decodeTrip, encodeTrip } from './link';
 import type { Trip } from './types';
 import { EMPTY_TRIP } from './types';
@@ -7,20 +7,22 @@ import { EMPTY_TRIP } from './types';
 const CITY = '가상시';
 const trip: Trip = {
   ...EMPTY_TRIP,
-  days: [[pin(73, '탑'), pin(3636, '공원')], [pin(5, '시장')]],
+  days: [[stop(73, '탑'), stop(3636, '공원')], [stop(5, '시장')]],
   date: '2026-12-30',
   notes: { 73: '9시부터 <b>예약</b>\nhttps://tower.example', 5: '무료 🎟' },
   companion: 'parents',
   answer: '받은 답',
 };
 const encode = (of: Trip = trip, withNotes = false) => {
-  const result = encodeTrip(CITY, of, withNotes);
+  const result = encodeTrip(of, withNotes);
   if ('limit' in result) throw new Error(result.limit);
   return result.code;
 };
+const at = (days: number[][], city = CITY) => days.map((day) => day.map((id) => ({ id, city })));
 /** As someone would who knows how the check is made */
-function forge(date: string, places: string, notes = '0') {
-  const body = `1.${date}.${places}.${notes}`;
+function forge(date: string, places: string, notes = '0', cities?: string) {
+  const start = `${date}.${places}.${notes}`;
+  const body = cities === undefined ? `1.${start}` : `2.${start}.${cities}`;
   let hash = 0x811c9dc5;
   for (const byte of new TextEncoder().encode(CITY + body)) {
     hash = Math.imul(hash ^ byte, 0x01000193);
@@ -30,7 +32,7 @@ function forge(date: string, places: string, notes = '0') {
 
 describe('the link of a route', () => {
   it('has the days, the places and the date, and notes only when asked', () => {
-    const shared = { days: [[73, 3636], [5]], date: '2026-12-30' };
+    const shared = { days: at([[73, 3636], [5]]), date: '2026-12-30' };
     expect(encode()).toMatch(/^1\.20261230\.21-2t0_5\.0\.[0-9a-z]+$/);
     expect(decodeTrip(CITY, encode())).toEqual({ ...shared, notes: {} });
     expect(decodeTrip(CITY, encode(trip, true))).toEqual({ ...shared, notes: trip.notes });
@@ -44,19 +46,19 @@ describe('the link of a route', () => {
 
   it('is short for 5 days with 30 places', () => {
     const days = [0, 1, 2, 3, 4].map((day) =>
-      [1, 2, 3, 4, 5, 6].map((n) => pin(3000 + day * 10 + n, 'x')),
+      [1, 2, 3, 4, 5, 6].map((n) => stop(3000 + day * 10 + n, 'x')),
     );
     expect(encode({ ...trip, days }).length).toBeLessThan(150);
   });
 
   it('says what is too much for it', () => {
-    const places = Array.from({ length: MAX_PLACES + 1 }, (_, i) => pin(i + 1, 'x'));
-    expect(encodeTrip(CITY, { ...trip, days: [places] }, false)).toEqual({ limit: 'places' });
+    const places = Array.from({ length: MAX_PLACES + 1 }, (_, i) => stop(i + 1, 'x'));
+    expect(encodeTrip({ ...trip, days: [places] }, false)).toEqual({ limit: 'places' });
     const most = encode({ ...trip, days: [places.slice(1)] });
-    expect(decodeTrip(CITY, most)).toMatchObject({ days: [places.slice(1).map((p) => p.id)] });
+    expect(decodeTrip(CITY, most)).toMatchObject({ days: at([places.slice(1).map((p) => p.id)]) });
     const long = { ...trip, notes: { 73: '가'.repeat(2000) } };
-    expect(encodeTrip(CITY, long, true)).toEqual({ limit: 'notes' });
-    expect(encodeTrip(CITY, long, false)).toHaveProperty('code');
+    expect(encodeTrip(long, true)).toEqual({ limit: 'notes' });
+    expect(encodeTrip(long, false)).toHaveProperty('code');
   });
 
   it('is broken wherever it was cut off, and for another city', () => {
@@ -69,7 +71,7 @@ describe('the link of a route', () => {
   });
 
   it('tells a later format from a broken one', () => {
-    expect(decodeTrip(CITY, '2.whatever~comes')).toBe('newer');
+    expect(decodeTrip(CITY, '3.whatever~comes')).toBe('newer');
     expect(decodeTrip(CITY, '<script>')).toBe('broken');
   });
 
@@ -97,5 +99,77 @@ describe('the link of a route', () => {
     expect(decodeTrip(CITY, forge('0', '1-2-3', notes))).toMatchObject({ notes: { 1: 'ab' } });
     const turned = { ...trip, notes: { 73: 'x\u202egpj', 5: ' ' } };
     expect(decodeTrip(CITY, encode(turned, true))).toMatchObject({ notes: { 73: 'xgpj' } });
+  });
+
+  const several: Trip = {
+    ...trip,
+    days: [[stop(1, '성'), stop(2, '절', { city: '교토' }), stop(3, '역')], [stop(4, '섬')]],
+    notes: { 2: '9시' },
+  };
+
+  it('says where the places are when they are in several cities', () => {
+    const result = encodeTrip(several, true);
+    expect(result).toMatchObject({ city: CITY });
+    const code = encode(several, true);
+    expect(code).toMatch(/^2\.20261230\.1-2-3_4\.[\w-]+\.[\w-]+\.[0-9a-z]+$/);
+    expect(decodeTrip(CITY, code)).toEqual({
+      days: [
+        [
+          { id: 1, city: CITY },
+          { id: 2, city: '교토' },
+          { id: 3, city: CITY },
+        ],
+        [{ id: 4, city: CITY }],
+      ],
+      date: '2026-12-30',
+      notes: { 2: '9시' },
+    });
+    for (let end = 0; end < code.length; end++) {
+      expect(decodeTrip(CITY, code.slice(0, end))).toBe('broken');
+    }
+  });
+
+  it('opens a link that was sent before trips had several cities', () => {
+    // Made by the version before: never change it.
+    expect(decodeTrip('오사카', '1.20270301.w-9x_k.0.au9fmj')).toMatchObject({
+      days: at([[32, 357], [20]], '오사카'),
+      date: '2027-03-01',
+    });
+  });
+
+  const runs = (value: unknown) =>
+    btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value))))
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replaceAll('=', '');
+
+  it.each([
+    ['too few cities', runs([['a', 1]])],
+    ['too many', runs([['a', 3]])],
+    [
+      'a count that is none',
+      runs([
+        ['a', 1.5],
+        ['b', 0.5],
+      ]),
+    ],
+    [
+      'a negative count',
+      runs([
+        ['a', 3],
+        ['b', -1],
+      ]),
+    ],
+    ['no name', runs([[' ', 2]])],
+    ['a name that is no text', runs([[7, 2]])],
+    ['a hidden character', runs([['a\u202e', 2]])],
+    ['an endless name', runs([['a'.repeat(41), 2]])],
+    ['no list', runs({ a: 2 })],
+    ['nothing', ''],
+  ])('is not read with %s for the cities', (_, cities) => {
+    expect(decodeTrip(CITY, forge('0', '1-2', '0', runs([['a', 2]])))).toMatchObject({
+      days: at([[1, 2]], 'a'),
+    });
+    expect(decodeTrip(CITY, forge('0', '1-2', '0', cities))).toBe('broken');
   });
 });

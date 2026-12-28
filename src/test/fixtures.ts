@@ -11,6 +11,7 @@ import type {
   View,
   ViewStatus,
 } from '../lib/api/types';
+import type { TripData, TripPlace } from '../lib/trip/types';
 
 const VIEWS: View[] = ['top', 'first', 'parents', 'kids', 'couple', 'friends', 'solo', 'repeat'];
 
@@ -109,3 +110,21 @@ export const fact = (over: Partial<PlaceFact> = {}): PlaceFact => ({
   checkedOn: '2026-12-27',
   ...over,
 });
+
+/** A place of the user's trip */
+export const stop = (id: number, name: string, over: Partial<TripPlace> = {}): TripPlace => ({
+  ...pin(id, name),
+  city: '가상시',
+  ...over,
+});
+
+/** What the browser kept in version 1: a trip per city */
+export function keepOld(trips: Record<string, unknown>) {
+  localStorage.clear();
+  localStorage.setItem('aurora-trips', JSON.stringify({ version: 1, trips }));
+  window.dispatchEvent(new StorageEvent('storage'));
+}
+
+/** What it keeps now */
+export const kept = () =>
+  JSON.parse(localStorage.getItem('aurora-trips-v2') ?? '{"trips":[]}') as TripData;

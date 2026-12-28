@@ -1,5 +1,6 @@
 import { WITH } from '../words';
-import type { Trip } from './types';
+import { citiesOf } from './cities';
+import type { Trip, TripPlace } from './types';
 import { CHECK_ITEMS } from './types';
 
 /** "3월 2일 월요일", so many days after the first */
@@ -14,17 +15,22 @@ export function dayLabel(first: string, days: number) {
 const short = (degrees: number) => Number(degrees.toFixed(5));
 
 /** What the user pastes into their own AI. Places are numbered through all days. */
-export function buildQuestion(city: string, trip: Trip) {
+export function buildQuestion(trip: Trip) {
   const { days, date, companion } = trip;
+  const cities = citiesOf(days.flat());
+  // Of several cities each place says its own: names alone can be anywhere.
+  const cityOf = (place: TripPlace) => (cities.length > 1 ? `${place.city}, ` : '');
   let number = 0;
   const route = days.map((day, i) => {
     const title = `${i + 1}일차${date && ` (${dayLabel(date, i)})`}`;
-    const places = day.map((p) => `[${++number}] ${p.name} (${short(p.lat)}, ${short(p.lng)})`);
+    const places = day.map(
+      (p) => `[${++number}] ${p.name} (${cityOf(p)}${short(p.lat)}, ${short(p.lng)})`,
+    );
     return [title, ...places].join('\n');
   });
   const items = CHECK_ITEMS.filter((item) => trip.items.includes(item.key));
   const intro = [
-    `${date && `${date}부터 `}${city}에서 ${days.length}일 동안 여행해요.`,
+    `${date && `${date}부터 `}${days.length}일 동안 ${cities.join(', ')}에서 여행해요.`,
     companion && `${WITH[companion]} 가요.`,
   ];
   return [

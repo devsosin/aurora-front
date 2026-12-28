@@ -7,12 +7,13 @@ import styles from './routeButtons.module.css';
 import { Button } from './ui';
 
 interface AddProps {
+  /** Where the place is */
   city: string;
   place: PlacePin;
 }
 
 export function AddButton({ city, place }: AddProps) {
-  const isIn = hasPlace(useTrip(city).days, place.id);
+  const isIn = hasPlace(useTrip().days, place.id);
   return (
     <Button
       primary={!isIn}
@@ -34,7 +35,7 @@ interface AddIconProps extends AddProps {
 
 /** The same for a row of a list */
 export function AddIconButton({ city, place, isClosed }: AddIconProps) {
-  const isIn = hasPlace(useTrip(city).days, place.id);
+  const isIn = hasPlace(useTrip().days, place.id);
   if (isClosed && !isIn) return null;
   return (
     <button

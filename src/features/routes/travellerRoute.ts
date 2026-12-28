@@ -1,5 +1,5 @@
 import type { CityRoute } from '../../lib/api/types';
-import { addPlace } from '../../lib/trip/days';
+import { addPlace, toPin } from '../../lib/trip/days';
 import type { TravellerRoute } from '../../lib/trip/types';
 
 /**
@@ -8,7 +8,7 @@ import type { TravellerRoute } from '../../lib/trip/types';
  */
 export function toTravellerRoute(city: string, route: CityRoute): TravellerRoute | null {
   const stops = route.stops
-    .flatMap(({ place }) => place ?? [])
+    .flatMap(({ place }) => (place ? toPin(place) : []))
     .reduce<TravellerRoute['stops'][]>(addPlace, [])
     .flat();
   if (stops.length < 2) return null;

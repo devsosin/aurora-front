@@ -1,12 +1,16 @@
-// A route as the end of a link: `1.20261230.21-2s_1f.0.k3x9a`. That is the version, the first day,
-// the place IDs (days are parted by `_`), the notes, and a check over all of it. Only characters
-// that messengers keep in a link, and never one at the end that they take for punctuation.
+// A trip as the end of a link: `1.20261230.21-2s_1f.0.k3x9a`. That is the version, the first day,
+// the place IDs (days are parted by `_`), the notes, and a check over all of it. All its places are
+// in the city of the address. A trip through several cities is version 2, which says before the
+// check where the places are: `2.20261230.21-2s_1f.0.W1si…XQ.k3x9a`. Only characters that messengers
+// keep in a link, and never one at the end that they take for punctuation.
 //
 // Whoever opens it did not write it: everything is read as untrusted. Names and reasons come from
 // the API, never from the link.
+import { citiesOf } from './cities';
 import type { Trip } from './types';
 
-const VERSION = '1';
+const ONE_CITY = '1';
+const SEVERAL_CITIES = '2';
 /** Stands for no date and for no notes */
 const NONE = '0';
 
@@ -16,9 +20,16 @@ export const MAX_PLACES = 80;
 const MAX_LENGTH = 4000;
 /** The API has 32-bit IDs */
 const MAX_ID = 2 ** 31 - 1;
+const MAX_CITY_LENGTH = 40;
+
+/** What the link says of a place */
+export interface SharedStop {
+  id: number;
+  city: string;
+}
 
 export interface SharedTrip {
-  days: number[][];
+  days: SharedStop[][];
   /** `YYYY-MM-DD`, or empty */
   date: string;
   /** By place ID, only of places in `days` */
@@ -31,31 +42,39 @@ export type LinkProblem = 'newer' | 'broken';
 /** Why the route does not fit into a link */
 export type LinkLimit = 'places' | 'notes';
 
+/** `city` is for the address of the link. */
 export function encodeTrip(
-  city: string,
   { days, date, notes }: Pick<Trip, 'days' | 'date' | 'notes'>,
   withNotes: boolean,
-): { code: string } | { limit: LinkLimit } {
-  const ids = days.flat().map((place) => place.id);
-  if (ids.length > MAX_PLACES) return { limit: 'places' };
-  const texts = withNotes ? ids.map((id) => notes[id] ?? '') : [];
+): { city: string; code: string } | { limit: LinkLimit } {
+  const places = days.flat();
+  if (places.length > MAX_PLACES) return { limit: 'places' };
+  const texts = withNotes ? places.map((place) => notes[place.id] ?? '') : [];
+  const cities = citiesOf(places);
+  const [city = ''] = cities;
+  const isOneCity = cities.length < 2;
   const body = [
-    VERSION,
+    isOneCity ? ONE_CITY : SEVERAL_CITIES,
     date.replaceAll('-', '') || NONE,
     days.map((day) => day.map((place) => place.id.toString(36)).join('-')).join('_'),
     texts.some(Boolean) ? toBase64(JSON.stringify(texts)) : NONE,
+    ...(isOneCity ? [] : [toBase64(JSON.stringify(runsOf(places.map((place) => place.city))))]),
   ].join('.');
   const code = `${body}.${check(city + body)}`;
-  return code.length > MAX_LENGTH ? { limit: 'notes' } : { code };
+  return code.length > MAX_LENGTH ? { limit: 'notes' } : { city, code };
 }
 
 export function decodeTrip(city: string, code: string): SharedTrip | LinkProblem {
   const version = /^([1-9]\d{0,3})\./.exec(code)?.[1];
   if (!version) return 'broken';
-  if (version !== VERSION) return 'newer';
-  const [, date = '', places = '', notes = '', sum, ...rest] = code.split('.');
-  const body = [VERSION, date, places, notes].join('.');
-  if (code.length > MAX_LENGTH || rest.length > 0 || sum !== check(city + body)) return 'broken';
+  if (version !== ONE_CITY && version !== SEVERAL_CITIES) return 'newer';
+  const parts = code.split('.');
+  const sum = parts.pop();
+  const [, date = '', places = '', notes = '', where = ''] = parts;
+  const isWhole = parts.length === (version === ONE_CITY ? 4 : 5);
+  if (code.length > MAX_LENGTH || !isWhole || sum !== check(city + parts.join('.'))) {
+    return 'broken';
+  }
 
   // The check finds accidents. Someone can still make a link by hand that passes it.
   const days = places.split('_').map((day) => day.split('-').map(readId));
@@ -63,13 +82,44 @@ export function decodeTrip(city: string, code: string): SharedTrip | LinkProblem
   const isValid = ids.length <= MAX_PLACES && new Set(ids).size === ids.length && !ids.includes(0);
   const day = date === NONE ? '' : readDate(date);
   const texts = notes === NONE ? [] : readNotes(notes);
-  if (!isValid || day === null || !texts) return 'broken';
+  const cities = version === ONE_CITY ? ids.map(() => city) : readCities(where, ids.length);
+  if (!isValid || day === null || !texts || !cities) return 'broken';
+  const cityOf = new Map(ids.map((id, i) => [id, cities[i] ?? city]));
   return {
-    days,
+    days: days.map((dayIds) => dayIds.map((id) => ({ id, city: cityOf.get(id) ?? city }))),
     date: day,
     notes: Object.fromEntries(ids.flatMap((id, i) => (texts[i] ? [[id, texts[i]]] : []))),
   };
 }
+
+/** `[["오사카", 3], ["교토", 2]]`: the first three places, then two */
+type Run = [city: string, count: number];
+
+const runsOf = (cities: string[]) =>
+  cities.reduce<Run[]>((runs, city) => {
+    const last = runs.at(-1);
+    if (last?.[0] === city) last[1]++;
+    else runs.push([city, 1]);
+    return runs;
+  }, []);
+
+/** The city of each place, or null when it is not one for each */
+function readCities(text: string, count: number): string[] | null {
+  const runs = readList(text);
+  if (!runs || runs.length > count) return null;
+  const cities: string[] = [];
+  for (const run of runs) {
+    const [name, length] = Array.isArray(run) ? (run as unknown[]) : [];
+    if (typeof name !== 'string' || !isCityName(name)) return null;
+    if (typeof length !== 'number' || !Number.isInteger(length)) return null;
+    if (length < 1 || cities.length + length > count) return null;
+    cities.push(...Array<string>(length).fill(name));
+  }
+  return cities.length === count ? cities : null;
+}
+
+const isCityName = (text: string) =>
+  text.trim() !== '' && text.length <= MAX_CITY_LENGTH && text.replace(HIDDEN, '') === text;
 
 /** 0 when it is none */
 function readId(text: string) {
@@ -88,12 +138,15 @@ function readDate(text: string) {
 /** What nobody sees, and what turns the direction of the text to disguise an address */
 const HIDDEN = /[^\P{Cc}\n]|[\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
 
-function readNotes(text: string): string[] | null {
+const readNotes = (text: string) =>
+  readList(text)?.map((note) =>
+    typeof note === 'string' ? note.replace(HIDDEN, '').trim() : '',
+  ) ?? null;
+
+function readList(text: string): unknown[] | null {
   try {
-    const notes: unknown = JSON.parse(fromBase64(text));
-    return Array.isArray(notes)
-      ? notes.map((note) => (typeof note === 'string' ? note.replace(HIDDEN, '').trim() : ''))
-      : null;
+    const list: unknown = JSON.parse(fromBase64(text));
+    return Array.isArray(list) ? list : null;
   } catch {
     return null;
   }

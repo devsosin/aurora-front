@@ -27,21 +27,21 @@ export function CheckPage(): ReactNode {
   const { city } = useParams({ from: '/city/$city/check' });
   const search = useSearch({ from: '__root__' });
   const navigate = useNavigate();
-  const trip = useTrip(city);
+  const trip = useTrip();
   const { days, date, companion, items, answer, asked } = trip;
   const question = useRef<HTMLPreElement>(null);
   const places = useMemo(() => days.flat(), [days]);
-  useShowOnMap({ places, frame: `my-route|${city}`, whole: true });
+  useShowOnMap({ places, frame: `my-route|${trip.id}`, whole: true });
   usePageTitle('AI로 일정 점검하기');
   usePanelPage(`check|${city}`, { title: 'AI로 일정 점검하기' });
 
   const change = (next: Partial<Trip>) => {
-    updateTrip(city, next);
+    updateTrip(next);
   };
   const rememberNumbers = () => {
     change({ asked: places.map((place) => place.id) });
   };
-  const text = buildQuestion(city, trip);
+  const text = buildQuestion(trip);
 
   const copy = async () => {
     try {
@@ -65,7 +65,7 @@ export function CheckPage(): ReactNode {
       showToast('답변에 [1] 같은 장소 번호가 없어요. 번호까지 함께 붙여 넣어 주세요.');
       return;
     }
-    addNotes(city, notes);
+    addNotes(notes);
     if (!hasRouteCard()) {
       void navigate({ to: '/city/$city/my-route', params: { city }, search });
     }

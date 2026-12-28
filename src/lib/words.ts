@@ -36,6 +36,9 @@ const CATEGORY_LABEL: Record<string, string> = {
 
 export const categoryLabel = (category: string) => CATEGORY_LABEL[category] ?? category;
 
+export const countLabel = (days: readonly unknown[][]) =>
+  `${days.length}일, ${days.flat().length}곳`;
+
 export const placeMeta = (category: string, authorCount: number) =>
   authorCount > 0
     ? `${categoryLabel(category)}, ${authorCount}명이 다녀왔어요`

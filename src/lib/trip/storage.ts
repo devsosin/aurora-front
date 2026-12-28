@@ -2,33 +2,46 @@
 // same three functions. Nothing else reads or writes these keys.
 import type { Companion, PlacePin } from '../api/types';
 import { isCompanion } from '../words';
-import type { SavedPlace, TravellerRoute, Trip, TripData } from './types';
+import type { SavedPlace, TravellerRoute, Trip, TripData, TripPlace } from './types';
 import { CHECK_ITEMS, EMPTY_DATA, EMPTY_TRIP } from './types';
+import { fromVersion1 } from './version1';
 
-const KEY = 'aurora-trips';
-/** What could not be read is moved here instead of being overwritten */
-const UNREAD_KEY = 'aurora-trips-unread';
-const VERSION = 1;
+const KEY = 'aurora-trips-v2';
+/**
+ * Of version 1. It is only read, and stays as it was: a tab that is still open with the old app
+ * writes to it, and so would the old app if it had to come back.
+ */
+const OLD_KEY = 'aurora-trips';
+/** What could not be read is copied here before it is overwritten */
+const UNREAD_KEY = 'aurora-trips-v2-unread';
+const VERSION = 2;
 
 type Fields = Record<string, unknown>;
 
 export function loadTrips(): TripData {
   let text: string | null;
+  let oldText: string | null;
   try {
     text = localStorage.getItem(KEY);
+    oldText = localStorage.getItem(OLD_KEY);
   } catch {
     return EMPTY_DATA; // Blocked storage
   }
-  if (text === null) return EMPTY_DATA;
-  const stored = parseJson(text);
-  // A later version gets its step from the older one here.
-  if (isFields(stored) && stored.version === VERSION) return readData(stored);
-  try {
-    localStorage.setItem(UNREAD_KEY, text);
-  } catch {
-    // Full storage: the copy is only a courtesy.
+  if (text !== null) {
+    const stored = parseJson(text);
+    if (isFields(stored) && stored.version === VERSION) return readData(stored);
+    try {
+      localStorage.setItem(UNREAD_KEY, text);
+    } catch {
+      // Full storage: the copy is only a courtesy.
+    }
   }
-  return EMPTY_DATA;
+  const old = oldText === null ? null : parseJson(oldText);
+  if (!isFields(old) || old.version !== 1) return EMPTY_DATA;
+  const data = readData(fromVersion1(old, openCity(), newId));
+  // Not kept: the old data is still there and is converted again the next time.
+  if (text === null) saveTrips(data);
+  return data;
 }
 
 /** False when the browser did not keep it. */
@@ -46,6 +59,20 @@ export function watchTrips(onChange: () => void) {
   window.addEventListener('storage', (event) => {
     if (event.key === KEY || event.key === null) onChange();
   });
+}
+
+/** Unique among all browsers. `crypto.randomUUID` is missing on pages without HTTPS. */
+export const newId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+
+function openCity() {
+  try {
+    return decodeURIComponent(/^\/city\/([^/]+)/.exec(window.location.pathname)?.[1] ?? '');
+  } catch {
+    return null; // A broken address
+  }
 }
 
 // Reading: a broken part is left out, the rest stays.
@@ -84,13 +111,23 @@ const inWorld = (lat: number, lng: number) => Math.abs(lat) <= 90 && Math.abs(ln
 const readPins = (value: unknown) =>
   uniqueBy(list(value).map(readPin).filter(isPresent), (place) => place.id);
 
+function readTripPlace(value: unknown): TripPlace | null {
+  const pin = readPin(value);
+  return pin && isFields(value) && text(value.city) ? { ...pin, city: text(value.city) } : null;
+}
+
 const readCompanions = (value: unknown): Companion[] => list(value).filter(isCompanion);
 
 function readTrip(value: unknown): Trip | null {
   if (!isFields(value)) return null;
   const seen = new Set<number>();
   const days = list(value.days)
-    .map((day) => readPins(day).filter(({ id }) => !seen.has(id) && seen.add(id)))
+    .map((day) =>
+      list(day)
+        .map(readTripPlace)
+        .filter(isPresent)
+        .filter(({ id }) => !seen.has(id) && seen.add(id)),
+    )
     .filter((day) => day.length > 0);
   const notes = Object.entries(isFields(value.notes) ? value.notes : {}).filter(
     (entry): entry is [string, string] =>
@@ -98,6 +135,8 @@ function readTrip(value: unknown): Trip | null {
   );
   const items = list(value.items);
   return {
+    id: text(value.id) || newId(),
+    name: text(value.name),
     days,
     notes: Object.fromEntries(notes),
     date: /^\d{4}-\d{2}-\d{2}$/.test(text(value.date)) ? text(value.date) : '',
@@ -139,13 +178,14 @@ function readRoute(value: unknown): TravellerRoute | null {
     : null;
 }
 
-const readData = (stored: Fields): TripData => ({
-  trips: Object.fromEntries(
-    Object.entries(isFields(stored.trips) ? stored.trips : {}).flatMap(([city, value]) => {
-      const trip = readTrip(value);
-      return trip ? [[city, trip]] : [];
-    }),
-  ),
-  places: uniqueBy(list(stored.places).map(readSavedPlace).filter(isPresent), (p) => p.id),
-  routes: uniqueBy(list(stored.routes).map(readRoute).filter(isPresent), (r) => r.articleId),
-});
+function readData(stored: Fields): TripData {
+  const trips = uniqueBy(list(stored.trips).map(readTrip).filter(isPresent), (trip) => trip.id);
+  const currentId = text(stored.currentId);
+  const isKnown = currentId === '' || trips.some((trip) => trip.id === currentId);
+  return {
+    trips,
+    currentId: isKnown ? currentId : (trips.at(-1)?.id ?? ''),
+    places: uniqueBy(list(stored.places).map(readSavedPlace).filter(isPresent), (p) => p.id),
+    routes: uniqueBy(list(stored.routes).map(readRoute).filter(isPresent), (r) => r.articleId),
+  };
+}
