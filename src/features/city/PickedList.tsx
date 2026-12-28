@@ -1,185 +1,178 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { PlaceRow } from '../../components/PlaceRow';
-import { Button, LoadError, LoadingRows, Notice } from '../../components/ui';
-import { picksQuery } from '../../lib/api/queries';
-import type { PickedPlace, View } from '../../lib/api/types';
+import type { Listed } from '../../components/area';
+import { useMapList } from '../../components/area';
+import { cityLink } from '../../components/destination';
+import { Button, LoadError, LoadingRows, Notice, secondaryButton } from '../../components/ui';
+import type { View } from '../../lib/area';
+import { formatView } from '../../lib/area';
+import { citiesQuery } from '../../lib/api/queries';
+import type { MapPickedPlace } from '../../lib/api/types';
+import { distanceKm } from '../../lib/geo';
 import type { ListSearch } from '../../lib/search';
 import { writtenLine } from '../../lib/search';
-import { placesInSeason, seasonKey, seasonNote, seasonPlaces } from '../../lib/seasons';
-import type { ThemeKey } from '../../lib/themes';
+import { seasonKey, seasonNote } from '../../lib/seasons';
 import { themeLabel } from '../../lib/themes';
-import { placeMeta } from '../../lib/words';
+import { VIEW_LABEL, placeMeta } from '../../lib/words';
 import styles from './city.module.css';
-import { closedTitle, emptyTitle } from './summary';
 
 interface PickedListProps {
+  /** In the address */
   city: string;
-  view: View;
-  themes: ThemeKey[];
-  /** The label whose places come first */
-  season?: string;
+  search: ListSearch;
   onChange: (search: ListSearch) => void;
 }
 
 /** Fewer places than this in a view: the recommended ones with the theme are worth a look. */
 const FEW = 5;
+/** Nothing here: so many cities are offered, and the map can go so much farther away. */
+const OFFERED = 3;
+const FARTHER = 2;
+const MIN_ZOOM = 4;
 
-/** The chosen places of a view and theme, then the other places page by page. */
-export function PickedList({ city, view, themes, season, onChange }: PickedListProps) {
-  const picks = useInfiniteQuery(picksQuery(city, view, themes));
-  const { data, hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = picks;
-  const [chosen, ...others] = data?.pages ?? [];
+/** The places of the visible map, page by page. The last ones stay until the next are there. */
+export function PickedList({ city, search, onChange }: PickedListProps) {
+  const { listed, isFailed, retry, more, view, where } = useMapList();
+  if (!listed) return isFailed ? <LoadError what="장소를" onRetry={retry} /> : <LoadingRows />;
 
-  // Nothing was chosen: what else there is about the theme helps more than an empty page.
-  const isEmpty = chosen?.view.open === true && chosen.places.length === 0;
-  const wantsOthers = isEmpty && others.length === 0 && hasNextPage && !isFetchNextPageError;
-  useEffect(() => {
-    if (wantsOthers) void fetchNextPage();
-  }, [wantsOthers, fetchNextPage]);
-
-  if (!chosen) {
-    return picks.isError ? (
-      <LoadError what="장소를" onRetry={() => void picks.refetch()} />
-    ) : (
-      <LoadingRows />
-    );
-  }
-  if (!chosen.view.open) {
-    return (
-      <Notice
-        title={closedTitle(city, view)}
-        actions={
-          view !== 'top' && (
-            <Button
-              onClick={() => {
-                onChange({ theme: themes });
-              }}
-            >
-              추천 탭에서 보기
-            </Button>
-          )
-        }
-      >
-        후기가 더 모이면 볼 수 있어요.
-      </Notice>
-    );
-  }
-
-  const search: ListSearch = { theme: themes, view, season };
-  const inSeason = placesInSeason(chosen.seasonal, season);
-  // Each place is there once: those of the season are not repeated below.
-  const notInSeason = (places: PickedPlace[]) =>
-    places.filter((place) => !inSeason.some(({ id }) => id === place.id));
-  const seasonReason = ({ seasons }: PickedPlace) =>
-    seasons?.find((label) => seasonKey(label) === season)?.line;
-  const rows = (places: PickedPlace[]) =>
-    places.map((place) => (
-      <PlaceRow
-        key={place.id}
-        place={place}
-        city={city}
-        search={search}
-        reason={
-          (inSeason.includes(place) && seasonReason(place)) ||
-          writtenLine(place, search) ||
-          place.reason?.text
-        }
-        seasons={place.seasons}
-        meta={placeMeta(place.category, place.authorCount)}
-      />
-    ));
-  const label = themeLabel(themes);
-  const chosenRest = notInSeason(chosen.places);
-  const othersRest = notInSeason(others.flatMap((page) => page.places));
+  const { choice, places, total, hasMore, isInstead } = listed;
+  const { themes, season } = choice;
+  const top = { ...search, view: undefined };
+  const isOneArea = places.every((place) => (place.city ?? place.region) === where?.name);
+  const reasonOf = (place: MapPickedPlace) =>
+    place.seasons?.find((label) => seasonKey(label) === season)?.line ??
+    writtenLine(place, search) ??
+    place.reason?.text;
 
   return (
     <>
-      {season && inSeason.length > 0 && (
-        <>
-          <div className={styles.inSeason}>
-            <h2>{seasonPlaces(season)}</h2>
-            <p>{seasonNote(season)}</p>
-          </div>
-          <ul>{rows(inSeason)}</ul>
-          {chosenRest.length > 0 && (
-            <h2 className={styles.rest}>
-              {themes.length > 0 ? '그 밖의 추천 장소' : '그 밖에 많이 찾는 곳'}
-            </h2>
-          )}
-        </>
+      {isFailed && (
+        <div className={styles.failed} role="alert">
+          <p>장소를 새로 불러오지 못했어요. 아래는 조금 전에 보던 목록이에요.</p>
+          <Button onClick={retry}>다시 시도</Button>
+        </div>
       )}
-      {isEmpty && inSeason.length === 0 ? (
-        <Notice
-          title={emptyTitle(view, themes)}
-          actions={
-            <>
-              {view !== 'top' && (
-                <Button
-                  onClick={() => {
-                    onChange({ theme: themes });
-                  }}
-                >
-                  추천 탭에서 보기
-                </Button>
+      {isInstead && places.length > 0 && (
+        <p className={styles.note}>
+          이 지역의 &apos;{VIEW_LABEL[choice.view]}&apos; 추천은 아직 없어요. 대신 많이 찾는 곳을
+          보여 드려요.
+        </p>
+      )}
+      {season && places.length > 0 && <p className={styles.note}>{seasonNote(season)}</p>}
+      {places.length === 0 ? (
+        <Nothing listed={listed} view={view} search={search} onChange={onChange} />
+      ) : (
+        <ul className={styles.list}>
+          {places.map((place) => (
+            <PlaceRow
+              key={place.id}
+              place={place}
+              city={place.city ?? city}
+              home={place.city ?? place.region ?? city}
+              search={search}
+              reason={reasonOf(place)}
+              seasons={place.seasons}
+              meta={placeMeta(
+                place.category,
+                place.authorCount,
+                isOneArea ? undefined : (place.city ?? place.region),
               )}
-              <Button
-                onClick={() => {
-                  onChange({ view, season });
-                }}
-              >
-                모든 테마 보기
-              </Button>
-            </>
-          }
-        >
-          {chosen.total > 0
-            ? '대신 이 테마의 후기에 나온 곳을 아래에 모았어요.'
-            : '다른 테마를 골라 보세요.'}
-        </Notice>
-      ) : (
-        <>
-          <ul className={inSeason.length > 0 ? undefined : styles.list}>{rows(chosenRest)}</ul>
-          {themes.length > 0 && view !== 'top' && chosen.places.length < FEW && (
-            <div className={styles.more}>
-              <Button
-                onClick={() => {
-                  onChange({ theme: themes });
-                }}
-              >
-                추천 탭에서 &apos;{label}&apos; 더 보기
-              </Button>
-            </div>
-          )}
-        </>
+            />
+          ))}
+        </ul>
       )}
-      {othersRest.length > 0 && (
-        <>
-          {/* These pages are looser: one article with the theme is enough. */}
-          {themes.length > 0 && (
-            <h2 className={styles.group}>&apos;{label}&apos; 후기에 나온 다른 곳</h2>
-          )}
-          <ul>{rows(othersRest)}</ul>
-        </>
+      {themes.length > 0 && choice.view !== 'top' && !isInstead && total < FEW && (
+        <div className={styles.more}>
+          <Button
+            onClick={() => {
+              onChange(top);
+            }}
+          >
+            추천 탭에서 &apos;{themeLabel(themes)}&apos; 더 보기
+          </Button>
+        </div>
       )}
-      {isFetchNextPageError ? (
-        <LoadError what="다음 장소를" onRetry={() => void fetchNextPage()} />
-      ) : wantsOthers ? (
-        <LoadingRows count={3} />
+      {more.isFailed ? (
+        <LoadError what="다음 장소를" onRetry={more.load} />
       ) : (
-        hasNextPage && (
+        hasMore && (
           <div className={styles.more}>
-            <Button onClick={() => void fetchNextPage()} disabled={isFetchingNextPage}>
-              {isFetchingNextPage ? '불러오는 중이에요' : '더 보기'}
+            <Button onClick={more.load} disabled={more.isLoading}>
+              {more.isLoading ? '불러오는 중이에요' : '더 보기'}
             </Button>
           </div>
         )
       )}
-      <p className={styles.foot}>
-        {themes.length > 0
-          ? `'${label}' 후기에 나온 곳까지 모두 ${chosen.total}곳이에요.`
-          : `많이 찾는 순서로 장소 ${chosen.total}곳을 보여 드려요.`}
-      </p>
+      {places.length > 0 && (
+        <p className={styles.foot}>지도를 옮기면 그 지역의 장소를 보여 드려요.</p>
+      )}
+    </>
+  );
+}
+
+interface NothingProps extends Pick<PickedListProps, 'search' | 'onChange'> {
+  listed: Listed;
+  view: View | null;
+}
+
+/** The ways on: without what was chosen, farther away, or to the nearest cities */
+function Nothing({ listed, view, search, onChange }: NothingProps) {
+  const { themes, season } = listed.choice;
+  const { data: cities = [] } = useQuery(citiesQuery);
+  const nearest = view
+    ? cities
+        .map((city) => ({ city, km: distanceKm(view, city) }))
+        .sort((a, b) => a.km - b.km)
+        .slice(0, OFFERED)
+    : [];
+  return (
+    <>
+      <Notice
+        title="지도를 옮기거나 가까운 도시를 골라 보세요"
+        actions={
+          <>
+            {themes.length > 0 && (
+              <Button
+                onClick={() => {
+                  onChange({ ...search, theme: undefined });
+                }}
+              >
+                모든 테마 보기
+              </Button>
+            )}
+            {season && (
+              <Button
+                onClick={() => {
+                  onChange({ ...search, season: undefined });
+                }}
+              >
+                다른 시즌 장소도 보기
+              </Button>
+            )}
+            {view && view.zoom > MIN_ZOOM && (
+              <Button
+                onClick={() => {
+                  const zoom = Math.max(MIN_ZOOM, view.zoom - FARTHER);
+                  onChange({ ...search, at: formatView({ ...view, zoom }) });
+                }}
+              >
+                더 넓은 지역 보기
+              </Button>
+            )}
+          </>
+        }
+      />
+      {nearest.length > 0 && (
+        <nav className={styles.nearest} aria-labelledby="nearest">
+          <h2 id="nearest">가까운 도시</h2>
+          {nearest.map(({ city, km }) => (
+            <Link key={city.city} className={secondaryButton} {...cityLink(city, search)}>
+              {city.city} {Math.round(km)}km
+            </Link>
+          ))}
+        </nav>
+      )}
     </>
   );
 }

@@ -7,8 +7,9 @@ import { currentTrip, getTrips } from '../lib/trip/store';
 const KEY = 'aurora-city';
 
 /**
- * Where one goes: the pages show what is there. It is the city in the address, and only this hook
- * reads it, so that it can become several cities.
+ * The city in the address: of the courses and what is saved, and where the map starts. The list of
+ * places follows the map, and takes the address along to the city that the map is in
+ * (`components/area.ts`).
  */
 export const useCity = (): string => useParams({ strict: false }).city ?? '';
 
@@ -34,17 +35,16 @@ export function rememberCity(city: string) {
 const PAGES = { routes: '/city/$city/routes', saved: '/city/$city/saved' } as const;
 
 /**
- * The same page in another city. It keeps what was chosen, but the view only where it is open. A
- * name that was searched, a season and a duration belong to the city that was left.
+ * The same page in another city, seen as a whole. It keeps what was chosen, as moving the map does. A
+ * name that was searched and a duration belong to the city that was left.
  */
 export const cityLink = (city: City, search: ListSearch) => ({
   to: search.page ? PAGES[search.page] : ('/city/$city' as const),
   params: { city: city.city },
   search: {
     theme: search.theme,
-    view: city.views.some(({ view, open }) => open && view === search.view)
-      ? search.view
-      : undefined,
+    view: search.view,
+    season: search.season,
     with: search.with,
     topic: search.topic,
   } satisfies ListSearch,

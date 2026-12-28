@@ -4,7 +4,8 @@ import { Icon } from '../../components/Icon';
 import { cityPhoto } from '../../components/cityPhotos';
 import type { City } from '../../lib/api/types';
 import styles from './MapView.module.css';
-import type { Box, Taken } from './neighbours';
+import type { Box } from '../../lib/area';
+import type { Here, Taken } from './neighbours';
 import { neighboursOf, placeSigns, signAt } from './neighbours';
 
 /** Farther away the signs would lie on the open city, and on each other. */
@@ -21,7 +22,7 @@ const within = (value: number, low: number, high: number) => Math.max(low, Math.
 
 interface SignsProps {
   map: MapLibre;
-  here: City;
+  here: Here;
   cities: City[];
   /** The part of the map that is seen */
   seen: () => Box;

@@ -12,7 +12,10 @@ import styles from './PlaceRow.module.css';
 
 interface PlaceRowProps {
   place: PlacePin & Checked;
+  /** Of its page */
   city: string;
+  /** What it goes by in a trip: the name of its region where there is no city */
+  home?: string;
   search: ListSearch;
   reason?: string;
   seasons?: SeasonLabel[];
@@ -27,6 +30,7 @@ interface PlaceRowProps {
 export function PlaceRow({
   place,
   city,
+  home = city,
   search,
   reason,
   seasons = [],
@@ -82,7 +86,7 @@ export function PlaceRow({
           {note && <span className={styles.note}>{note}</span>}
         </span>
       </Link>
-      {!order && <AddIconButton city={city} place={place} isClosed={isClosed} />}
+      {!order && <AddIconButton city={home} place={place} isClosed={isClosed} />}
     </li>
   );
 }

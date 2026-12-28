@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import type { Bounds } from '../area';
 import type { ThemeKey } from '../themes';
 import { themeNames } from '../themes';
 import { get, post } from './client';
@@ -7,6 +8,7 @@ import type {
   CityRoutesPage,
   Companion,
   FoundPlace,
+  MapPicksPage,
   PicksPage,
   PlaceDetail,
   ReasonsPage,
@@ -21,16 +23,42 @@ export const citiesQuery = queryOptions({
   queryFn: ({ signal }) => get<City[]>('/v1/cities', {}, signal),
 });
 
-/** Page 0 is the chosen list, the pages after it have the other places. */
-export const picksQuery = (city: string, view: View, themes: ThemeKey[]) =>
+/** The best places of a city: where its map starts, and which seasons it is known for */
+export const cityPicksQuery = (city: string) =>
+  queryOptions({
+    queryKey: ['picks', city],
+    queryFn: ({ signal }) =>
+      get<PicksPage>(`/v1/cities/${encodeURIComponent(city)}/picks`, { view: 'top' }, signal),
+  });
+
+/** What the places of the map are chosen by */
+export interface Choice {
+  view: View;
+  themes: ThemeKey[];
+  /** A label such as "봄 벚꽃". The API only knows the season: the rest is up to whoever asks */
+  season?: string;
+}
+
+/**
+ * The best places of a part of the map, page by page. `bounds` are rounded (`roundedBounds`). It
+ * does not try again by itself: somebody who drags the map asks often enough.
+ */
+export const mapPicksQuery = (bounds: Bounds, { view, themes, season }: Choice) =>
   infiniteQueryOptions({
-    queryKey: ['picks', city, view, themes],
+    queryKey: ['map-picks', bounds, view, themes, season ?? null],
     queryFn: ({ pageParam, signal }) =>
-      get<PicksPage>(
-        `/v1/cities/${encodeURIComponent(city)}/picks`,
-        { view, themes: themeNames(themes), page: pageParam },
+      get<MapPicksPage>(
+        '/v1/map/picks',
+        {
+          ...bounds,
+          view,
+          themes: themeNames(themes),
+          season: season?.split(' ')[0],
+          page: pageParam,
+        },
         signal,
       ),
+    retry: false,
     initialPageParam: 0,
     getNextPageParam: (last, _pages, page) => (last.hasMore ? page + 1 : undefined),
   });
@@ -77,9 +105,10 @@ export const routesQuery = (city: string, companion?: Companion, theme?: ThemeKe
     getNextPageParam: (last, _pages, page) => (last.hasMore ? page + 1 : undefined),
   });
 
-export const searchQuery = (city: string, name: string) =>
+/** In all cities without one */
+export const searchQuery = (city: string | undefined, name: string) =>
   queryOptions({
-    queryKey: ['search', city, name],
+    queryKey: ['search', city ?? null, name],
     queryFn: ({ signal }) => get<FoundPlace[]>('/v1/places/search', { name, city }, signal),
     enabled: name !== '',
   });

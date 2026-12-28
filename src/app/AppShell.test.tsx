@@ -4,8 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { lastCity } from '../components/destination';
 import type MapView from '../features/map/MapView';
 import { mockApi } from '../test/api';
-import type { City } from '../lib/api/types';
-import { city, keepOld, picked, picks, pin } from '../test/fixtures';
+import { city, keepOld, picked, picks, pin, place } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 
 type MapProps = ComponentProps<typeof MapView>;
@@ -39,8 +38,7 @@ it('changes the city from the header, on the page one is on', async () => {
   expect(screen.queryByRole('navigation', { name: '메뉴' })).not.toBeInTheDocument();
   await user.click(await screen.findByRole('link', { name: /^다른시/ }));
   await waitFor(() => {
-    // The view is not open there.
-    expect(url()).toBe('/city/다른시/routes?with=parents');
+    expect(url()).toBe('/city/다른시/routes?view=parents&with=parents');
   });
   expect(await screen.findByRole('link', { name: '다른시, 도시 바꾸기' })).toBeVisible();
   expect(screen.getByRole('link', { name: '여행 코스' })).toHaveAttribute('aria-current', 'page');
@@ -62,58 +60,156 @@ it('closes the choice where it was opened', async () => {
   });
 });
 
-it('follows the map to another city, with a way back', async () => {
-  const requests = mockApi(API);
-  const { user, url, back } = renderApp('/city/가상시?theme=night&view=parents');
+const map = () => mapView.mock.lastCall?.[0] as MapProps;
+const OTHER = { center: { name: '다른시', city: '다른시' } };
+/** The list by where the middle of the map is: a city at 1, another at 2, and mountains between */
+const MAP_API = {
+  '/map/picks': (url: URL) => {
+    const east = Number(url.searchParams.get('east'));
+    if (east < 1.4) return picks([picked(1, '첫 탑')]);
+    if (east > 1.8) return picks([picked(2, '둘째 탑')], OTHER);
+    return picks([picked(3, '산길')], { center: { name: null, city: null } });
+  },
+  ...API,
+};
+const moveTo = async (lng: number) => {
+  await waitFor(() => {
+    expect(map().onRest).not.toBeNull();
+  });
+  act(() => {
+    map().onRest?.({ lat: 1, lng, zoom: 12 });
+  });
+};
+
+it('follows the map: the places, the name at the top and the city in the address', async () => {
+  mockApi(MAP_API);
+  const { url, back } = renderApp('/city/가상시?theme=night&view=parents');
   await screen.findByText('첫 탑');
-  const map = () => mapView.mock.lastCall?.[0] as MapProps;
-  await waitFor(() => {
-    expect(map().way).toMatchObject({ here: CITIES[0], followsMap: true });
-  });
-  const [, other] = CITIES as [City, City];
-
-  await act(() => map().prepare(other));
-  const before = requests.length;
+  await moveTo(1.5);
+  expect(await screen.findByText('산길')).toBeVisible();
+  // The API has no name there. The map does, a moment later: until then the last one stays.
+  expect(screen.getByRole('link', { name: '가상시, 도시 바꾸기' })).toBeVisible();
+  const { asked, onLabel } = map();
   act(() => {
-    map().onGo(other, true);
+    onLabel({ frame: asked?.frame ?? '', name: '산골' });
   });
-  await waitFor(() => {
-    expect(url()).toBe('/city/다른시?theme=night');
-  });
-  expect(screen.getByText('첫 탑')).toBeVisible(); // At once
-  expect(requests).toHaveLength(before);
+  expect(await screen.findByRole('link', { name: '산골, 도시 바꾸기' })).toBeVisible();
+  // The courses are of the last city.
+  expect(url()).toBe('/city/가상시?theme=night&view=parents&at=1,1.5,12');
 
-  await user.click(screen.getByRole('button', { name: '되돌리기' }));
+  await moveTo(2);
+  expect(await screen.findByText('둘째 탑')).toBeVisible();
+  expect(await screen.findByRole('link', { name: '다른시, 도시 바꾸기' })).toBeVisible();
   await waitFor(() => {
-    expect(url()).toBe('/city/가상시?theme=night&view=parents');
+    expect(url()).toBe('/city/다른시?theme=night&view=parents&at=1,2,12');
   });
-
-  act(() => {
-    map().onGo(other, true);
-  });
-  expect(await screen.findByText('이제 다른시 장소를 보여 드려요')).toBeVisible();
+  expect(lastCity()).toBe('다른시');
+  // Moving the map is no page of its own.
   back();
-  await waitFor(() => {
-    expect(screen.queryByText('이제 다른시 장소를 보여 드려요')).not.toBeInTheDocument();
+  expect(url()).toBe('/city/다른시?theme=night&view=parents&at=1,2,12');
+});
+
+it('has no name for a wide map', async () => {
+  mockApi(MAP_API);
+  renderApp('/city/가상시?at=1,1.5,5');
+  expect(await screen.findByText('둘째 탑')).toBeVisible();
+  cleanup();
+  mockApi({ '/map/picks': () => picks([picked(3, '산길')], { center: NOWHERE }), ...API });
+  renderApp('/city/가상시?at=1,1.5,5');
+  expect(await screen.findByRole('link', { name: '도시 고르기' })).toBeVisible();
+});
+const NOWHERE = { name: null, city: null };
+
+it('keeps the list while the next one loads, and cancels one that is no longer wanted', async () => {
+  mockApi(MAP_API);
+  const { fetch } = globalThis;
+  const signals: AbortSignal[] = [];
+  let answer: (() => void) | undefined;
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    const url = new URL(path, 'http://test');
+    const east = Number(url.searchParams.get('east'));
+    if (!path.includes('/map/') || east < 1.4 || east > 1.8) return fetch(path, init);
+    if (init.signal) signals.push(init.signal);
+    await new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    return fetch(path, init);
   });
+  renderApp('/city/가상시');
+  await screen.findByText('첫 탑');
+  await moveTo(1.5);
+  await waitFor(() => {
+    expect(signals).toHaveLength(1);
+  });
+  expect(screen.getByText('첫 탑')).toBeVisible();
+  expect(map().stage.places.map(({ id }) => id)).toEqual([1]);
+
+  await moveTo(2);
+  expect(await screen.findByText('둘째 탑')).toBeVisible();
+  expect(signals[0]?.aborted).toBe(true);
+  // The late answer is about somewhere else.
+  await act(async () => {
+    answer?.();
+    await Promise.resolve();
+  });
+  expect(screen.queryByText('산길')).not.toBeInTheDocument();
+  expect(screen.getByText('둘째 탑')).toBeVisible();
+});
+
+it.each([404, 500, 429])('keeps the list after a %i, and tries again', async (status) => {
+  let broken = false;
+  mockApi({
+    '/map/picks': (url) => (broken ? new Response(null, { status }) : MAP_API['/map/picks'](url)),
+    ...API,
+  });
+  const { user } = renderApp('/city/가상시');
+  await screen.findByText('첫 탑');
+  broken = true;
+  await moveTo(2);
+  expect(await screen.findByRole('alert')).toHaveTextContent('장소를 새로 불러오지 못했어요');
+  expect(screen.getByText('첫 탑')).toBeVisible();
+  broken = false;
+  await user.click(screen.getByRole('button', { name: '다시 시도' }));
+  expect(await screen.findByText('둘째 탑')).toBeVisible();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('has a first list from a server without places by map', async () => {
+  mockApi({ '/map/picks': () => new Response(null, { status: 404 }), ...API });
+  renderApp('/city/가상시');
+  expect(await screen.findByRole('alert')).toBeVisible();
+  expect(screen.getByText('첫 탑')).toBeVisible();
+});
+
+it('does not ask for a list when a place is opened, only when the map moves on from it', async () => {
+  const requests = mockApi({ ...MAP_API, '/places/1': () => place({ id: 1, name: '첫 탑' }) });
+  const asked = () => requests.filter((request) => request.includes('/map/picks')).length;
+  const { user, url } = renderApp('/city/가상시?at=1,1,12');
+  await user.click(await screen.findByRole('link', { name: /첫 탑/ }));
+  expect(await screen.findByText('바람이 시원해요')).toBeVisible();
+  expect(url()).toBe('/city/가상시/place/1?at=1,1,12');
+  expect(asked()).toBe(1);
+  await moveTo(2);
+  await waitFor(() => {
+    expect(map().stage.places.map(({ id }) => id)).toEqual([1, 2]);
+  });
+  expect(url()).toBe('/city/가상시/place/1?at=1,2,12');
+  await user.click(screen.getByRole('link', { name: '목록' }));
+  expect(await screen.findByText('둘째 탑')).toBeVisible();
 });
 
 it.each([
-  ['/city/가상시?q=탑', false], // The name that is searched holds the city.
-  ['/city/가상시/routes', false],
-  ['/city/가상시/place/1', undefined],
-  ['/city/가상시/my-route', undefined],
-])('does not follow the map at %s', async (path, followsMap) => {
+  '/city/가상시?q=탑', // The map shows what was found.
+  '/city/가상시/routes',
+  '/city/가상시/my-route',
+])('does not follow the map at %s', async (path) => {
   mockApi({ ...API, '/search': () => [] });
   renderApp(path);
-  const way = () => mapView.mock.lastCall?.[0].way;
   await waitFor(() => {
     expect(lastCity()).toBe('가상시');
     expect(mapView).toHaveBeenCalled();
   });
-  await waitFor(() => {
-    expect(way()?.followsMap).toBe(followsMap);
-  });
+  expect(map().onRest).toBeNull();
 });
 
 it('starts in the city that was open last, but not in one that it does not know', async () => {

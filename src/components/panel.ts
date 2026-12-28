@@ -422,6 +422,10 @@ export function createPanel(
       }
       last = page;
     },
+    /** The page starts again: what it lists is something else now. */
+    toTop: () => {
+      parts?.scroller.scrollTo({ top: 0 });
+    },
     show: (part: HTMLElement) => {
       if (parts) show(parts, part);
     },

@@ -17,7 +17,6 @@ import { WITH, durationLabel } from '../../lib/words';
 import styles from './routes.module.css';
 import { toTravellerRoute } from './travellerRoute';
 
-const TITLE = '다른 여행자의 코스 둘러보기';
 const COMPANIONS = Object.entries(WITH) as [Companion, string][];
 
 /** Orders of places from real blog posts, to look at and to start from. */
@@ -57,8 +56,9 @@ export function RoutesPage(): ReactNode {
     frame: ['routes', filter, shown.filter === filter ? shown.moved : 0].join('|'),
     whole: true,
   });
+  const title = `${city} 여행 코스 둘러보기`;
   usePageTitle(`${city} 여행 코스`);
-  usePanelPage(`routes|${city}`, { title: TITLE, restores: true });
+  usePanelPage(`routes|${city}`, { title, restores: true });
 
   const show = (change: ListSearch) =>
     void navigate({
@@ -71,7 +71,7 @@ export function RoutesPage(): ReactNode {
   return (
     <>
       <div className={styles.head}>
-        <h1 tabIndex={-1}>{TITLE}</h1>
+        <h1 tabIndex={-1}>{title}</h1>
         <p>블로그 후기에 나온 방문 순서예요. 내 일정으로 가져와 자유롭게 바꿔 보세요.</p>
       </div>
       <div className={tabs} role="group" aria-label="동행">

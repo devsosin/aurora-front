@@ -1,21 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
 import { PlaceRow } from '../../components/PlaceRow';
 import { LoadError, LoadingRows, Notice } from '../../components/ui';
-import { searchQuery } from '../../lib/api/queries';
+import { citiesQuery, searchQuery } from '../../lib/api/queries';
 import type { ListSearch } from '../../lib/search';
+import { cityAt } from '../../lib/trip/cities';
 import { categoryLabel } from '../../lib/words';
 import styles from './city.module.css';
 
 interface FoundListProps {
-  city: string;
+  /** Where to look. Everywhere without it */
+  city: string | undefined;
+  /** The city of the page, for places far from all cities */
+  fallback: string;
   name: string;
   search: ListSearch;
   /** Reasons of the places that a list has already shown: a search result has none */
   reasons: ReadonlyMap<number, string>;
 }
 
-export function FoundList({ city, name, search, reasons }: FoundListProps) {
+export function FoundList({ city, fallback, name, search, reasons }: FoundListProps) {
   const found = useQuery(searchQuery(city, name));
+  const { data: cities = [] } = useQuery(citiesQuery);
   if (found.isError) return <LoadError what="검색 결과를" onRetry={() => void found.refetch()} />;
   if (!found.data) return <LoadingRows count={3} />;
   if (found.data.length === 0) {
@@ -27,7 +32,7 @@ export function FoundList({ city, name, search, reasons }: FoundListProps) {
         <PlaceRow
           key={place.id}
           place={place}
-          city={city}
+          city={city ?? cityAt(place, cities, fallback)}
           search={search}
           reason={reasons.get(place.id)}
           seasons={place.seasons}

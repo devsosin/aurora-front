@@ -1,16 +1,19 @@
+import { formatView, parseView } from './area';
 import type { Companion, Described, View } from './api/types';
 import { isSeasonKey } from './seasons';
 import type { ThemeKey } from './themes';
 import { parseThemes } from './themes';
 import { companionOf, isCompanion, isView } from './words';
 
-/** What the lists show, in the URL: `?theme=night,food&view=parents&q=101`. Defaults are left out. */
+/** What the lists show, in the URL: `?theme=night,food&view=parents&at=34.7,135.5,12`. Defaults are left out. */
 export interface ListSearch {
   theme?: ThemeKey[];
   view?: View;
   /** The label whose places come first, as in "봄 벚꽃". Only the recommended places have it */
   season?: string;
   q?: string;
+  /** Where the map is, as in "34.6937,135.5023,11.5". Without it, on the city as a whole */
+  at?: string;
   /** Of the travellers' routes: with whom, one theme, how long */
   with?: Companion;
   topic?: ThemeKey;
@@ -29,6 +32,7 @@ export function validateSearch(raw: Record<string, unknown>): ListSearch {
   const view = isView(raw.view) && raw.view !== 'top' ? raw.view : undefined;
   const season = !view && isSeasonKey(raw.season) ? raw.season : undefined;
   const q = typeof raw.q === 'string' ? raw.q : '';
+  const at = parseView(typeof raw.at === 'string' ? raw.at : '');
   const companion = isCompanion(raw.with) ? raw.with : undefined;
   const [topic] = parseThemes(typeof raw.topic === 'string' ? [raw.topic] : []);
   const duration = typeof raw.duration === 'string' ? raw.duration : '';
@@ -38,6 +42,7 @@ export function validateSearch(raw: Record<string, unknown>): ListSearch {
     ...(view && { view }),
     ...(season && { season }),
     ...(q && { q }),
+    ...(at && { at: formatView(at) }),
     ...(companion && { with: companion }),
     ...(topic && { topic }),
     ...(duration && { duration }),

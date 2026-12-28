@@ -40,12 +40,12 @@ it.each(['/city/가상시', '/city/가상시/place/1', '/city/가상시/shared#1
   },
 );
 
-it('keeps the theme, but only an open view', async () => {
+it('keeps the theme and the view', async () => {
   mockApi(API);
   const { user, url } = renderApp('/cities?theme=night&view=parents');
   await user.click(await screen.findByRole('link', { name: '다른시 스페인, 장소 30곳' }));
   await waitFor(() => {
-    expect(url()).toBe('/city/다른시?theme=night');
+    expect(url()).toBe('/city/다른시?theme=night&view=parents');
   });
 });
 

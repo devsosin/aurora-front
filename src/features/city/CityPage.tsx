@@ -1,18 +1,18 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useMemo, useRef } from 'react';
+import { use, useEffect, useMemo } from 'react';
+import { NO_PLACES, useMapList } from '../../components/area';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
-import { usePanelPage } from '../../components/panel';
+import { PanelContext, usePanelPage } from '../../components/panel';
 import { Notice, hidden, sourceLink, tabs } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
-import { isNotFound } from '../../lib/api/client';
-import { citiesQuery, picksQuery, searchQuery } from '../../lib/api/queries';
-import type { PickedPlace } from '../../lib/api/types';
+import type { Bounds } from '../../lib/area';
+import { isElsewhere } from '../../lib/area';
+import { citiesQuery, searchQuery } from '../../lib/api/queries';
 import type { ListSearch } from '../../lib/search';
 import { writtenLine } from '../../lib/search';
-import { placesInSeason } from '../../lib/seasons';
 import { VIEW_LABEL } from '../../lib/words';
 import { FoundList } from './FoundList';
 import { PickedList } from './PickedList';
@@ -22,55 +22,59 @@ import { ThemePicker } from './ThemePicker';
 import styles from './city.module.css';
 import { summary } from './summary';
 
+/** The area that the page has started at the top with. It outlives the page: one comes back to it. */
+let startedAt: Bounds | null = null;
+
+/** The places of the part of the map that can be seen. */
 export function CityPage(): ReactNode {
   const city = useCity();
   const search = useSearch({ from: '__root__' });
   const { theme: themes = [], view = 'top', season, q = '' } = search;
   const navigate = useNavigate();
-  const heading = useRef<HTMLHeadingElement>(null);
+  const panel = use(PanelContext);
+  const { listed, frame, view: mapView, where, seasonal, isUnknown } = useMapList();
 
   const cities = useQuery(citiesQuery);
-  const picks = useInfiniteQuery(picksQuery(city, view, themes));
-  // The same request. While another list loads, the themes stay as they were instead of blinking.
-  const known = useInfiniteQuery({
-    ...picksQuery(city, view, themes),
-    placeholderData: keepPreviousData,
-  });
-  const found = useQuery(searchQuery(city, q));
+  // Between cities a name can be anywhere.
+  const searched = where ? (where.city ?? undefined) : city;
+  const found = useQuery(searchQuery(searched, q));
 
-  const picked = useMemo(
-    () => picks.data?.pages.flatMap((page) => page.places) ?? [],
-    [picks.data],
+  const places = listed?.places ?? NO_PLACES;
+  const reasons = useMemo(
+    () =>
+      new Map(
+        places.flatMap((place) => {
+          const text = writtenLine(place, search) ?? place.reason?.text;
+          return text ? [[place.id, text] as const] : [];
+        }),
+      ),
+    [places, search],
   );
-  const reasons = new Map(
-    picked.flatMap((p) => {
-      const text = writtenLine(p, search) ?? p.reason?.text;
-      return text ? [[p.id, text] as const] : [];
-    }),
-  );
-  const inSeason = q ? NONE : placesInSeason(picks.data?.pages[0]?.seasonal, season);
-  // The places of the season first: on the map they win where pins are crowded.
-  const listed = useMemo(() => {
-    const all: PickedPlace[] = [...inSeason, ...picked];
-    return [...new Map(all.map((place) => [place.id, place])).values()];
-  }, [inSeason, picked]);
   useShowOnMap({
-    places: q ? (found.data ?? NONE) : listed,
-    lead: inSeason.length,
-    frame: [city, view, themes.join(), season, q].join('|'),
+    places: q ? (found.data ?? NO_PLACES) : places,
+    frame: q ? `search|${q}` : frame,
+    view: q ? null : mapView,
   });
-  usePageTitle(city);
+  const title = where ? where.name : city;
+  usePageTitle(title ?? '장소 이름으로 찾기');
 
-  const first = picks.data?.pages[0];
   const line = q
     ? found.data && `'${q}' 검색 결과 ${found.data.length}곳`
-    : first?.view.open && summary(first, themes);
-  usePanelPage(`city|${city}`, { title: line || '장소', restores: true });
+    : listed && summary(listed);
+  usePanelPage('places', { title: line || '장소', restores: true });
+
+  // After a small move the list changes little, and stays where it was scrolled to.
+  const bounds = listed?.bounds;
+  useEffect(() => {
+    if (!bounds || (startedAt && !isElsewhere(startedAt, bounds))) return;
+    if (startedAt) panel.toTop();
+    startedAt = bounds;
+  }, [panel, bounds]);
 
   const show = (next: ListSearch, replace = false) =>
     void navigate({ to: '/city/$city', params: { city }, search: next, replace });
 
-  if (isNotFound(picks.error)) {
+  if (isUnknown && !q) {
     return (
       <Notice
         alert
@@ -84,29 +88,30 @@ export function CityPage(): ReactNode {
     );
   }
 
-  const knownFirst = known.data?.pages[0];
-  const openViews = cities.data?.find((c) => c.city === city)?.views.filter((v) => v.open) ?? [];
+  const openViews =
+    cities.data
+      ?.find((one) => one.city === city)
+      ?.views.filter((status) => status.open || status.view === view) ?? [];
 
   return (
     <>
       <div className={styles.head}>
-        {/* The city is seen in the header. Whoever only hears the page is told here again. */}
-        <h1 ref={heading} className={styles.summary} tabIndex={-1}>
-          <span className={hidden}>{city} </span>
+        {/* The name is seen in the header. Whoever only hears the page is told here again. */}
+        <h1 className={styles.summary} tabIndex={-1}>
+          {title && <span className={hidden}>{title} </span>}
           <span aria-live="polite">{line || '\u00a0'}</span>
         </h1>
         <ThemePicker
           chosen={themes}
-          counts={knownFirst?.themes}
           onChange={(theme) => {
-            show({ theme, view, season });
+            show({ ...search, theme, q: undefined });
           }}
         />
         <PlaceSearch
           value={q}
-          scope={[city, view, themes.join()].join('|')}
+          scope={[view, themes.join()].join('|')}
           onSearch={(name) => {
-            show({ theme: themes, view, season, q: name }, true);
+            show({ ...search, q: name }, true);
           }}
         />
       </div>
@@ -118,7 +123,7 @@ export function CityPage(): ReactNode {
               type="button"
               aria-pressed={status.view === view}
               onClick={() => {
-                show({ theme: themes, view: status.view, season });
+                show({ ...search, view: status.view, q: undefined });
               }}
             >
               {VIEW_LABEL[status.view]}
@@ -128,22 +133,18 @@ export function CityPage(): ReactNode {
       )}
       {!q && view === 'top' && (
         <SeasonPicker
-          seasonal={knownFirst?.city === city ? knownFirst.seasonal : undefined}
+          seasonal={seasonal}
           chosen={season}
-          themes={themes}
           onChange={(next) => {
-            show({ theme: themes, view, season: next });
+            show({ ...search, season: next });
           }}
-          onGone={() => heading.current?.focus()}
         />
       )}
       {q ? (
-        <FoundList city={city} name={q} search={search} reasons={reasons} />
+        <FoundList city={searched} fallback={city} name={q} search={search} reasons={reasons} />
       ) : (
-        <PickedList city={city} view={view} themes={themes} season={season} onChange={show} />
+        <PickedList city={city} search={search} onChange={show} />
       )}
     </>
   );
 }
-
-const NONE: never[] = [];

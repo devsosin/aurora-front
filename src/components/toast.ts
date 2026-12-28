@@ -1,13 +1,11 @@
 import { useSyncExternalStore } from 'react';
 
 export interface Toast {
-  id: number;
   text: string;
   undo?: () => void;
 }
 
 let toast: Toast | null = null;
-let count = 0;
 const listeners = new Set<() => void>();
 
 function set(next: Toast | null) {
@@ -17,15 +15,13 @@ function set(next: Toast | null) {
   });
 }
 
-/** Tells what was done, for a moment. Returns its ID. */
+/** Tells what was done, for a moment. */
 export function showToast(text: string, undo?: () => void) {
-  set({ id: ++count, text, undo });
-  return count;
+  set({ text, undo });
 }
 
-/** With an ID, only that one: another may have taken its place. */
-export function hideToast(id = toast?.id) {
-  if (toast && toast.id === id) set(null);
+export function hideToast() {
+  if (toast) set(null);
 }
 
 function subscribe(listener: () => void) {

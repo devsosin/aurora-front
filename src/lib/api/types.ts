@@ -110,23 +110,30 @@ export interface SeasonalPlaces extends Pick<SeasonLabel, 'when' | 'what'> {
   places: PickedPlace[];
 }
 
-export interface ThemeCount {
-  /** One of the names in `lib/themes.ts` */
-  name: string;
-  /** Places the chosen list of the view has with only this theme */
-  placeCount: number;
-}
-
 export interface PicksPage {
   city: string;
   view: ViewStatus;
-  /** Whatever theme was asked for. Empty = not known; missing on servers from before the counts */
-  themes?: ThemeCount[];
   /** Only of the view `top`. Missing on servers from before the labels */
   seasonal?: SeasonalPlaces[];
   places: PickedPlace[];
   hasMore: boolean;
   /** Places on all pages, whatever the view */
+  total: number;
+}
+
+/** A place of the visible map. Without a city it may have the name of its region. */
+export interface MapPickedPlace extends PickedPlace {
+  /** One of `/v1/cities` */
+  city: string | null;
+  region?: string | null;
+}
+
+export interface MapPicksPage {
+  /** What the middle of the map is called. null when unknown, or when the map shows too much */
+  center: { name: string | null; city: string | null };
+  places: MapPickedPlace[];
+  hasMore: boolean;
+  /** Places on all pages */
   total: number;
 }
 

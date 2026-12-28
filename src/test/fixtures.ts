@@ -2,6 +2,8 @@
 import type {
   City,
   CityRoute,
+  MapPickedPlace,
+  MapPicksPage,
   PickedPlace,
   PlacePin,
   PicksPage,
@@ -12,6 +14,8 @@ import type {
   ViewStatus,
 } from '../lib/api/types';
 import type { TripData, TripPlace } from '../lib/trip/types';
+
+type Picks = PicksPage & Pick<MapPicksPage, 'center'>;
 
 const VIEWS: View[] = ['top', 'first', 'parents', 'kids', 'couple', 'friends', 'solo', 'repeat'];
 
@@ -76,8 +80,13 @@ export const cityRoute = (
   ...over,
 });
 
-export const picks = (places: PickedPlace[], over: Partial<PicksPage> = {}): PicksPage => ({
+/** Answers for a city, and for the map with its middle there */
+export const picks = (
+  places: (PickedPlace & Partial<MapPickedPlace>)[],
+  over: Partial<Picks> = {},
+): Picks => ({
   city: '가상시',
+  center: { name: '가상시', city: '가상시' },
   view: status('top'),
   places,
   hasMore: false,

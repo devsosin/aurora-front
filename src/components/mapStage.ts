@@ -1,9 +1,10 @@
 import { createContext, use, useEffect } from 'react';
 import type { Checked, City, PlacePin } from '../lib/api/types';
+import type { View } from '../lib/area';
 import type { TripPlace } from '../lib/trip/types';
 
 /** A place on the map. Its page is that of its own city, when it says one, or else of the open city. */
-export type MapPlace = PlacePin & Checked & Partial<Pick<TripPlace, 'city'>> & Partial<CityPin>;
+export type MapPlace = PlacePin & Checked & { city?: string | null } & Partial<CityPin>;
 
 /** Stands for a whole city, to choose from. */
 interface CityPin {
@@ -29,8 +30,13 @@ export interface Stage {
   lead: number;
   /** The place whose page is open */
   selectedId: number | null;
-  /** The map moves to show all places when this changes, not when a page of places is added */
+  /**
+   * The map moves when this changes, not when a page of places is added: to `view`, or else to show
+   * all places
+   */
   frame: string;
+  /** Where the map is to be. The places follow the map then, and not the other way round */
+  view: View | null;
   /** Someone else's route, shown instead of the user's own */
   preview: PlacePin[] | null;
   /** The days of a route that someone shared, instead of the user's own */
@@ -44,6 +50,7 @@ export const EMPTY_STAGE: Stage = {
   lead: 0,
   selectedId: null,
   frame: '',
+  view: null,
   preview: null,
   shared: null,
   whole: false,
@@ -64,20 +71,21 @@ export const MapStageContext = createContext<MapStage>({
   showDay: () => undefined,
 });
 
-/** `places`, `preview` and `shared` must be memoized. */
+/** `places`, `view`, `preview` and `shared` must be memoized. */
 export function useShowOnMap({
   places = EMPTY_STAGE.places,
   lead = 0,
   selectedId = null,
   frame,
+  view = null,
   preview = null,
   shared = null,
   whole = false,
 }: Partial<Stage> & Pick<Stage, 'frame'>) {
   const { setStage } = use(MapStageContext);
   useEffect(() => {
-    setStage({ places, lead, selectedId, frame, preview, shared, whole });
-  }, [setStage, places, lead, selectedId, frame, preview, shared, whole]);
+    setStage({ places, lead, selectedId, frame, view, preview, shared, whole });
+  }, [setStage, places, lead, selectedId, frame, view, preview, shared, whole]);
 }
 
 export function useHoveredPlace() {

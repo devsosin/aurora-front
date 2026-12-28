@@ -39,10 +39,11 @@ export const categoryLabel = (category: string) => CATEGORY_LABEL[category] ?? c
 export const countLabel = (days: readonly unknown[][]) =>
   `${days.length}일, ${days.flat().length}곳`;
 
-export const placeMeta = (category: string, authorCount: number) =>
-  authorCount > 0
-    ? `${categoryLabel(category)}, ${authorCount}명이 다녀왔어요`
-    : categoryLabel(category);
+/** `where`: for a list with places of several cities and regions */
+export const placeMeta = (category: string, authorCount: number, where?: string | null) =>
+  [where, categoryLabel(category), authorCount > 0 && `${authorCount}명이 다녀왔어요`]
+    .filter(Boolean)
+    .join(', ');
 
 /** Lines come with or without a full stop: show all without. */
 export const line = (text: string) => text.trim().replace(/\.$/, '');
