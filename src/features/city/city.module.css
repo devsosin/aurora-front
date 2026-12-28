@@ -112,7 +112,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 0 24px 12px;
+  padding: 20px 24px 12px;
 }
 .nearest h2 {
   width: 100%;

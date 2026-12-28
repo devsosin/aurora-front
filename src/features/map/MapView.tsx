@@ -189,7 +189,16 @@ export default function MapView({
     created.on('error', () => {
       setStatus((now) => (now === 'loading' ? 'bare' : now));
     });
+    // The library sees no release over what lies on the map or beside it: the drag would go on.
+    const release = (event: MouseEvent) => {
+      const inside = created.getCanvasContainer();
+      if (!created.dragPan.isActive() || inside.contains(event.target as Node)) return;
+      const { button, clientX, clientY } = event;
+      inside.dispatchEvent(new MouseEvent('mouseup', { button, clientX, clientY }));
+    };
+    window.addEventListener('mouseup', release);
     return () => {
+      window.removeEventListener('mouseup', release);
       created.remove();
     };
   }, []);
