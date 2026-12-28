@@ -93,6 +93,10 @@ export function createPanel(
   let parts: Parts | null = null;
   let last: string | null = null;
   let isBack = false;
+  /** The next page is there because of the map: whoever moves it goes on with that. */
+  let isAside = false;
+  /** Something had the focus before that page. */
+  let hadFocus = false;
   /** Where the sheet is, or where it is going */
   let height: PanelHeight = 'middle';
   /** `high` is 0 where the panel is no sheet. */
@@ -398,11 +402,17 @@ export function createPanel(
     open: (page: string, restores: boolean) => {
       if (parts && last !== null && last !== page) {
         parts.scroller.scrollTo({ top: restores ? (positions.get(page) ?? 0) : 0 });
-        if (!isBack) raise();
-        else if (isSheet() && height === 'middle' && leftLow.has(page)) moveSheet(parts, 'low');
+        if (!isBack && !isAside) raise();
+        else if (isBack && isSheet() && height === 'middle' && leftLow.has(page)) {
+          moveSheet(parts, 'low');
+        }
         const isLow = isSheet() && height === 'low';
         const heading = parts.page.querySelector('h1') ?? parts.scroller;
-        (isLow ? parts.handle : heading).focus({ preventScroll: true });
+        // What had the focus on the map may be gone with the page.
+        if (!isAside || (hadFocus && document.activeElement === document.body)) {
+          (isLow ? parts.handle : heading).focus({ preventScroll: true });
+        }
+        isAside = false;
       }
       last = page;
     },
@@ -418,6 +428,11 @@ export function createPanel(
     /** What the browser is about to open: a page one was on before, or one that was asked for */
     travel: (toBack: boolean) => {
       isBack = toBack;
+    },
+    /** Before a page that the map leads to: the sheet and the focus stay where they are. */
+    stayAside: () => {
+      isAside = true;
+      hadFocus = document.activeElement !== document.body;
     },
     /** From low to middle, and between middle and high */
     toggle: () => {

@@ -1,4 +1,4 @@
-import type { GeoJSONSource, Map as MapLibre } from 'maplibre-gl';
+import type { GeoJSONSource, Map as MapLibre, MapLibreEvent } from 'maplibre-gl';
 import {
   AttributionControl,
   LngLatBounds,
@@ -9,7 +9,7 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { use, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, categoryIcon } from '../../components/Icon';
 import { colorVar } from '../../components/dayColor';
@@ -19,8 +19,11 @@ import { PanelContext } from '../../components/panel';
 import { hasRouteCard, isMotionReduced, isNarrow } from '../../components/screen';
 import { cityPhoto } from '../../components/cityPhotos';
 import { photoOf } from '../../components/photos';
-import type { PlacePin } from '../../lib/api/types';
+import type { City, PlacePin } from '../../lib/api/types';
 import styles from './MapView.module.css';
+import { Signs } from './Signs';
+import type { Box } from './neighbours';
+import { arrivedAt, neighboursOf } from './neighbours';
 import type { PinLook } from './pins';
 import { cityLooks, inFirstView, pinLabel, pinLooks, sameLooks } from './pins';
 import type { DayLine } from './ribbon';
@@ -34,25 +37,37 @@ const PLACE_ZOOM = 12.6;
 const LIST_ZOOM = 14;
 const LEAD_ZOOM = 16;
 const MOVE_MS = 600;
+/** The map must rest for so long: a finger may be about to move it further. */
+const REST_MS = 350;
 /** Marker offsets that put the middle of a pin on its place */
 const OFFSET = { photo: -24, number: -12, name: -14, dot: -7 };
 /** Closer by so much, cities that cover each other are apart. */
 const CLOSER = 2;
 const DOT: PinLook = { kind: 'dot', shift: 0 };
+/** On a phone, above the pins of a list: a sign has its place there. */
+const SIGN_ROOM = 80;
 /** Of the route card and its margins */
 const CARD_WIDTH = 344;
 
 const moveTime = () => (isMotionReduced() ? 0 : MOVE_MS);
 /** On a phone the panel covers so much of the lower end (`covered`). */
-const padding = (covered: number, hasCard = hasRouteCard()) =>
+const padding = (covered: number, hasCard = hasRouteCard(), top = 40) =>
   isNarrow()
-    ? { top: 40, bottom: 40 + covered, left: 50, right: 50 }
+    ? { top, bottom: 40 + covered, left: 50, right: 50 }
     : { top: 60, bottom: 60, left: 60, right: hasCard ? CARD_WIDTH + 56 : 60 };
 /** Around places that must show as a whole: a pin with two lines of name, the buttons and the credit */
 const leadPadding = (covered: number, hasCard: boolean) =>
   isNarrow()
     ? { top: 36, bottom: 68 + covered, left: 52, right: 52 }
     : { ...padding(covered, hasCard), top: 50, bottom: 90, left: 100 };
+
+/** From the open city to others */
+export interface Way {
+  here: City;
+  cities: City[];
+  /** Whether moving the map to another city opens it, as its sign does */
+  followsMap: boolean;
+}
 
 interface MapViewProps {
   stage: Stage;
@@ -64,9 +79,18 @@ interface MapViewProps {
   /** The one that is open, or was when one began to choose another */
   city: string | undefined;
   dark: boolean;
+  /** null where the page is not about the city as a whole */
+  way: Way | null;
+  /** Of the panel on a phone */
+  height: string | null;
   onHover: (id: number | null) => void;
   onOpen: (place: MapPlace) => void;
   hrefOf: (place: MapPlace) => string;
+  /** `byMap`: the map is there already */
+  onGo: (city: City, byMap: boolean) => void;
+  hrefOfCity: (city: City) => string;
+  /** Loads what the page of the city shows first */
+  prepare: (city: City) => Promise<void>;
 }
 
 function createMap(
@@ -116,9 +140,14 @@ export default function MapView({
   hovered,
   city,
   dark,
+  way,
+  height,
   onHover,
   onOpen,
   hrefOf,
+  onGo,
+  hrefOfCity,
+  prepare,
 }: MapViewProps) {
   const panel = use(PanelContext);
   const container = useRef<HTMLDivElement>(null);
@@ -128,6 +157,7 @@ export default function MapView({
   const { places, lead, selectedId, frame, preview, whole } = stage;
   /** The cities of the map are there to choose from: the card with the route is not. */
   const isChoice = places[0]?.opens !== undefined;
+  const hasSigns = way !== null && neighboursOf(way.here, way.cities).length > 0;
 
   const order = useMemo(() => orderInRoute(lines), [lines]);
   // The route comes before the list: its places keep their photo, or at least their number.
@@ -219,12 +249,12 @@ export default function MapView({
   }, [map, pins, places, lead, isChoice, order, hovered, selectedId]);
 
   // Moves to all places of a new list, to an opened place, and back to where the list was.
-  const camera = useRef<{ frame: string; back: { center: [number, number]; zoom: number } | null }>(
-    {
-      frame: '',
-      back: null,
-    },
-  );
+  const camera = useRef<{
+    frame: string;
+    back: { center: [number, number]; zoom: number } | null;
+    /** The city that one has moved the map to: its list must not move it again. */
+    arrived?: string;
+  }>({ frame: '', back: null });
   useEffect(() => {
     const targets = preview ?? places;
     // Without a height the map is hidden: it moves when a page shows it again.
@@ -239,6 +269,8 @@ export default function MapView({
         last.back = { center: map.getCenter().toArray(), zoom: map.getZoom() };
       }
       moveToPlace(map, selected, covered, duration);
+    } else if (last.arrived && frame.startsWith(`${last.arrived}|`)) {
+      camera.current = { frame, back: null };
     } else if (last.frame !== frame) {
       const bounds = new LngLatBounds();
       const inSight =
@@ -249,7 +281,10 @@ export default function MapView({
             : inFirstView(targets, isNarrow());
       inSight.forEach(({ lng, lat }) => bounds.extend([lng, lat]));
       map.fitBounds(bounds, {
-        padding: lead > 0 ? leadPadding(covered, !isChoice && hasRouteCard()) : padding(covered),
+        padding:
+          lead > 0
+            ? leadPadding(covered, !isChoice && hasRouteCard())
+            : padding(covered, hasRouteCard(), hasSigns ? SIGN_ROOM : undefined),
         maxZoom: lead > 1 ? LEAD_ZOOM : LIST_ZOOM,
         duration,
       });
@@ -258,7 +293,7 @@ export default function MapView({
       map.easeTo({ ...last.back, duration });
       last.back = null;
     }
-  }, [map, panel, places, lead, isChoice, preview, whole, selectedId, frame]);
+  }, [map, panel, places, lead, isChoice, hasSigns, preview, whole, selectedId, frame]);
 
   useEffect(() => {
     if (!map || !day) return;
@@ -270,6 +305,65 @@ export default function MapView({
       duration: moveTime(),
     });
   }, [map, panel, day]);
+
+  // One has moved the map to another city and leaves it there: the page follows. Its list is loaded
+  // before, so that everything changes at once and the map does not become empty.
+  const followed = way?.followsMap ? way : null;
+  const under = useEffectEvent(() => {
+    if (!map || !followed) return undefined;
+    const { clientWidth, clientHeight } = map.getContainer();
+    const [right, down] = middle(panel.covered());
+    const seen = map.unproject([clientWidth / 2 + right, clientHeight / 2 + down]);
+    return arrivedAt(seen, map.getZoom(), followed.here, followed.cities);
+  });
+  const arrive = useEffectEvent(async (isStill: () => boolean) => {
+    const city = under();
+    if (!city) return;
+    await prepare(city);
+    if (!isStill()) return;
+    camera.current = { frame: 'arrived', back: null, arrived: city.city };
+    onGo(city, true);
+  });
+  const isFollowed = followed !== null;
+  const hereName = way?.here.city;
+  useEffect(() => {
+    if (!map || !isFollowed) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let moves = 0;
+    const start = () => {
+      moves++;
+      clearTimeout(timer);
+    };
+    const end = (event: MapLibreEvent) => {
+      // Only what someone does has one, not what the app does.
+      if (!event.originalEvent) return;
+      const now = moves;
+      clearTimeout(timer);
+      timer = setTimeout(() => void arrive(() => now === moves), REST_MS);
+    };
+    map.on('movestart', start);
+    map.on('moveend', end);
+    return () => {
+      start();
+      map.off('movestart', start);
+      map.off('moveend', end);
+    };
+  }, [map, isFollowed, hereName]);
+
+  const seen = useCallback((): Box => {
+    const { clientWidth, clientHeight } = map?.getContainer() ?? {
+      clientWidth: 0,
+      clientHeight: 0,
+    };
+    return isNarrow()
+      ? { left: 8, top: 8, right: clientWidth - 8, bottom: clientHeight - panel.covered() - 28 }
+      : {
+          left: 64, // Next to the buttons
+          top: 16,
+          right: clientWidth - 16 - (hasRouteCard() ? CARD_WIDTH : 0),
+          bottom: clientHeight - 36,
+        };
+  }, [map, panel]);
 
   // The credit of the map stays above the panel.
   useEffect(() => {
@@ -298,7 +392,22 @@ export default function MapView({
   return (
     <div className={styles.frame}>
       {status === 'bare' && <MapBare />}
-      <div ref={container} className={styles.map} role="region" aria-label="지도" />
+      <div className={styles.area}>
+        <div ref={container} className={styles.map} role="region" aria-label="지도" />
+        {map && way && (
+          <Signs
+            map={map}
+            here={way.here}
+            cities={way.cities}
+            seen={seen}
+            height={height}
+            hrefOf={hrefOfCity}
+            onGo={(city) => {
+              onGo(city, false);
+            }}
+          />
+        )}
+      </div>
       {status === 'loading' && pins.length === 0 && <MapLoading />}
       {map &&
         pins.map((place, rank) => (

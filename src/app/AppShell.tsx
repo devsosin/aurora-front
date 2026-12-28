@@ -7,9 +7,9 @@ import {
   useRouterState,
   useSearch,
 } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { PREVIEW_COLOR, dayColor } from '../components/dayColor';
 import { cityLink, lastCity, rememberCity, useCity } from '../components/destination';
@@ -21,10 +21,11 @@ import { PanelContext, createPanel } from '../components/panel';
 import type { PanelHeight } from '../components/panelStops';
 import { ChoiceView } from '../components/ChoiceView';
 import { ToastView } from '../components/ToastView';
+import { hideToast, showToast } from '../components/toast';
 import { RouteCard } from '../features/route/RouteCard';
 import { APP_NAME, TAGLINE } from '../components/usePageTitle';
-import { citiesQuery } from '../lib/api/queries';
-import type { PlacePin } from '../lib/api/types';
+import { citiesQuery, picksQuery } from '../lib/api/queries';
+import type { City, PlacePin } from '../lib/api/types';
 import { useColorScheme } from '../lib/colorScheme';
 import type { ListSearch } from '../lib/search';
 import { toRoutesSearch } from '../lib/search';
@@ -35,12 +36,13 @@ import styles from './AppShell.module.css';
 
 const MapView = lazy(() => import('../features/map/MapView'));
 
-type Page = 'cities' | 'routes' | 'saved' | 'my-route' | 'shared' | 'check';
+type Page = 'cities' | 'place' | 'routes' | 'saved' | 'my-route' | 'shared' | 'check';
 
 /** Pages that are not about the places of the city, by route */
 const PAGES: Record<string, Page | undefined> = {
   '/': 'cities',
   '/cities': 'cities',
+  '/city/$city/place/$placeId': 'place',
   '/city/$city/routes': 'routes',
   '/city/$city/saved': 'saved',
   '/city/$city/my-route': 'my-route',
@@ -82,10 +84,47 @@ export function AppShell(): ReactNode {
   );
 
   const cities = useQuery(citiesQuery);
-  const isKnown = cities.data?.some((one) => one.city === openCity);
+  const here = cities.data?.find((one) => one.city === openCity);
   useEffect(() => {
-    if (isKnown) rememberCity(openCity);
-  }, [isKnown, openCity]);
+    if (here) rememberCity(here.city);
+  }, [here]);
+
+  // To the next city on the map: the same page there. A name that is searched holds the city.
+  const client = useQueryClient();
+  const followsMap = page === undefined && !search.q;
+  const way = useMemo(
+    () =>
+      here && cities.data && (page === undefined || page === 'routes')
+        ? { here, cities: cities.data, followsMap }
+        : null,
+    [here, cities.data, page, followsMap],
+  );
+  const nextCity = (next: City) =>
+    cityLink(next, { ...search, page: page === 'routes' ? page : undefined });
+  // What it says is no longer so in another city.
+  const arrival = useRef<{ city: string; id: number }>(null);
+  useEffect(
+    () => () => {
+      if (arrival.current?.city === openCity) hideToast(arrival.current.id);
+    },
+    [openCity],
+  );
+  const goOn = (next: City, byMap: boolean) => {
+    panel.stayAside();
+    void navigate(nextCity(next));
+    if (!byMap || !here) return;
+    const before = cityLink(here, search);
+    const id = showToast(`이제 ${next.city} 장소를 보여 드려요`, () => {
+      panel.stayAside();
+      void navigate(before);
+    });
+    arrival.current = { city: next.city, id };
+  };
+  const prepare = (next: City) => {
+    const { view = 'top', theme = [] } = nextCity(next).search;
+    // Without an answer the page of the city says so, and offers to try again.
+    return client.infiniteQuery(picksQuery(next.city, view, theme)).then(noop, noop);
+  };
 
   const { days } = useTrip();
   const lines = useMemo(
@@ -133,7 +172,7 @@ export function AppShell(): ReactNode {
                 params={{ city }}
                 search={search}
                 activeOptions={{ exact: true }}
-                aria-current={page === undefined ? 'page' : undefined}
+                aria-current={page === undefined || page === 'place' ? 'page' : undefined}
               >
                 장소
               </Link>
@@ -202,7 +241,12 @@ export function AppShell(): ReactNode {
                       hovered={hovered}
                       city={city}
                       dark={dark}
+                      way={way}
+                      height={height}
                       onHover={setHovered}
+                      onGo={goOn}
+                      hrefOfCity={(next) => router.buildLocation(nextCity(next)).href}
+                      prepare={prepare}
                       onOpen={(pin) => void navigate(linkOf(pin))}
                       hrefOf={(pin) => router.buildLocation(linkOf(pin)).href}
                     />
@@ -277,3 +321,5 @@ function CityButton({ city, page, search, pageOfCity }: CityButtonProps) {
     </Link>
   );
 }
+
+const noop = () => undefined;

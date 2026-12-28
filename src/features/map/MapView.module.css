@@ -4,9 +4,13 @@
   display: flex;
   flex-direction: column;
 }
-.map {
+.area {
   flex: 1;
   min-height: 0;
+  position: relative;
+}
+.map {
+  height: 100%;
   /* Pins stay under the route card. */
   isolation: isolate;
 }
@@ -154,6 +158,54 @@
 }
 :global(.dark) .map :global(.maplibregl-ctrl-icon) {
   filter: invert(1);
+}
+.signs {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sign {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.sign[hidden] {
+  display: none;
+}
+.sign:hover {
+  background: var(--up);
+}
+.sign img {
+  width: 36px;
+  height: 36px;
+  border-radius: 7px;
+}
+.sign small {
+  display: block;
+  color: var(--ink2);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.sign svg {
+  color: var(--ink2);
+  transform: rotate(var(--way));
+}
+/* It lies on the city: nothing to point at. */
+.reached svg {
+  display: none;
 }
 @media (max-width: 899px) {
   .map :global(.maplibregl-ctrl-top-left) {

@@ -178,7 +178,7 @@ export function PickedList({ city, view, themes, season, onChange }: PickedListP
       <p className={styles.foot}>
         {themes.length > 0
           ? `'${label}' 후기에 나온 곳까지 모두 ${chosen.total}곳이에요.`
-          : `장소 ${chosen.total}곳을 많이 찾는 순서로 보여 드려요.`}
+          : `많이 찾는 순서로 장소 ${chosen.total}곳을 보여 드려요.`}
       </p>
     </>
   );
