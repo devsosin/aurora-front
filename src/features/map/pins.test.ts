@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { pin } from '../../test/fixtures';
-import { inFirstView, pinLabel, pinLooks } from './pins';
+import { cityLooks, inFirstView, pinLabel, pinLooks } from './pins';
 
 const points = [
   { id: 1, x: 0, y: 0 },
@@ -75,4 +75,17 @@ it.each([
   ['花園', '식당'],
 ])('labels %s as %s', (name, label) => {
   expect(pinLabel({ name, category: '식당' })).toBe(label);
+});
+
+it('shows a city as a photo, else as a name, else as a dot', () => {
+  const points = [
+    { id: -1, x: 0, y: 0 },
+    { id: -2, x: 66, y: 0 }, // Next to the photo: room for the name
+    { id: -3, x: 20, y: 10 }, // Under the photo
+    { id: -4, x: 0, y: 80 },
+  ];
+  const kinds = (active: number[] = []) =>
+    [...cityLooks(points, new Set(active)).values()].map((look) => look.kind);
+  expect(kinds()).toEqual(['photo', 'name', 'dot', 'photo']);
+  expect(kinds([-3])).toEqual(['photo', 'name', 'photo', 'name']);
 });

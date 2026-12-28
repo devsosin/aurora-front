@@ -50,6 +50,9 @@ const classes = (...names: string[]): ExpressionSpecification => [
   ['literal', names],
 ];
 
+/** Farther away there are only countries: roads and towns would cover them. */
+const CITY_ZOOM = 7;
+
 /** Line width from zoom 10 to 16 */
 const width = (from: number, to: number): ExpressionSpecification => [
   'interpolate',
@@ -127,14 +130,34 @@ export function mapStyle(dark: boolean, lines: DayLine[]): StyleSpecification {
         ),
         minzoom: 12,
       },
-      line('road-edge', 'transportation', majorRoads, color.edge, width(1.8, 17)),
-      line('road', 'transportation', majorRoads, color.major, width(1, 14)),
-      line('rail', 'transportation', classes('rail', 'transit'), color.rail, width(0.8, 2)),
+      {
+        ...line('road-edge', 'transportation', majorRoads, color.edge, width(1.8, 17)),
+        minzoom: CITY_ZOOM,
+      },
+      {
+        ...line('road', 'transportation', majorRoads, color.major, width(1, 14)),
+        minzoom: CITY_ZOOM,
+      },
+      {
+        ...line('rail', 'transportation', classes('rail', 'transit'), color.rail, width(0.8, 2)),
+        minzoom: CITY_ZOOM,
+      },
+      {
+        ...line(
+          'border',
+          'boundary',
+          ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]],
+          color.edge,
+          width(1, 1),
+        ),
+        maxzoom: CITY_ZOOM,
+      },
       ribbon('route-ribbon', 16, dark ? 0.32 : 0.2),
       ribbon('route-line', 3.5, 1),
       {
         id: 'town-name',
         type: 'symbol',
+        minzoom: CITY_ZOOM,
         ...from('place'),
         filter: [
           'all',

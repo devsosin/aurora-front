@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { PREVIEW_COLOR, dayColor } from '../components/dayColor';
-import { lastCity, rememberCity, useCity } from '../components/destination';
+import { cityLink, lastCity, rememberCity, useCity } from '../components/destination';
 import { MapLoading } from '../components/MapMessage';
 import type { MapPlace } from '../components/mapStage';
 import { EMPTY_STAGE, MapStageContext } from '../components/mapStage';
@@ -39,6 +39,7 @@ type Page = 'cities' | 'routes' | 'saved' | 'my-route' | 'shared' | 'check';
 
 /** Pages that are not about the places of the city, by route */
 const PAGES: Record<string, Page | undefined> = {
+  '/': 'cities',
   '/cities': 'cities',
   '/city/$city/routes': 'routes',
   '/city/$city/saved': 'saved',
@@ -105,12 +106,15 @@ export function AppShell(): ReactNode {
     [panel],
   );
   const mapStage = useMemo(() => ({ setStage, hovered, setHovered, showDay }), [hovered, showDay]);
-  const place = ({ id, city: own = openCity }: MapPlace) =>
-    ({
+  const linkOf = ({ id, city: own = openCity, opens }: MapPlace) => {
+    // Its page takes the place of the question.
+    if (opens) return { ...cityLink(opens, { ...search, page: pageOfCity }), replace: true };
+    return {
       to: '/city/$city/place/$placeId',
       params: { city: own, placeId: String(id) },
       search: own === openCity ? search : {},
-    }) as const;
+    } as const;
+  };
 
   return (
     <MapStageContext value={mapStage}>
@@ -196,10 +200,11 @@ export function AppShell(): ReactNode {
                       lines={lines}
                       day={day}
                       hovered={hovered}
+                      city={city}
                       dark={dark}
                       onHover={setHovered}
-                      onOpen={(pin) => void navigate(place(pin))}
-                      hrefOf={(pin) => router.buildLocation(place(pin)).href}
+                      onOpen={(pin) => void navigate(linkOf(pin))}
+                      hrefOf={(pin) => router.buildLocation(linkOf(pin)).href}
                     />
                   </PanelContext>
                 ) : (

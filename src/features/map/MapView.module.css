@@ -70,6 +70,20 @@
   background: var(--ink3) !important;
   box-shadow: none;
 }
+/* A city whose photo has no room */
+.nameOnly .photo {
+  display: none;
+}
+.nameOnly .name {
+  padding: 6px 4px;
+  font-size: 13px;
+}
+.here .photo {
+  border-color: var(--accent);
+}
+.here .name {
+  color: var(--accent);
+}
 .order {
   position: absolute;
   top: -9px;

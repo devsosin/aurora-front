@@ -123,33 +123,72 @@
   color: var(--ink3);
   font-size: 13px;
 }
-.region {
-  padding: 24px 24px 0;
-  margin-top: 24px;
-  border-top: 1px solid var(--line);
-}
-.region h2 {
-  margin-bottom: 8px;
-}
-.region a {
+.ask {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 40px;
-  font-size: 16px;
+  gap: 12px;
+  min-height: 44px;
 }
-.region a span + span {
+.ask a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ask a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.region h2 {
+  padding: 20px 24px 4px;
+  font-size: 15px;
+}
+.region a {
+  display: grid;
+  grid-template-columns: 56px 1fr 18px;
+  gap: 16px;
+  align-items: center;
+  min-height: 68px;
+  padding: 6px 24px;
+}
+.region .on {
+  background: var(--up);
+}
+.region img,
+.noPhoto {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  background: var(--up);
+}
+.noPhoto {
+  display: grid;
+  place-items: center;
   color: var(--ink3);
-  font-size: 14px;
+}
+.region b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.region small {
+  color: var(--ink3);
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.region a:hover {
+.region a > svg {
   color: var(--accent);
+}
+.region a:focus-visible {
+  outline-offset: -2px;
 }
 @media (max-width: 899px) {
   .themeList button,
-  .seasons button,
-  .region a {
+  .seasons button {
     min-height: 44px;
   }
 }

@@ -10,16 +10,16 @@ const mapView = vi.hoisted(() => vi.fn((): ReactNode => null));
 vi.mock('../features/map/MapView', () => ({ default: () => mapView() }));
 
 it('has the name in the title, and a logo that leads to the start page', async () => {
-  mockApi({ '/picks': () => picks([]) });
+  mockApi({ '/cities': () => [] });
   const { user, url } = renderApp('/city/가상시/saved');
   await waitFor(() => {
     expect(document.title).toBe('저장한 장소와 코스 - 오로라');
   });
   await user.click(screen.getByRole('link', { name: '오로라 첫 화면' }));
   await waitFor(() => {
-    expect(document.title).toBe('타이베이 - 오로라');
+    expect(document.title).toBe('오로라 - 당신의 여행 나침반');
   });
-  expect(url()).toBe('/city/타이베이');
+  expect(url()).toBe('/');
 });
 
 const CITIES = [city('가상시', '일본', ['top', 'parents']), city('다른시', '일본', ['top'])];
@@ -83,10 +83,10 @@ it('starts in the city of the trip for whoever was here before', () => {
 it.each(['/auth/callback?access_token=secret&user=%7B%7D', '/index.html'])(
   'opens the start page for %s of the site before',
   async (old) => {
-    mockApi({ '/picks': () => picks([]) });
+    mockApi({ '/cities': () => [] });
     const { url } = renderApp(old);
     await waitFor(() => {
-      expect(url()).toBe('/city/타이베이');
+      expect(url()).toBe('/');
     });
   },
 );

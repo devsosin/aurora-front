@@ -10,7 +10,7 @@ import { SharedPage } from '../features/route/SharedPage';
 import { RoutesPage } from '../features/routes/RoutesPage';
 import { SavedPage } from '../features/saved/SavedPage';
 import type { ListSearch } from '../lib/search';
-import { DEFAULT_CITY, parseSearch, stringifySearch, validateSearch } from '../lib/search';
+import { parseSearch, stringifySearch, validateSearch } from '../lib/search';
 import { AppShell } from './AppShell';
 import { ErrorPage } from './ErrorPage';
 import { NotFoundPage } from './NotFoundPage';
@@ -21,6 +21,7 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   beforeLoad: openLastCity,
+  component: CitiesPage,
 });
 // Addresses of the site before this one: the end of its login, and the page as a file. What came with
 // the login is left out of the address.
@@ -77,10 +78,13 @@ const savedRoute = createRoute({
 });
 
 // Apart from the routes: a redirect knows all of them, so its type inside of one would be circular.
-function openLastCity({ search }: { search: ListSearch }): never {
+/** A first visit has none: it starts with the question where to go. */
+function openLastCity({ search }: { search: ListSearch }) {
+  const city = lastCity();
+  if (!city) return;
   throw redirect({
     to: '/city/$city',
-    params: { city: lastCity() ?? DEFAULT_CITY },
+    params: { city },
     search,
     replace: true,
   });
