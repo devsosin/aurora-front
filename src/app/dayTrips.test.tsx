@@ -19,7 +19,8 @@ const CITIES = [
 const TOWERS = [picked(1, '첫 탑'), picked(2, '둘째 탑')];
 /** In the other city, 44 km to the north */
 const TEMPLE = picked(9, '먼 절', { lat: 1.4, dayTrip: { distanceKm: 44 } });
-const LABEL = '당일치기 · 도심에서 직선거리 44km';
+/** As a card shows it: the word for a straight distance is only heard */
+const LABEL = '당일치기 · 도심에서 44km';
 const API = {
   '/cities': () => CITIES,
   '/map/picks': (url: URL) =>
@@ -190,7 +191,9 @@ it('says nothing about the way when it knows none of them', async () => {
   const temple = { ...TEMPLE, dayTrip: { distanceKm: 44, by: ['boat'] } };
   mockApi({ ...API, '/picks': () => picks([...TOWERS, temple]) });
   renderApp('/city/가상시');
-  expect((await row()).getByText(LABEL)).toBeVisible();
+  const card = await row();
+  expect(card.getByText(LABEL)).toBeVisible();
+  expect(card.getByRole('link')).toHaveAccessibleName(/당일치기 · 도심에서 직선거리 44km/);
   expect(screen.queryByText(/많이 가요/)).not.toBeInTheDocument();
 });
 

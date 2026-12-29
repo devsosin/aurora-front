@@ -45,9 +45,9 @@ export const placeMeta = (category: string, authorCount: number, where?: string 
     .filter(Boolean)
     .join(', ');
 
-/** Straight, and it says so: the way there is longer. `city` where the page is not about it */
-export const dayTripLabel = ({ distanceKm }: DayTrip, city = '') =>
-  `당일치기 · ${city && `${city} `}도심에서 직선거리 ${distanceKm}km`;
+/** Of the page of a place. Straight, and it says so: the way there is longer. */
+export const dayTripLabel = ({ distanceKm }: DayTrip, city: string) =>
+  `당일치기 · ${city} 도심에서 직선거리 ${distanceKm}km`;
 
 /** All end in a vowel: '나' and '로' go with each of them. */
 const BY = new Map([

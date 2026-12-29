@@ -3,7 +3,7 @@ import type { Checked, DayTrip, PlacePin, SeasonLabel } from '../lib/api/types';
 import { statusLine } from '../lib/facts';
 import type { ListSearch } from '../lib/search';
 import { seasonLine } from '../lib/seasons';
-import { dayTripBy, dayTripLabel, line } from '../lib/words';
+import { dayTripBy, line } from '../lib/words';
 import { Icon, categoryIcon } from './Icon';
 import { useHoveredPlace } from './mapStage';
 import { photoOf } from './photos';
@@ -97,16 +97,15 @@ export function PlaceRow({
 }
 
 /**
- * With the way there under it, the first line is shorter: whoever sees it has the map, whoever
- * hears it still gets that the distance is a straight one.
+ * Short on every card: whoever sees it has the map, whoever hears it still gets that the distance
+ * is a straight one.
  */
 function CardDayTrip({ dayTrip }: { dayTrip: DayTrip }) {
   const by = dayTripBy(dayTrip);
-  if (!by) return <span className={styles.trip}>{dayTripLabel(dayTrip)}</span>;
   return (
     <span className={styles.trip}>
       당일치기 · 도심에서 <span className={hidden}>직선거리</span> {dayTrip.distanceKm}km
-      <span className={styles.by}>{by}</span>
+      {by && <span className={styles.by}>{by}</span>}
     </span>
   );
 }
