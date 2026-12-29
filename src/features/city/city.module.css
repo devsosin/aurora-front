@@ -131,22 +131,8 @@
 }
 .ask {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-}
-.ask a {
-  display: flex;
   align-items: center;
   min-height: 44px;
-  color: var(--accent);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.ask a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 .missing {
   color: var(--ink2);

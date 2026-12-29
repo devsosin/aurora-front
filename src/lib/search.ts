@@ -78,6 +78,3 @@ export function stringifySearch(search: Record<string, unknown>) {
   const text = params.toString().replaceAll('%2C', ',');
   return text && `?${text}`;
 }
-
-/** The city with the most to show, for whoever has none in mind */
-export const DEFAULT_CITY = '타이베이';

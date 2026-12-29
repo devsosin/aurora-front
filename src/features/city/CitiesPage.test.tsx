@@ -21,13 +21,9 @@ const names = () =>
 
 it('asks a first visit where to go, without a menu of a city', async () => {
   mockApi(API);
-  const { user, url } = renderApp('/?theme=night');
+  renderApp('/?theme=night');
   expect(await screen.findByRole('heading', { name: '어디로 가세요?' })).toBeVisible();
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-  await user.click(screen.getByRole('link', { name: '타이베이부터 보기' }));
-  await waitFor(() => {
-    expect(url()).toBe('/city/타이베이?theme=night');
-  });
 });
 
 it.each(['/city/가상시', '/city/가상시/place/1', '/city/가상시/shared#1.0.1.0.x'])(
@@ -56,7 +52,6 @@ it('starts with the region of the open city, and marks it', async () => {
   const open = await screen.findByRole('link', { name: '가상시 내 일정에 1곳' });
   expect(open).toHaveAttribute('aria-current', 'true');
   expect(names()).toEqual(['가상시']);
-  expect(screen.queryByText('타이베이부터 보기')).not.toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: '유럽' }));
   expect(names()).toEqual(['다른시']);

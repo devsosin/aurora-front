@@ -13,7 +13,6 @@ import { cityPicksQuery, citiesQuery } from '../../lib/api/queries';
 import type { City } from '../../lib/api/types';
 import { hasTyped } from '../../lib/hangul';
 import type { ListSearch } from '../../lib/search';
-import { DEFAULT_CITY } from '../../lib/search';
 import { useTrip } from '../../lib/trip/store';
 import styles from './city.module.css';
 import { ALL, countriesOf, inView, regionOf, regionsOf } from './regions';
@@ -110,11 +109,6 @@ export function CityPicker({ missing }: CityPickerProps): ReactNode {
             <h1 ref={heading} tabIndex={-1}>
               {ASK}
             </h1>
-            {!last && (
-              <Link to="/city/$city" params={{ city: DEFAULT_CITY }} search={search} replace>
-                {DEFAULT_CITY}부터 보기
-              </Link>
-            )}
           </div>
         )}
         <label className={styles.find}>
