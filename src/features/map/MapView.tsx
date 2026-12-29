@@ -320,7 +320,7 @@ export default function MapView({
         map.flyTo({
           center: [view.lng, view.lat],
           zoom: view.zoom,
-          offset: middle(covered),
+          offset: middle(covered, false),
           duration,
         });
         return;
@@ -363,7 +363,7 @@ export default function MapView({
   const report = useEffectEvent(() => {
     if (!map || !onRest) return;
     const { clientWidth, clientHeight } = map.getContainer();
-    const [right, down] = middle(panel.covered());
+    const [right, down] = middle(panel.covered(), false);
     const { lat, lng } = map.unproject([clientWidth / 2 + right, clientHeight / 2 + down]);
     const next = { lat, lng, zoom: map.getZoom() };
     const frameOfNext = `at|${formatView(next)}`;

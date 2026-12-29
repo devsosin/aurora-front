@@ -94,7 +94,7 @@ export function AppShell(): ReactNode {
 
   // What the panel covers changes with its height, without another size of the map.
   const covered = useCallback(() => panel.covered(), [panel]);
-  const { layout, measure, attachMap, attachCard } = useMapLayout(covered);
+  const { layout, measure, attachMap } = useMapLayout(covered);
   useEffect(measure, [measure, height]);
 
   const hasPlaces = page === undefined || page === 'place';
@@ -303,7 +303,7 @@ export function AppShell(): ReactNode {
               </Suspense>
             </CatchBoundary>
             {openCity && !isMissing && page !== 'my-route' && page !== 'shared' && (
-              <aside ref={attachCard} className={styles.card} aria-label="내 일정">
+              <aside className={styles.card} aria-label="내 일정">
                 <RouteCard city={openCity} search={search} onRoutes={page === 'routes'} />
               </aside>
             )}

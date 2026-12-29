@@ -29,15 +29,11 @@ export interface Layout {
   height: number;
   /** So much of the lower end is under the panel */
   covered: number;
-  /** The card of the route at the right: how wide with its margins, and how far down it goes */
-  card: { width: number; height: number } | null;
 }
 
 /** The world is so wide at zoom 0, in pixels. */
 const WORLD = 512;
 const MAX_LAT = 85;
-/** Below a short card there is map to look at, from this part of the height on. */
-const ROOM_BELOW = 1 / 4;
 
 // ── The address ───────────────────────────────────────────────────────────────
 
@@ -70,29 +66,21 @@ const toLat = (y: number) => {
   return Math.max(-MAX_LAT, Math.min(MAX_LAT, lat));
 };
 
-/** Left of the card and above the panel: what the map moves to goes into its middle. */
-export const freeColumn = ({ width, height, covered, card }: Layout): Box => ({
+/**
+ * Above the panel: what the map moves to goes into its middle. The card with the trip does not count:
+ * the list must stay as it is when it opens and closes.
+ */
+export const uncovered = ({ width, height, covered }: Layout): Box => ({
   left: 0,
   top: 0,
-  right: width - (card?.width ?? 0),
+  right: width,
   bottom: height - covered,
 });
 
-/** The box around all that is not covered. A short card is a hole in it. */
-export function uncovered(layout: Layout): { box: Box; hole: Box | null } {
-  const { width, height, card } = layout;
-  const column = freeColumn(layout);
-  if (!card || height - card.height < height * ROOM_BELOW) return { box: column, hole: null };
-  return {
-    box: { ...column, right: width },
-    hole: { left: column.right, top: 0, right: width, bottom: card.height },
-  };
-}
-
-/** Where a part of the screen is on the map, while `view` is in the middle of the free column. */
-export function boundsOf(view: View, layout: Layout, box: Box): Bounds {
-  const column = freeColumn(layout);
-  const [x, y] = [(column.left + column.right) / 2, (column.top + column.bottom) / 2];
+/** Where a part of the screen is on the map, while `view` is in the middle of what is not covered. */
+export function boundsOf(view: View, layout: Layout, box: Box = uncovered(layout)): Bounds {
+  const free = uncovered(layout);
+  const [x, y] = [(free.left + free.right) / 2, (free.top + free.bottom) / 2];
   const size = WORLD * 2 ** view.zoom;
   const middle = toWorld(view);
   const lngAt = (pixel: number) => (middle.x + (pixel - x) / size) * 360 - 180;
@@ -168,9 +156,9 @@ export function fitView(
   const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
   const [left, right] = [Math.min(...xs), Math.max(...xs)];
   const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
-  const column = freeColumn(layout);
-  const width = Math.max(1, column.right - column.left - 2 * padding.side);
-  const height = Math.max(1, column.bottom - column.top - padding.top - padding.bottom);
+  const free = uncovered(layout);
+  const width = Math.max(1, free.right - free.left - 2 * padding.side);
+  const height = Math.max(1, free.bottom - free.top - padding.top - padding.bottom);
   const scale = Math.min(width / (right - left), height / (bottom - top)) / WORLD;
   const zoom = Math.max(0, Math.min(maxZoom, Math.log2(scale)));
   // More room above than below: the middle of the places is that much lower than that of the box.
