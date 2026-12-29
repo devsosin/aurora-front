@@ -84,7 +84,7 @@ it('adds a day trip under the city that it is in', async () => {
   mockApi(API);
   const { user } = renderApp('/city/가상시');
   await user.click((await row()).getByRole('button', { name: '먼 절 일정에 담기' }));
-  expect(kept().trips[0]?.days).toMatchObject([[{ id: 9, city: '다른시' }]]);
+  expect(kept().places).toMatchObject([{ id: 9, city: '다른시' }]);
 });
 
 it('has them after a small move, and not where the map looks at something else', async () => {
@@ -198,15 +198,16 @@ it('says nothing about the way when it knows none of them', async () => {
 });
 
 it.each([
-  ['지금 일정에 담기', [[[1, 9]]]],
-  ['새 일정에 담기', [[[1]], [[9]]]],
-])('asks before a day trip far from all of the trip: %s', async (answer, trips) => {
+  [/^1일차/, [[[1, 9]]]],
+  [/^새 일정에 담기/, [[[1]], [[9]]]],
+])('says that a day trip is far from all of the trip: %s', async (answer, trips) => {
   // 278 km to the north, as 몽생미셸 is that far from 파리
   const far = { ...TEMPLE, lat: 3.5, dayTrip: { distanceKm: 278, by: ['tour'] } };
   mockApi({ ...API, '/picks': () => picks([...TOWERS, far]) });
   keepOld({ 가상시: { days: [[pin(1, '첫 탑')]] } });
   const { user } = renderApp('/city/가상시');
   await user.click((await row()).getByRole('button', { name: '먼 절 일정에 담기' }));
+  await user.click((await row()).getByRole('button', { name: /^먼 절, 담았어요/ }));
   const dialog = within(screen.getByRole('dialog'));
   expect(dialog.getByText('지금 일정(가상시)에서 먼 곳이에요.')).toBeVisible();
   expect(kept().trips.flatMap(({ days }) => days.flat())).not.toContainEqual(

@@ -18,13 +18,19 @@ const DAY = 'section';
 const PLACE = 'li';
 const ROW = '[data-row]';
 /** What makes room for the place, one below the other */
-const PARTS = 'section > :not(ol), li';
+const PARTS = 'section > :not(ol), li, [data-new-day]';
+/** Above the days: the places without one, in no order */
+const UNDATED = '[data-undated]';
+/** Below them, only while something is dragged */
+const NEW_DAY = '[data-new-day]';
 
 /** Where the dragged place can land, from the top of the list: its upper end would be there. */
 export interface Slot extends Position {
   y: number;
   /** Where it came from */
   isOwn: boolean;
+  /** This part takes it as a whole: nothing makes room in it. */
+  zone?: HTMLElement;
 }
 
 interface Box {
@@ -32,7 +38,7 @@ interface Box {
   bottom: number;
 }
 
-/** The days as boxes of their places. `from` is the dragged one. */
+/** The days as boxes of their places. `from` is the dragged one, if it is on a day. */
 export const slotsOf = (days: Box[][], from: Position): Slot[] =>
   days.flatMap((day, i) => {
     const own = i === from.day ? day[from.index] : undefined;
@@ -65,6 +71,8 @@ interface Drag {
 
 interface Lifted {
   slots: Slot[];
+  /** The part for places without a day, and where it ends */
+  undated: (Slot & { bottom: number }) | null;
   slot: Slot | undefined;
   /** What moves down when the place will land above it */
   parts: { element: HTMLElement; top: number }[];
@@ -85,13 +93,14 @@ interface Lifted {
 interface DragOptions {
   /** Lies in the space that opens where the place will land. */
   mark: HTMLElement;
-  onMove: (id: number, to: Position) => void;
+  /** `null`: it has no day any more. The day after the last one is a new one. */
+  onMove: (id: number, to: Position | null) => void;
   /** Lets the whole list scroll into sight. Returns what ends that. */
   makeRoom: () => () => void;
 }
 
 /**
- * Drags places by their rows: with a mouse at once, with a finger after it has rested. The page stays
+ * Drags places by their rows: with a mouse at once, with a finger after it has rested. The page
  * is laid out only once, at the start: what makes room on the way moves with `transform`.
  */
 export function createDrag(list: HTMLElement, { mark, onMove, makeRoom }: DragOptions) {
@@ -112,19 +121,27 @@ export function createDrag(list: HTMLElement, { mark, onMove, makeRoom }: DragOp
     delete list.dataset['dragging'];
     delete row.dataset['lifted'];
     delete list.dataset['open'];
+    markZone(null);
     for (const { element } of lifted.parts) element.style.transform = '';
     row.style.transform = '';
     mark.hidden = true;
     lifted.end();
   };
 
+  const markZone = (zone: HTMLElement | null) => {
+    for (const part of list.querySelectorAll<HTMLElement>(`${UNDATED}, ${NEW_DAY}`)) {
+      part.toggleAttribute('data-over', part === zone);
+    }
+  };
+
   /** Puts the row at the pointer, and opens a space where it would land. */
   const follow = ({ row, y }: Drag, lifted: Lifted) => {
-    const { top, height, scroller, scrolled, slots, parts, place } = lifted;
+    const { top, height, scroller, scrolled, slots, undated, parts, place } = lifted;
     const wanted = top + lifted.at - y + (scroller?.scrollTop ?? 0) - scrolled;
     const now = Math.max(0, Math.min(slots.at(-1)?.y ?? 0, wanted));
-    const slot = nearestSlot(slots, now);
-    const isBelow = (from: number) => slot !== undefined && !slot.isOwn && from >= slot.y;
+    const slot = undated && now + height / 2 < undated.bottom ? undated : nearestSlot(slots, now);
+    const opens = slot !== undefined && !slot.isOwn && !slot.zone;
+    const isBelow = (from: number) => opens && from >= slot.y;
     row.style.transform = `translateY(${now - top - (isBelow(top) ? height : 0)}px)`;
     if (!slot || slot === lifted.slot) return;
     lifted.slot = slot;
@@ -133,8 +150,9 @@ export function createDrag(list: HTMLElement, { mark, onMove, makeRoom }: DragOp
       // The row must stay at the pointer meanwhile.
       part.element.style.transition = part.element === place ? 'none' : '';
     }
-    list.toggleAttribute('data-open', !slot.isOwn);
-    mark.hidden = slot.isOwn;
+    list.toggleAttribute('data-open', opens);
+    markZone(slot.isOwn ? null : (slot.zone ?? null));
+    mark.hidden = !opens;
     mark.style.top = `${slot.y}px`;
     const day = list.querySelectorAll<HTMLElement>(DAY)[slot.day];
     mark.style.setProperty('--day', day?.style.getPropertyValue('--day') ?? '');
@@ -175,16 +193,30 @@ export function createDrag(list: HTMLElement, { mark, onMove, makeRoom }: DragOp
     const place = of.row.closest<HTMLElement>(PLACE);
     const day = days.findIndex((places) => places.some((other) => other === place));
     const index = days[day]?.findIndex((other) => other === place) ?? -1;
-    if (!place || index < 0) return;
+    if (!place) return;
+    // First: it brings the new day into the page.
+    list.dataset['dragging'] = '';
     const { top, height } = of.row.getBoundingClientRect();
     const slots = slotsOf(
       days.map((places) => places.map(boxOf)),
       { day, index },
     );
+    const newDay = list.querySelector<HTMLElement>(NEW_DAY);
+    if (newDay) {
+      const box = boxOf(newDay);
+      const y = (box.top + box.bottom) / 2;
+      slots.push({ day: days.length, index: 0, y, isOwn: false, zone: newDay });
+    }
+    const zone = list.querySelector<HTMLElement>(UNDATED);
+    const undated = zone && {
+      ...{ day: -1, index: 0, y: 0, isOwn: index < 0, zone },
+      bottom: boxOf(zone).bottom,
+    };
     const end = makeRoom();
     const scroller = scrollerOf(list);
     const lifted: Lifted = {
       slots,
+      undated,
       slot: undefined,
       parts: [...list.querySelectorAll<HTMLElement>(PARTS)].map((element) => ({
         element,
@@ -201,7 +233,6 @@ export function createDrag(list: HTMLElement, { mark, onMove, makeRoom }: DragOp
     };
     of.lifted = lifted;
     getSelection()?.removeAllRanges();
-    list.dataset['dragging'] = '';
     list.parentElement?.style.setProperty('--lifted', `${height}px`);
     of.row.dataset['lifted'] = '';
     document.addEventListener('keydown', onKeyDown, true);
@@ -251,7 +282,8 @@ export function createDrag(list: HTMLElement, { mark, onMove, makeRoom }: DragOp
     if (!drag) return;
     const { id, lifted } = drag;
     cancel();
-    if (lifted?.slot && !lifted.slot.isOwn) onMove(id, lifted.slot);
+    const slot = lifted?.slot;
+    if (slot && !slot.isOwn) onMove(id, slot === lifted.undated ? null : slot);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {

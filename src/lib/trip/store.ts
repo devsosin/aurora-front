@@ -38,15 +38,22 @@ export function updateTrips(change: Partial<TripData>): boolean {
   return saveTrips(data);
 }
 
-/** Changes a trip and makes it the current one. `EMPTY_TRIP` becomes a new one. */
-export function updateTrip(change: Partial<Trip>, of = currentTrip(data)): boolean {
+/**
+ * Changes a trip and makes it the current one. `EMPTY_TRIP` becomes a new one. `places`: what is left
+ * without a day by the same change.
+ */
+export function updateTrip(
+  change: Partial<Trip>,
+  of = currentTrip(data),
+  places = data.places,
+): boolean {
   const trip = { ...of, ...change, id: of.id || newId() };
   const ids = new Set(trip.days.flat().map((place) => String(place.id)));
   trip.notes = Object.fromEntries(Object.entries(trip.notes).filter(([id]) => ids.has(id)));
   const trips = data.trips.some(({ id }) => id === trip.id)
     ? data.trips.map((other) => (other.id === trip.id ? trip : other))
     : [...data.trips, trip];
-  return updateTrips({ trips, currentId: trip.id });
+  return updateTrips({ trips, currentId: trip.id, places });
 }
 
 export const useTrips = () => useSyncExternalStore(subscribe, getTrips);

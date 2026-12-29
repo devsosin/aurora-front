@@ -4,8 +4,7 @@ import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { Icon } from '../../components/Icon';
 import { PlaceRow } from '../../components/PlaceRow';
-import { AddButton, SaveButton } from '../../components/routeButtons';
-import { toggleSavedPlace } from '../../components/routeActions';
+import { KeepButton } from '../../components/routeButtons';
 import { NO_PLACES, useMapList } from '../../components/area';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
@@ -37,8 +36,8 @@ import { distanceKm, distanceLabel } from '../../lib/geo';
 import { bySeason, seasonKey, seasonName, seasonNote } from '../../lib/seasons';
 import type { ListSearch } from '../../lib/search';
 import { writtenLine } from '../../lib/search';
-import { hasPlace, toPin } from '../../lib/trip/days';
-import { useTrip, useTrips } from '../../lib/trip/store';
+import { toPin } from '../../lib/trip/days';
+import { currentTrip, useTrips } from '../../lib/trip/store';
 import { WITH, companionOf, dayTripBy, dayTripLabel, line, placeMeta } from '../../lib/words';
 import { Facts, StateNotice } from './Facts';
 import { Report } from './Report';
@@ -125,7 +124,6 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
   const { data: credit, isError: isCreditMissing } = useQuery(creditQuery(place.id));
   // The licence asks for the credit: without it the photo goes too.
   const photo = isCreditMissing ? undefined : photoOf(place.id);
-  const isSaved = useTrips().places.some((saved) => saved.id === place.id);
   // The written line has no source: every review then stays in the list below with its own.
   const written = writtenLine(place, search);
   const lead = written ? undefined : reasons[0];
@@ -148,7 +146,10 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
   const facts = place.facts ?? [];
   const state = stateOf(facts);
   const isClosed = state?.kind === 'closed';
-  const isInRoute = hasPlace(useTrip().days, place.id);
+  const data = useTrips();
+  const isKept = [...data.places, ...currentTrip(data).days.flat()].some(
+    ({ id }) => id === place.id,
+  );
   const nearby = <Nearby place={place} city={city} search={search} around={around} />;
   const findMore = (
     <ButtonLink href={`https://search.naver.com/search.naver?${naver}`}>
@@ -199,21 +200,22 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
         {leadText && <p className={styles.lead}>{line(leadText)}</p>}
         {lead && <SourceLink reason={lead} wanted={companion} />}
         <div className={styles.action}>
-          {isClosed && !isInRoute ? findMore : <AddButton city={home} place={place} />}
-          <SaveButton
-            name={place.name}
-            saved={isSaved}
-            onToggle={() => {
-              toggleSavedPlace({
+          {isClosed && !isKept ? (
+            findMore
+          ) : (
+            <KeepButton
+              isWide
+              isClosed={isClosed}
+              place={{
                 ...toPin(place),
                 city: home,
                 authorCount: place.inCity?.authorCount ?? place.authorCount,
                 reason: leadText ?? null,
-              });
-            }}
-          />
+              }}
+            />
+          )}
         </div>
-        {(!isClosed || isInRoute) && <div className={styles.search}>{findMore}</div>}
+        {(!isClosed || isKept) && <div className={styles.search}>{findMore}</div>}
       </div>
       {isClosed ? (
         nearby

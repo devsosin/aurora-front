@@ -8,7 +8,6 @@ import { PlacePage } from '../features/place/PlacePage';
 import { MyRoutePage } from '../features/route/MyRoutePage';
 import { SharedPage } from '../features/route/SharedPage';
 import { RoutesPage } from '../features/routes/RoutesPage';
-import { SavedPage } from '../features/saved/SavedPage';
 import type { ListSearch } from '../lib/search';
 import { parseSearch, stringifySearch, validateSearch } from '../lib/search';
 import { AppShell } from './AppShell';
@@ -74,7 +73,7 @@ const routesRoute = createRoute({
 const savedRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/city/$city/saved',
-  component: SavedPage,
+  beforeLoad: openTrip,
 });
 
 // Apart from the routes: a redirect knows all of them, so its type inside of one would be circular.
@@ -88,6 +87,11 @@ function openLastCity({ search }: { search: ListSearch }) {
     search,
     replace: true,
   });
+}
+
+/** What was saved is kept with the trip. */
+function openTrip({ params, search }: { params: { city: string }; search: ListSearch }): never {
+  throw redirect({ to: '/city/$city/my-route', params, search, replace: true });
 }
 
 function openStart(): never {

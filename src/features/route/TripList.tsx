@@ -4,9 +4,10 @@ import { Icon } from '../../components/Icon';
 import { deleteTrip, openTrip, renameTrip, startTrip } from '../../components/routeActions';
 import { Button, field } from '../../components/ui';
 import { citiesOf, tripName } from '../../lib/trip/cities';
+import { undatedOf } from '../../lib/trip/kept';
 import { useTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
-import { countLabel } from '../../lib/words';
+import { UNDATED, countLabel } from '../../lib/words';
 import styles from './route.module.css';
 
 interface OpenProps {
@@ -96,7 +97,8 @@ export function TripsButton({ onOpen }: OpenProps) {
 }
 
 function TripList({ onOpen, onClose }: OpenProps & { onClose: () => void }) {
-  const { trips, currentId } = useTrips();
+  const data = useTrips();
+  const { trips, currentId } = data;
   const [renaming, setRenaming] = useState('');
   return (
     <Dialog title="일정 목록" onClose={onClose}>
@@ -123,7 +125,10 @@ function TripList({ onOpen, onClose }: OpenProps & { onClose: () => void }) {
                     onOpen?.(trip);
                   }}
                 >
-                  <span>{tripName(trip)}</span> <small>{countLabel(trip.days)}</small>
+                  <span>{tripName(trip)}</span>{' '}
+                  <small>
+                    {trip.days.length > 0 ? countLabel(trip.days) : '날짜를 정한 곳이 없어요'}
+                  </small>
                 </button>
                 <button
                   type="button"
@@ -150,6 +155,7 @@ function TripList({ onOpen, onClose }: OpenProps & { onClose: () => void }) {
           </li>
         ))}
       </ul>
+      {undatedOf(data).length > 0 && <p>&apos;{UNDATED}&apos;인 곳은 어느 일정에서나 보여요.</p>}
       <div className={dialogActions}>
         <Button onClick={onClose}>닫기</Button>
         <Button

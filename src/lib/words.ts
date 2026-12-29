@@ -36,8 +36,9 @@ const CATEGORY_LABEL: Record<string, string> = {
 
 export const categoryLabel = (category: string) => CATEGORY_LABEL[category] ?? category;
 
-export const countLabel = (days: readonly unknown[][]) =>
-  `${days.length}일, ${days.flat().length}곳`;
+/** `count`: with the places that have no day yet */
+export const countLabel = (days: readonly unknown[][], count = days.flat().length) =>
+  `${days.length}일, ${count}곳`;
 
 /** `where`: for a list with places of several cities and regions */
 export const placeMeta = (category: string, authorCount: number, where?: string | null) =>
@@ -71,6 +72,9 @@ export const sourceLabel = (reason: Pick<Reason, 'companions'>, wanted?: Compani
   const who = wanted && reason.companions.includes(wanted) ? wanted : reason.companions[0];
   return who ? `${WITH[who]} 간 후기 보기` : '블로그 후기 보기';
 };
+
+/** Of a place that is kept for a trip, while its day is not chosen */
+export const UNDATED = '날짜 미정';
 
 /** The page with the question for an AI, and the button that leads there */
 export const CHECK_TITLE = 'AI로 일정 & 코스 점검하기';

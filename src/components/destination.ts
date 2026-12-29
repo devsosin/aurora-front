@@ -13,7 +13,7 @@ const KEY = 'aurora-city';
 export const CENTRE_ZOOM = 11;
 
 /**
- * The city in the address: of the courses and what is saved, and where the map starts. The list of
+ * The city in the address: of the courses, and where the map starts. The list of
  * places follows the map, and takes the address along to the city that the map is in
  * (`components/area.ts`).
  */
@@ -49,7 +49,7 @@ export function rememberCity(city: string) {
   }
 }
 
-const PAGES = { routes: '/city/$city/routes', saved: '/city/$city/saved' } as const;
+const PAGES = { routes: '/city/$city/routes' } as const;
 
 /**
  * The same page in another city, seen as a whole. It keeps what was chosen, as moving the map does. A

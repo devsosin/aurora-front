@@ -22,7 +22,7 @@ import { PanelContext, createPanel } from '../components/panel';
 import type { PanelHeight } from '../components/panelStops';
 import { ChoiceView } from '../components/ChoiceView';
 import { ToastView } from '../components/ToastView';
-import { RouteCard } from '../features/route/RouteCard';
+import { TripOnMap } from '../features/route/TripOnMap';
 import { APP_NAME, TAGLINE } from '../components/usePageTitle';
 import { citiesQuery } from '../lib/api/queries';
 import type { City, PlacePin } from '../lib/api/types';
@@ -31,15 +31,19 @@ import { formatView } from '../lib/area';
 import { useColorScheme } from '../lib/colorScheme';
 import type { ListSearch } from '../lib/search';
 import { toRoutesSearch } from '../lib/search';
-import { useTrip } from '../lib/trip/store';
+import { hasKept, placeCount, undatedOf } from '../lib/trip/kept';
+import { currentTrip, useTrips } from '../lib/trip/store';
+import type { SavedPlace, TravellerRoute } from '../lib/trip/types';
 import { MapUnavailable } from './MapUnavailable';
+import { hideNews } from '../components/toast';
+import { tellWhereSavedIs } from './news';
 import { useAfterList } from './useAfterList';
 import { useMapLayout, useMapPlaces } from './useMapPlaces';
 import styles from './AppShell.module.css';
 
 const MapView = lazy(() => import('../features/map/MapView'));
 
-type Page = 'cities' | 'place' | 'routes' | 'saved' | 'my-route' | 'shared' | 'check';
+type Page = 'cities' | 'place' | 'routes' | 'my-route' | 'shared' | 'check';
 
 /** Pages that are not about the places of the city, by route */
 const PAGES: Record<string, Page | undefined> = {
@@ -47,7 +51,6 @@ const PAGES: Record<string, Page | undefined> = {
   '/cities': 'cities',
   '/city/$city/place/$placeId': 'place',
   '/city/$city/routes': 'routes',
-  '/city/$city/saved': 'saved',
   '/city/$city/my-route': 'my-route',
   '/city/$city/shared': 'shared',
   '/city/$city/check': 'check',
@@ -94,7 +97,7 @@ export function AppShell(): ReactNode {
 
   // What the panel covers changes with its height, without another size of the map.
   const covered = useCallback(() => panel.covered(), [panel]);
-  const { layout, measure, attachMap, attachCard } = useMapLayout(covered);
+  const { layout, measure, attachMap } = useMapLayout(covered);
   useEffect(measure, [measure, height]);
 
   const hasPlaces = page === undefined || page === 'place';
@@ -120,7 +123,7 @@ export function AppShell(): ReactNode {
       replace: true,
     });
   };
-  // The courses, the views and what is saved belong to a city: the address goes along.
+  // The courses and the views belong to a city: the address goes along.
   const cityOfMap = search.at && isSettled ? where?.city : undefined;
   const { at } = search;
   useEffect(() => {
@@ -147,15 +150,39 @@ export function AppShell(): ReactNode {
   const isRegion = cities.data !== undefined && openCity !== '' && !here;
   const courseCity = (isRegion && lastCity()) || city || '';
 
-  const { days } = useTrip();
+  useEffect(tellWhereSavedIs, []);
+  const trips = useTrips();
+  const { days } = currentTrip(trips);
+  const count = placeCount(trips);
+
+  // ── The trip on the map ──
+  const [isTripOpen, setIsTripOpen] = useState(false);
+  const isKept = hasKept(trips);
+  // When something is kept again, the button comes back, and not the card.
+  if (isTripOpen && !isKept) setIsTripOpen(false);
+  const hasTripOnMap = isKept && openCity !== '' && !isMissing && page !== 'my-route';
+  const tripOnMap = !hasTripOnMap ? 'nothing' : isTripOpen ? 'card' : 'button';
+
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const [looked, setLooked] = useState<{ route: TravellerRoute; from: string } | null>(null);
+  const canLook = page === 'my-route' || tripOnMap === 'card';
+  const shownRoute =
+    looked?.from === pathname && canLook && trips.routes.includes(looked.route)
+      ? looked.route
+      : null;
+  const preview = shownRoute?.stops ?? stage.preview;
   const lines = useMemo(
     () =>
-      stage.preview
-        ? [{ places: stage.preview, color: PREVIEW_COLOR }]
+      preview
+        ? [{ places: preview, color: PREVIEW_COLOR }]
         : (stage.shared ?? days).map((places, day) => ({ places, color: dayColor(day) })),
-    [stage.preview, stage.shared, days],
+    [preview, stage.shared, days],
   );
-  const placeCount = days.flat().length;
+  const hidesUndated = preview !== null || stage.shared !== null || page === 'cities';
+  const undated = useMemo(
+    () => (hidesUndated ? NO_PLACES : undatedOf(trips)),
+    [hidesUndated, trips],
+  );
 
   const [day, setDay] = useState<PlacePin[] | null>(null);
   const showDay = useCallback(
@@ -165,7 +192,17 @@ export function AppShell(): ReactNode {
     },
     [panel],
   );
-  const mapStage = useMemo(() => ({ setStage, hovered, setHovered, showDay }), [hovered, showDay]);
+  const showRoute = useCallback(
+    (route: TravellerRoute | null) => {
+      setLooked(route && { route, from: pathname });
+      if (route) showDay(route.stops);
+    },
+    [pathname, showDay],
+  );
+  const mapStage = useMemo(
+    () => ({ setStage, hovered, setHovered, showDay, shownRoute, showRoute }),
+    [hovered, showDay, shownRoute, showRoute],
+  );
   const inList = useMemo(() => new Set(stage.places.map(({ id }) => id)), [stage.places]);
   const linkOf = ({ id, city: ownCity, opens }: MapPlace) => {
     // Its page takes the place of the question.
@@ -217,20 +254,13 @@ export function AppShell(): ReactNode {
                 여행 코스
               </Link>
               <Link
-                className={styles.saved}
-                to="/city/$city/saved"
-                params={{ city }}
-                search={search}
-              >
-                저장
-              </Link>
-              <Link
                 className={styles.myRoute}
                 to="/city/$city/my-route"
                 params={{ city }}
                 search={search}
+                onClick={hideNews}
               >
-                내 일정 {placeCount}
+                내 일정 {count > 0 && <b>{count}</b>}
               </Link>
             </nav>
           )}
@@ -276,6 +306,8 @@ export function AppShell(): ReactNode {
                     <MapView
                       stage={stage}
                       lines={lines}
+                      undated={undated}
+                      trip={tripOnMap}
                       day={day}
                       hovered={hovered}
                       city={city}
@@ -302,10 +334,16 @@ export function AppShell(): ReactNode {
                 )}
               </Suspense>
             </CatchBoundary>
-            {openCity && !isMissing && page !== 'my-route' && page !== 'shared' && (
-              <aside ref={attachCard} className={styles.card} aria-label="내 일정">
-                <RouteCard city={openCity} search={search} onRoutes={page === 'routes'} />
-              </aside>
+            {hasTripOnMap && (
+              <TripOnMap
+                city={openCity}
+                search={search}
+                isOpen={isTripOpen}
+                onToggle={() => {
+                  hideNews();
+                  setIsTripOpen(!isTripOpen);
+                }}
+              />
             )}
           </div>
         </div>
@@ -361,7 +399,7 @@ function CityButton({ city, name, page, search, pageOfCity }: CityButtonProps) {
         season,
         with: companion,
         topic,
-        page: page === 'routes' || page === 'saved' ? page : undefined,
+        page: page === 'routes' ? page : undefined,
       }}
       aria-label={name ? `${name}, 도시 바꾸기` : CHOOSE}
     >
@@ -372,3 +410,4 @@ function CityButton({ city, name, page, search, pageOfCity }: CityButtonProps) {
 }
 
 const CHOOSE = '도시 고르기';
+const NO_PLACES: SavedPlace[] = [];

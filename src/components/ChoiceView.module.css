@@ -1,0 +1,65 @@
+.options {
+  margin: 8px -12px -12px;
+}
+.options button {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-weight: 500;
+}
+.options button:hover {
+  background: var(--up);
+}
+.options button:focus-visible {
+  outline-offset: -2px;
+}
+.options button[aria-current] {
+  color: var(--accent);
+}
+.options small {
+  margin-left: 4px;
+  color: var(--ink3);
+  font-size: 13px;
+  font-weight: 400;
+}
+.options hr {
+  margin: 6px 12px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.icon,
+.day {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+.icon {
+  color: var(--ink2);
+}
+.day {
+  border-radius: 7px;
+  background: var(--day);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--ink2);
+}
+.close:hover {
+  background: var(--up);
+}

@@ -2,3 +2,4 @@ dist
 pnpm-lock.yaml
 src/components/photoIds.json
 .worktrees
+docs/refs

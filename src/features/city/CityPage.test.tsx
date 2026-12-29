@@ -112,7 +112,7 @@ it('shows places without a city with their region, and adds them under that name
   expect(await screen.findByText('산골, 명소, 12명이 다녀왔어요')).toBeVisible();
   expect(screen.getByText('가상시, 명소, 12명이 다녀왔어요')).toBeVisible();
   await user.click(screen.getByRole('button', { name: '온천 마을 일정에 담기' }));
-  expect(kept().trips[0]?.days).toMatchObject([[{ id: 2, city: '산골' }]]);
+  expect(kept().places).toMatchObject([{ id: 2, city: '산골' }]);
 });
 
 it('adds the next page and keeps the first', async () => {

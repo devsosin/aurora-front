@@ -14,12 +14,63 @@
   gap: 8px;
   margin-top: 16px;
 }
+/* On the map, in the same corner: the button, or the card that it opens */
+.folded,
+.card {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.folded {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 328px;
+  height: 44px;
+  padding: 0 12px 0 14px;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.folded:hover {
+  background: var(--up);
+}
+.folded b {
+  flex: none;
+  font-weight: 600;
+}
+.folded span {
+  color: var(--ink2);
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folded svg {
+  flex: none;
+}
+.card {
+  width: 328px;
+  max-height: calc(100% - 32px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  overflow: hidden;
+}
+/* The menu leads to the trip there: `hasRouteCard` in `components/screen.ts`. */
+@media (max-width: 1179px) {
+  .folded,
+  .card {
+    display: none;
+  }
+}
 .cardHead {
   display: flex;
   justify-content: space-between;
   align-items: center;
   min-height: 64px;
-  padding: 12px 20px;
+  padding: 12px 10px 12px 20px;
 }
 .cardHead h2 {
   font-size: 18px;
@@ -29,6 +80,10 @@
   color: var(--ink3);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+.cardBody > .links,
+.cardBody > .courses {
+  margin-right: 12px;
 }
 .cardBody {
   flex: 1;
@@ -40,10 +95,6 @@
 .cardFoot {
   padding: 12px 16px 16px;
   border-top: 1px solid var(--line);
-}
-.empty {
-  color: var(--ink2);
-  padding: 0 12px 16px 0;
 }
 .days {
   position: relative;
@@ -227,21 +278,169 @@
   font-size: 13px;
   font-weight: 600;
 }
-.remove {
-  width: 32px;
+.dots {
+  width: 36px;
   height: 36px;
   display: grid;
   place-items: center;
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--ink3);
 }
-.remove:hover {
-  background: var(--up);
+.dots:hover {
+  background: var(--line);
   color: var(--ink);
 }
-.remove svg {
-  width: 16px;
-  height: 16px;
+.status {
+  display: block;
+  color: var(--warn-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* Places without a day, above the days, and the courses below them */
+.undated {
+  margin: 0 12px 12px 0;
+  border-radius: 12px;
+}
+.undated[data-over] {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.zoneHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.zoneHead b {
+  color: var(--accent);
+  font-weight: 600;
+}
+.waiting {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: 0 12px;
+  align-items: center;
+  min-height: 64px;
+  margin-left: -6px;
+  padding: 6px 0 6px 6px;
+  border-radius: 10px;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.waiting a {
+  -webkit-user-drag: none;
+}
+.waiting :is(b, small),
+.courses :is(b, small) {
+  display: block;
+  line-height: 1.4;
+}
+.waiting :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.waiting b,
+.courses li b {
+  font-weight: 600;
+}
+.waiting small,
+.courses small {
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 400;
+}
+.waiting small.status {
+  color: var(--warn-ink);
+  font-weight: 600;
+}
+.thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--up);
+  color: var(--ink3);
+}
+.closed {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+.when {
+  flex: none;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--up);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.when:hover {
+  background: var(--line);
+}
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  color: var(--ink2);
+  font-size: 14px;
+  font-weight: 500;
+}
+.fold:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.undated .note {
+  margin: 0 0 8px;
+}
+.undated .hint {
+  padding: 0 0 4px;
+}
+.courses {
+  margin-top: 8px;
+}
+.courses li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 8px 0;
+}
+.courses li + li {
+  border-top: 1px solid var(--line);
+}
+.courses li > button:first-child {
+  flex: 1;
+}
+.courses li > button[aria-pressed='true'] b {
+  color: var(--accent);
+}
+/* Takes a place that is dragged there. */
+.newDay {
+  display: none;
+  margin: 0 12px 12px 0;
+  padding: 12px;
+  border: 2px dashed var(--ink3);
+  border-radius: 12px;
+  color: var(--ink2);
+  font-size: 14px;
+  text-align: center;
+}
+.days[data-dragging] .newDay {
+  display: block;
+}
+.newDay[data-over] {
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
 }
 /* Between two places, and between two days: the whole row can be pressed. */
 .line {
@@ -320,7 +519,7 @@
   margin-top: 16px;
 }
 /* A place that is dragged, what is left of it in the list, and where it will land */
-.stop[data-lifted] {
+:is(.stop, .waiting)[data-lifted] {
   z-index: 2;
   background: var(--tile);
   box-shadow:
@@ -341,7 +540,7 @@
 .days[data-dragging] * {
   pointer-events: none;
 }
-.days[data-dragging] :is(section > :not(ol), li),
+.days[data-dragging] :is(section > :not(ol), li, .newDay),
 .days[data-dragging] ~ * {
   transition: transform 0.16s var(--ease);
 }
@@ -421,7 +620,7 @@
   background: var(--line);
 }
 .cardHead .share {
-  margin: 0 -4px 0 12px;
+  margin: 0 4px 0 12px;
 }
 .choice {
   display: flex;
@@ -480,7 +679,8 @@
   white-space: nowrap;
 }
 @media (hover: hover) {
-  .stop:hover {
+  .stop:hover,
+  .waiting:hover {
     background: var(--up);
   }
   .line:hover .lineText {
@@ -494,9 +694,13 @@
   .days {
     --row: 48px;
   }
-  .remove {
-    width: 40px;
+  .dots {
+    width: 44px;
     height: 44px;
+  }
+  .when,
+  .fold {
+    min-height: 44px;
   }
   .line,
   .more,

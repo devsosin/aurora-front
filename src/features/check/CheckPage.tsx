@@ -13,7 +13,7 @@ import { Button, ButtonLink, Notice, backLink, field, primaryButton } from '../.
 import { usePageTitle } from '../../components/usePageTitle';
 import { citiesQuery } from '../../lib/api/queries';
 import { buildQuestion, readAnswer } from '../../lib/trip/question';
-import { updateTrip, useTrip } from '../../lib/trip/store';
+import { updateTrip, useTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CHECK_ITEMS } from '../../lib/trip/types';
 import { CHECK_TITLE, WITH, isCompanion } from '../../lib/words';
@@ -31,6 +31,7 @@ export function CheckPage(): ReactNode {
   const search = useSearch({ from: '__root__' });
   const navigate = useNavigate();
   const trip = useTrip();
+  const hasUndated = useTrips().places.length > 0;
   const { days, date, companion, items, answer, asked } = trip;
   const question = useRef<HTMLPreElement>(null);
   const places = useMemo(() => days.flat(), [days]);
@@ -83,12 +84,17 @@ export function CheckPage(): ReactNode {
         <Notice
           title="점검할 일정이 없어요"
           actions={
-            <Link className={primaryButton} to="/city/$city" params={{ city }} search={search}>
-              장소 고르기
+            <Link
+              className={primaryButton}
+              to={hasUndated ? '/city/$city/my-route' : '/city/$city'}
+              params={{ city }}
+              search={search}
+            >
+              {hasUndated ? '날짜 정하러 가기' : '장소 고르기'}
             </Link>
           }
         >
-          일정에 장소를 담으면 질문을 만들어 드려요.
+          장소를 담고 날짜를 정하면 AI에 물어볼 질문을 만들어 드려요.
         </Notice>
       ) : (
         <>

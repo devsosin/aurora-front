@@ -47,6 +47,7 @@ it('turns the answer into notes of the places that were asked about', async () =
   await user.click(await screen.findByRole('button', { name: '질문 복사하기' }));
   await screen.findByText('질문을 복사했어요');
   // The order changes after the question was copied.
+  await user.click(screen.getByRole('button', { name: /^내 일정 1일/ }));
   screen.getByRole('slider', { name: '탑 순서' }).focus();
   await user.keyboard('{ArrowDown}');
   await user.click(screen.getByLabelText('AI 답변'));

@@ -134,6 +134,15 @@ export function keepOld(trips: Record<string, unknown>) {
   window.dispatchEvent(new StorageEvent('storage'));
 }
 
+/** What the version before "날짜 미정" kept, with its own fields only */
+export function keepVersion2(data: Partial<TripData>) {
+  localStorage.setItem(
+    'aurora-trips-v2',
+    JSON.stringify({ version: 2, trips: [], currentId: '', places: [], routes: [], ...data }),
+  );
+  window.dispatchEvent(new StorageEvent('storage'));
+}
+
 /** What it keeps now */
 export const kept = () =>
   JSON.parse(localStorage.getItem('aurora-trips-v2') ?? '{"trips":[]}') as TripData;

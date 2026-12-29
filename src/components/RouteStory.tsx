@@ -2,15 +2,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { citiesQuery } from '../lib/api/queries';
 import type { Companion } from '../lib/api/types';
-import { useTrips } from '../lib/trip/store';
+import { hasPlace } from '../lib/trip/days';
+import { currentTrip, useTrips } from '../lib/trip/store';
 import type { TravellerRoute } from '../lib/trip/types';
 import { WITH, durationLabel } from '../lib/words';
 import styles from './RouteStory.module.css';
+import { Icon } from './Icon';
 import { photoOf } from './photos';
-import { startFrom, toggleSavedRoute } from './routeActions';
-import { SaveButton } from './routeButtons';
+import { chooseRouteDay, keepRoute, routeTitle, startFrom } from './routeActions';
 import { hasRouteCard } from './screen';
-import { ButtonLink, Button } from './ui';
+import { ButtonLink, primaryButton, secondaryButton } from './ui';
 
 const PHOTOS = 5;
 
@@ -27,9 +28,16 @@ interface RouteStoryProps {
 export function RouteStory({ route, wanted, shown, onShow }: RouteStoryProps) {
   const navigate = useNavigate();
   const cities = useQuery(citiesQuery);
-  const isSaved = useTrips().routes.some((saved) => saved.articleId === route.articleId);
+  const data = useTrips();
+  const { days } = currentTrip(data);
   const { city, stops, companions, duration } = route;
-  const title = `${stops[0]?.name ?? ''}에서 ${stops.at(-1)?.name ?? ''}까지`;
+  const title = routeTitle(route);
+  /** Without a day the course can be the trip at once. */
+  const isEmpty = days.length === 0;
+  const isKept =
+    !isEmpty &&
+    (data.routes.some((kept) => kept.articleId === route.articleId) ||
+      stops.every((stop) => hasPlace(days, stop.id)));
   const photos = stops.flatMap((stop) => photoOf(stop.id) ?? []).slice(0, PHOTOS);
   const facts = [...companions.map((c) => WITH[c]), duration && durationLabel(duration)];
 
@@ -68,27 +76,37 @@ export function RouteStory({ route, wanted, shown, onShow }: RouteStoryProps) {
       )}
       <p className={styles.stops}>{stops.map((stop) => stop.name).join(', ')}</p>
       <div className={styles.actions}>
-        <Button
-          primary
-          onClick={() => {
-            startFrom(route, cities.data ?? [], wanted, () => {
+        <button
+          type="button"
+          className={isKept ? `${secondaryButton} ${styles.kept}` : primaryButton}
+          aria-label={isKept ? `${title}, 담았어요. 날짜 정하기` : undefined}
+          aria-haspopup={isKept ? 'dialog' : undefined}
+          onClick={(event) => {
+            const centres = cities.data ?? [];
+            if (isKept) chooseRouteDay(route, centres, wanted, event.currentTarget);
+            else if (!isEmpty) keepRoute(route);
+            else {
+              startFrom(route, centres, wanted);
               void navigate({
                 to: hasRouteCard() ? '/city/$city' : '/city/$city/my-route',
                 params: { city },
               });
-            });
+            }
           }}
         >
-          내 일정으로 가져오기
-        </Button>
+          {isKept ? (
+            <>
+              <Icon name="check" />
+              담았어요
+              <Icon name="down" />
+            </>
+          ) : isEmpty ? (
+            '내 일정으로 가져오기'
+          ) : (
+            '내 일정에 담기'
+          )}
+        </button>
         <ButtonLink href={route.sourceUrl}>블로그 후기 보기</ButtonLink>
-        <SaveButton
-          name={title}
-          saved={isSaved}
-          onToggle={() => {
-            toggleSavedRoute(route);
-          }}
-        />
       </div>
     </article>
   );

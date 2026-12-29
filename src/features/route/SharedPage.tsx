@@ -204,7 +204,8 @@ function ImportBar({ city, shared, missing }: { city: string; shared: Shared; mi
           if (own) openTrip(own.id);
           else importRoute(shared);
           void navigate({
-            to: hasRouteCard() ? '/city/$city' : '/city/$city/my-route',
+            // Whoever asked to see it is led there. Otherwise the map shows it.
+            to: !own && hasRouteCard() ? '/city/$city' : '/city/$city/my-route',
             params: { city },
           });
         }}

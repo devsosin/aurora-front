@@ -3,8 +3,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Listed, MapList } from '../components/area';
 import { CENTRE_ZOOM } from '../components/destination';
-
-import { CARD_WIDTH, hasRouteCard, isNarrow } from '../components/screen';
+import { isNarrow } from '../components/screen';
 import { inFirstView } from '../features/map/pins';
 import type { Bounds, Layout, View, Where } from '../lib/area';
 import {
@@ -12,12 +11,10 @@ import {
   boundsOf,
   fitView,
   isElsewhere,
-  isWithin,
   nextWhere,
   parseView,
   roundedBounds,
   sideKm,
-  uncovered,
 } from '../lib/area';
 import { isNotFound } from '../lib/api/client';
 import type { Choice } from '../lib/api/queries';
@@ -42,15 +39,13 @@ const SAME_HEIGHT = 0.15;
 const SCREEN = { width: 800, height: 600 };
 const NO_THEMES: ThemeKey[] = [];
 
-/** What lies over the map now. The map is there before its library is. */
+/** How large the map is, and how much of it the panel covers. The map is there before its library is. */
 export function useMapLayout(covered: () => number) {
   const [layout, setLayout] = useState<Layout | null>(null);
   const mapPart = useRef<HTMLElement | null>(null);
-  const cardPart = useRef<HTMLElement | null>(null);
   const measure = useCallback(() => {
     if (!mapPart.current) return;
     const { clientWidth, clientHeight } = mapPart.current;
-    const card = cardPart.current;
     setLayout((old) => {
       // Hidden: it will come back as it was.
       if (old && !(clientWidth && clientHeight)) return old;
@@ -58,10 +53,6 @@ export function useMapLayout(covered: () => number) {
         width: clientWidth || SCREEN.width,
         height: clientHeight || SCREEN.height,
         covered: covered(),
-        card:
-          card && hasRouteCard()
-            ? { width: CARD_WIDTH, height: card.offsetTop + card.offsetHeight }
-            : null,
       };
       return JSON.stringify(old) === JSON.stringify(next) ? old : next;
     });
@@ -79,13 +70,7 @@ export function useMapLayout(covered: () => number) {
     },
     [measure],
   );
-  const attachCard = useCallback((card: HTMLElement) => {
-    cardPart.current = card;
-    return () => {
-      cardPart.current = null;
-    };
-  }, []);
-  return { layout, measure, attachMap, attachCard };
+  return { layout, measure, attachMap };
 }
 
 /** Fixed while the map stays: moving the panel must not change the list. */
@@ -93,21 +78,15 @@ interface Area {
   frame: string;
   view: View;
   bounds: Bounds;
-  /** Under the card with the route, which lies on the map */
-  hole: Bounds | null;
   layout: Layout;
 }
 
-const areaOf = (frame: string, view: View, layout: Layout): Area => {
-  const { box, hole } = uncovered(layout);
-  return {
-    frame,
-    view,
-    bounds: roundedBounds(boundsOf(view, layout, box)),
-    hole: hole && boundsOf(view, layout, hole),
-    layout,
-  };
-};
+const areaOf = (frame: string, view: View, layout: Layout): Area => ({
+  frame,
+  view,
+  bounds: roundedBounds(boundsOf(view, layout)),
+  layout,
+});
 
 const isResized = (a: Layout, b: Layout) =>
   a.width !== b.width || Math.abs(a.height - b.height) > a.height * SAME_HEIGHT;
@@ -143,12 +122,10 @@ function fromMap(
   trips: { picks: PickedPlace[]; city: string; isWhole: boolean },
 ): Listed {
   const all = pages.flatMap((page) => page.places);
-  const { hole } = area;
   const seen = all.filter(
     (place) =>
-      !(hole && isWithin(place, hole)) &&
       // The API was only asked for the season.
-      (!choice.season || place.seasons?.some((label) => seasonKey(label) === choice.season)),
+      !choice.season || place.seasons?.some((label) => seasonKey(label) === choice.season),
   );
   const places = withDayTrips(seen, trips.picks, trips.city, trips.isWhole);
   return {

@@ -47,10 +47,16 @@ export interface TravellerRoute {
   stops: PlacePin[];
 }
 
+/**
+ * Kept without a day ("날짜 미정"), for all trips. One that is also in the current trip shows only
+ * there.
+ */
 export interface SavedPlace extends PlacePin {
   city: string;
   authorCount: number;
   reason: string | null;
+  /** What was written about it while it was on a day. The version before this one leaves it out */
+  note?: string;
 }
 
 /** Saved things are kept whole: there is no request for them by ID. */

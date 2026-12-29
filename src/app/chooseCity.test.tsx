@@ -76,15 +76,12 @@ it('does not move to a chosen city before it knows where that is', async () => {
   expect(map().stage.view).not.toBeNull();
 });
 
-it.each(['saved', 'routes'])(
-  'shows the chosen city where its %s page has nothing to show',
-  async (page) => {
-    mockApi(API);
-    const { user } = renderApp(`/cities?page=${page}`);
-    await user.click(await screen.findByRole('button', { name: '유럽' }));
-    await user.click(await screen.findByRole('link', { name: /^먼시/ }));
-    await waitFor(() => {
-      expect(map().stage.view).toEqual({ lat: 46, lng: 8, zoom: 11 });
-    });
-  },
-);
+it('shows the chosen city where its courses have nothing to show', async () => {
+  mockApi(API);
+  const { user } = renderApp('/cities?page=routes');
+  await user.click(await screen.findByRole('button', { name: '유럽' }));
+  await user.click(await screen.findByRole('link', { name: /^먼시/ }));
+  await waitFor(() => {
+    expect(map().stage.view).toEqual({ lat: 46, lng: 8, zoom: 11 });
+  });
+});

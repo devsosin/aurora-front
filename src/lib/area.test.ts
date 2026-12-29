@@ -11,13 +11,12 @@ import {
   parseView,
   roundedBounds,
   sideKm,
-  uncovered,
   waitBefore,
 } from './area';
 
 const OSAKA = { lat: 34.69, lng: 135.5, zoom: 11 };
-const PLAIN: Layout = { width: 1032, height: 840, covered: 0, card: null };
-const areaOf = (layout: Layout) => boundsOf(OSAKA, layout, uncovered(layout).box);
+const PLAIN: Layout = { width: 1032, height: 840, covered: 0 };
+const areaOf = (layout: Layout) => boundsOf(OSAKA, layout);
 /** Degrees of longitude per pixel */
 const PIXEL = 360 / (512 * 2 ** OSAKA.zoom);
 
@@ -31,7 +30,7 @@ it('has the whole map while nothing covers it, with the view in the middle', () 
 });
 
 it('leaves out what the panel covers', () => {
-  const phone: Layout = { width: 390, height: 700, covered: 380, card: null };
+  const phone: Layout = { width: 390, height: 700, covered: 380 };
   const { north, south, east, west } = areaOf(phone);
   expect(east - west).toBeCloseTo(390 * PIXEL, 6);
   expect(north - south).toBeCloseTo(320 * PIXEL * Math.cos((OSAKA.lat * Math.PI) / 180), 3);
@@ -39,28 +38,9 @@ it('leaves out what the panel covers', () => {
   expect(areaOf({ ...phone, covered: 56 }).south).toBeLessThan(south);
 });
 
-it('leaves out the column of a tall card', () => {
-  const layout = { ...PLAIN, card: { width: 344, height: 800 } };
-  const { east, west } = areaOf(layout);
-  expect(uncovered(layout).hole).toBeNull();
-  expect(east - west).toBeCloseTo(688 * PIXEL, 6);
-  expect((east + west) / 2).toBeCloseTo(OSAKA.lng, 6);
-});
-
-it('looks below a short card, but not under it', () => {
-  const layout = { ...PLAIN, card: { width: 344, height: 200 } };
-  const { box, hole } = uncovered(layout);
-  expect(box).toEqual({ left: 0, top: 0, right: 1032, bottom: 840 });
-  expect(hole).toEqual({ left: 688, top: 0, right: 1032, bottom: 200 });
-  const under = boundsOf(OSAKA, layout, hole ?? box);
-  const { east, north } = areaOf(layout);
-  expect(isWithin({ lat: north - 0.001, lng: east - 0.001 }, under)).toBe(true);
-  expect(isWithin(OSAKA, under)).toBe(false);
-});
-
 it('stays within what the server accepts when the map shows the whole world', () => {
   const { north, south, east, west } = roundedBounds(
-    boundsOf({ lat: 0, lng: 170, zoom: 0 }, PLAIN, uncovered(PLAIN).box),
+    boundsOf({ lat: 0, lng: 170, zoom: 0 }, PLAIN),
   );
   // Up to 540: the server cuts them to the world.
   expect(Math.max(east, -west)).toBeLessThan(540);
@@ -97,7 +77,7 @@ it('tells another area from a small move', () => {
 });
 
 it('fits places into the free part, not too close', () => {
-  const layout: Layout = { width: 390, height: 700, covered: 380, card: null };
+  const layout: Layout = { width: 390, height: 700, covered: 380 };
   const places = [pin(1, 'a', { lat: 34.6, lng: 135.4 }), pin(2, 'b', { lat: 34.8, lng: 135.6 })];
   const padding = { top: 80, bottom: 40, side: 50 };
   const view = fitView(places, layout, padding, 14);
