@@ -106,7 +106,7 @@ it('keeps a course first when there are days, and adds it as one later', async (
   expect(kept().routes).toHaveLength(1);
   expect(kept().trips[0]?.days).toHaveLength(1);
   await press('탑에서 절까지, 담았어요. 날짜 정하기');
-  expect(screen.getByText(/이미 있는 1곳은 다시 넣지 않아요/)).toBeVisible();
+  expect(screen.getByText(/이미 날짜를 정한 1곳을 빼고 담아요/)).toBeVisible();
   await press('2일차에 담기 2곳');
   expect(screen.getByText('2일차에 담았어요')).toBeVisible();
   expect(kept().trips).toHaveLength(1);
@@ -119,7 +119,7 @@ it('keeps a course first when there are days, and adds it as one later', async (
   ]);
 
   await press('내 일정 2일, 3곳');
-  expect(screen.getByText('가상시, 3곳. 모두 일정에 있어요')).toBeVisible();
+  expect(screen.getByText('가상시, 3곳. 모두 날짜를 정했어요')).toBeVisible();
   const card = within(screen.getByRole('complementary'));
   await user.click(card.getByRole('button', { name: '탑에서 절까지, 날짜 정하기' }));
   await press('여행 코스 빼기');

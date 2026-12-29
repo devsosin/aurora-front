@@ -27,6 +27,11 @@ export function showToast(text: string, undo?: () => void) {
   set({ text, undo });
 }
 
+/** Whoever opens what the news is about knows it. */
+export function hideNews() {
+  if (toast?.stays) set(null);
+}
+
 export function hideToast() {
   if (toast) set(null);
 }

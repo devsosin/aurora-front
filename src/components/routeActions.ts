@@ -65,7 +65,7 @@ let hasLearned = false;
 /** The first press on a place: it waits for its day. */
 export function keepPlace(place: SavedPlace) {
   const { places } = getTrips();
-  const how = hasLearned ? '' : '. 한 번 더 누르면 날짜를 정할 수 있어요.';
+  const how = hasLearned ? '' : '. 버튼을 한 번 더 누르면 날짜를 정할 수 있어요.';
   hasLearned = true;
   tell(
     () => updateTrips({ places: [...without(places, place.id), place] }),
@@ -234,7 +234,7 @@ export function keepRoute(route: TravellerRoute) {
   const { routes } = getTrips();
   tell(
     () => updateTrips({ routes: [...routes, route] }),
-    '코스를 내 일정에 담았어요. 한 번 더 누르면 날짜를 정할 수 있어요.',
+    '코스를 내 일정에 담았어요. 버튼을 한 번 더 누르면 날짜를 정할 수 있어요.',
   );
 }
 
@@ -294,9 +294,9 @@ export function chooseRouteDay(
     title: routeTitle(route),
     text:
       others.length === 0
-        ? '코스의 장소가 모두 일정에 있어요.'
-        : `후기에 나온 순서대로 하루에 담아요. 날짜는 담은 뒤에 나눌 수 있어요.${
-            had > 0 ? ` 이미 있는 ${had}곳은 다시 넣지 않아요.` : ''
+        ? '코스에 있는 장소는 모두 날짜를 정했어요.'
+        : `후기에 나온 순서대로 하루에 모두 담아요. 날짜는 담은 뒤에 나눌 수 있어요.${
+            had > 0 ? ` 지금 일정에 담을 때는 이미 날짜를 정한 ${had}곳을 빼고 담아요.` : ''
           }`,
     options,
     at,

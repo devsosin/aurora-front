@@ -94,7 +94,7 @@ export function CheckPage(): ReactNode {
             </Link>
           }
         >
-          장소를 담고 날짜를 정하면 질문을 만들어 드려요.
+          장소를 담고 날짜를 정하면 AI에 물어볼 질문을 만들어 드려요.
         </Notice>
       ) : (
         <>

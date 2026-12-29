@@ -35,6 +35,7 @@ import { hasKept, placeCount, undatedOf } from '../lib/trip/kept';
 import { currentTrip, useTrips } from '../lib/trip/store';
 import type { SavedPlace, TravellerRoute } from '../lib/trip/types';
 import { MapUnavailable } from './MapUnavailable';
+import { hideNews } from '../components/toast';
 import { tellWhereSavedIs } from './news';
 import { useAfterList } from './useAfterList';
 import { useMapLayout, useMapPlaces } from './useMapPlaces';
@@ -257,6 +258,7 @@ export function AppShell(): ReactNode {
                 to="/city/$city/my-route"
                 params={{ city }}
                 search={search}
+                onClick={hideNews}
               >
                 내 일정 {count > 0 && <b>{count}</b>}
               </Link>
@@ -338,6 +340,7 @@ export function AppShell(): ReactNode {
                 search={search}
                 isOpen={isTripOpen}
                 onToggle={() => {
+                  hideNews();
                   setIsTripOpen(!isTripOpen);
                 }}
               />

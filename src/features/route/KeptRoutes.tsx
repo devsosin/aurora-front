@@ -68,7 +68,8 @@ function About({ route }: { route: TravellerRoute }) {
   return (
     <small>
       {facts.filter(Boolean).join(', ')}
-      {had > 0 && (had === stops.length ? '. 모두 일정에 있어요' : `. ${had}곳은 일정에 있어요`)}
+      {had > 0 &&
+        (had === stops.length ? '. 모두 날짜를 정했어요' : `. ${had}곳은 날짜를 정했어요`)}
     </small>
   );
 }

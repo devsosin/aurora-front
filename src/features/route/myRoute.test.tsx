@@ -201,6 +201,15 @@ it('tells once where the saved things are, and only whoever had some', async () 
   expect(screen.queryByText(/이제 '내 일정'에/)).not.toBeInTheDocument();
 });
 
+it('says it no longer once the trip was opened', async () => {
+  mockApi(API);
+  keepVersion2({ places: [undated(11, '야시장')] });
+  const { user } = renderApp('/city/가상시');
+  expect(await screen.findByText(/이제 '내 일정'에 있어요/)).toBeVisible();
+  await openCard(user);
+  expect(screen.queryByText(/이제 '내 일정'에/)).not.toBeInTheDocument();
+});
+
 it('moves places across days with the arrow keys, and stays on the place', async () => {
   mockApi(API);
   keepOld({ 가상시: { days: [[pin(1, '탑'), pin(2, '공원'), pin(3, '시장')]] } });

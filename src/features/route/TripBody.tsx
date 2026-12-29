@@ -29,9 +29,7 @@ export function TripBody({ city, search, onOpen }: TripBodyProps) {
       <KeptRoutes />
       {!hasPlaces && data.routes.length === 0 && (
         <>
-          <p className={styles.summary}>
-            마음에 드는 장소를 담거나 다른 여행자의 코스를 담아 보세요.
-          </p>
+          <p className={styles.summary}>마음에 드는 장소나 다른 여행자의 코스를 담아 보세요.</p>
           <div className={styles.links}>
             <Link className={primaryButton} to="/city/$city" params={{ city }} search={search}>
               장소 고르기
