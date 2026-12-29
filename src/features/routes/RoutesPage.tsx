@@ -1,12 +1,20 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { RouteStory } from '../../components/RouteStory';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
-import { Button, LoadError, LoadingRows, Notice, field, tabs } from '../../components/ui';
+import {
+  Button,
+  LoadError,
+  LoadingRows,
+  Notice,
+  field,
+  secondaryButton,
+  tabs,
+} from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
 import { isNotFound } from '../../lib/api/client';
 import { routesQuery } from '../../lib/api/queries';
@@ -121,8 +129,15 @@ export function RoutesPage(): ReactNode {
         </select>
       </div>
       {isNotFound(pages.error) ? (
-        <Notice title={`${city} 여행 코스는 아직 없어요`}>
-          장소를 직접 골라 일정에 담아 보세요.
+        <Notice
+          title={`${city} 여행 코스는 아직 없어요`}
+          actions={
+            <Link className={secondaryButton} to="/cities" search={{ ...search, page: 'routes' }}>
+              다른 도시 고르기
+            </Link>
+          }
+        >
+          다른 도시의 여행 코스를 둘러보세요.
         </Notice>
       ) : pages.isError && !data ? (
         <LoadError what="코스를" onRetry={() => void pages.refetch()} />

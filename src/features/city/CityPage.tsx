@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useEffect, useMemo } from 'react';
 import { NO_PLACES, useMapList } from '../../components/area';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { PanelContext, usePanelPage } from '../../components/panel';
-import { Notice, hidden, sourceLink, tabs } from '../../components/ui';
+import { hidden, tabs } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
 import type { Bounds } from '../../lib/area';
 import { isElsewhere } from '../../lib/area';
@@ -14,8 +14,10 @@ import { citiesQuery, searchQuery } from '../../lib/api/queries';
 import type { ListSearch } from '../../lib/search';
 import { writtenLine } from '../../lib/search';
 import { VIEW_LABEL } from '../../lib/words';
+import { CityPicker } from './CitiesPage';
 import { FoundList } from './FoundList';
 import { PickedList } from './PickedList';
+import { isOfFew } from './few';
 import { PlaceSearch } from './PlaceSearch';
 import { SeasonPicker } from './SeasonPicker';
 import { ThemePicker } from './ThemePicker';
@@ -25,14 +27,23 @@ import { summary } from './summary';
 /** The area that the page has started at the top with. It outlives the page: one comes back to it. */
 let startedAt: Bounds | null = null;
 
-/** The places of the part of the map that can be seen. */
 export function CityPage(): ReactNode {
+  const city = useCity();
+  const { isUnknown } = useMapList();
+  // Without the list of the cities nobody knows: a search may still find something.
+  const { q } = useSearch({ from: '__root__' });
+  const { isSuccess } = useQuery(citiesQuery);
+  return isUnknown && (isSuccess || !q) ? <CityPicker missing={city} /> : <PlacesPage />;
+}
+
+/** The places of the part of the map that can be seen. */
+function PlacesPage(): ReactNode {
   const city = useCity();
   const search = useSearch({ from: '__root__' });
   const { theme: themes = [], view = 'top', season, q = '' } = search;
   const navigate = useNavigate();
   const panel = use(PanelContext);
-  const { listed, frame, view: mapView, where, seasonal, isUnknown } = useMapList();
+  const { listed, frame, view: mapView, where, seasonal } = useMapList();
 
   const cities = useQuery(citiesQuery);
   // Between cities a name can be anywhere.
@@ -60,7 +71,7 @@ export function CityPage(): ReactNode {
 
   const line = q
     ? found.data && `'${q}' 검색 결과 ${found.data.length}곳`
-    : listed && summary(listed);
+    : listed && summary(listed, isOfFew(listed, where, cities.data));
   usePanelPage('places', { title: line || '장소', restores: true });
 
   // After a small move the list changes little, and stays where it was scrolled to.
@@ -73,20 +84,6 @@ export function CityPage(): ReactNode {
 
   const show = (next: ListSearch, replace = false) =>
     void navigate({ to: '/city/$city', params: { city }, search: next, replace });
-
-  if (isUnknown && !q) {
-    return (
-      <Notice
-        alert
-        title={`${city} 후기는 아직 없어요`}
-        actions={
-          <Link className={sourceLink} to="/cities">
-            다른 도시 고르기
-          </Link>
-        }
-      />
-    );
-  }
 
   const openViews =
     cities.data
@@ -115,7 +112,7 @@ export function CityPage(): ReactNode {
           }}
         />
       </div>
-      {openViews.length > 0 && (
+      {openViews.length > 1 && (
         <div className={tabs} role="group" aria-label="추천 기준">
           {openViews.map((status) => (
             <button

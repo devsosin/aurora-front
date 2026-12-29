@@ -10,6 +10,11 @@ export interface ViewStatus {
   authorCount: number;
   /** Places of the view without a theme */
   placeCount: number;
+  /**
+   * Only there when true, in `top`: the city is known for a few places. Missing on servers from
+   * before the cities with few places
+   */
+  fewPlaces?: boolean;
 }
 
 export interface City {

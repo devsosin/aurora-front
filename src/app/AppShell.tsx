@@ -108,8 +108,10 @@ export function AppShell(): ReactNode {
     label,
   });
   const { where, view } = list;
+  /** The page asks for another city instead: there is nothing to follow, and no page of this one. */
+  const isMissing = list.isUnknown && page === undefined && cities.isSuccess;
   // While a name is searched, the map shows what was found.
-  const follows = hasPlaces && !search.q;
+  const follows = hasPlaces && !search.q && !isMissing;
   const onRest = (next: View) => {
     measure();
     void navigate({
@@ -187,7 +189,7 @@ export function AppShell(): ReactNode {
             <span>{APP_NAME}</span>
             <span className={styles.tagline}>- {TAGLINE}</span>
           </Link>
-          {city && (
+          {city && !isMissing && (
             <CityButton
               city={city}
               name={hasPlaces && openCity ? name : city}
@@ -196,7 +198,7 @@ export function AppShell(): ReactNode {
               pageOfCity={pageOfCity}
             />
           )}
-          {city && page !== 'cities' && (
+          {city && page !== 'cities' && !isMissing && (
             <nav className={styles.nav} aria-label="메뉴">
               <Link
                 to="/city/$city"
@@ -277,6 +279,7 @@ export function AppShell(): ReactNode {
                       day={day}
                       hovered={hovered}
                       city={city}
+                      start={here}
                       dark={dark}
                       way={way}
                       height={height}
@@ -299,7 +302,7 @@ export function AppShell(): ReactNode {
                 )}
               </Suspense>
             </CatchBoundary>
-            {openCity && page !== 'my-route' && page !== 'shared' && (
+            {openCity && !isMissing && page !== 'my-route' && page !== 'shared' && (
               <aside ref={attachCard} className={styles.card} aria-label="내 일정">
                 <RouteCard city={openCity} search={search} onRoutes={page === 'routes'} />
               </aside>

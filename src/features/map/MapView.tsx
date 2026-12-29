@@ -44,6 +44,8 @@ const MOVE_MS = 600;
 const OFFSET = { photo: -24, number: -12, name: -14, dot: -7 };
 /** Closer by so much, cities that cover each other are apart. */
 const CLOSER = 2;
+/** Most of the world, rather than a city that nobody asked for */
+const NOWHERE = { center: [100, 25] as [number, number], zoom: 1.5 };
 const DOT: PinLook = { kind: 'dot', shift: 0 };
 /** On a phone, above the pins of a list: a sign has its place there. */
 const SIGN_ROOM = 80;
@@ -75,6 +77,8 @@ interface MapViewProps {
   hovered: number | null;
   /** The one that is open, or was when one began to choose another */
   city: string | undefined;
+  /** Where the map begins when there is nothing to show yet */
+  start: City | undefined;
   dark: boolean;
   /** null where the page is not about an area as a whole */
   way: Way | null;
@@ -101,8 +105,7 @@ function createMap(
   const map = new MapLibreMap({
     container,
     style: mapStyle(dark, lines),
-    center: first ? [first.lng, first.lat] : [121.56, 25.06],
-    zoom: 10,
+    ...(first ? { center: [first.lng, first.lat], zoom: 10 } : NOWHERE),
     maxZoom: 18,
     attributionControl: false,
     dragRotate: false,
@@ -138,6 +141,7 @@ export default function MapView({
   day,
   hovered,
   city,
+  start,
   dark,
   way,
   height,
@@ -173,14 +177,14 @@ export default function MapView({
     return [...new Map(all.map((place) => [place.id, place])).values()];
   }, [places, lead, selectedId, lines]);
 
-  const start = useEffectEvent((element: HTMLElement) => {
-    const created = createMap(element, dark, lines, view ?? (preview ?? places)[0]);
+  const begin = useEffectEvent((element: HTMLElement) => {
+    const created = createMap(element, dark, lines, view ?? (preview ?? places)[0] ?? start);
     setMap(created);
     return created;
   });
   useEffect(() => {
     if (!container.current) return;
-    const created = start(container.current);
+    const created = begin(container.current);
     // Not `load`: the map also reports that when no tile could be reached.
     created.on('sourcedata', (event) => {
       if (event.sourceId === TILE_SOURCE && event.tile) setStatus('ready');

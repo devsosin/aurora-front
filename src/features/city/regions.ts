@@ -1,6 +1,8 @@
 import type { City } from '../../lib/api/types';
 
 const EUROPE = '유럽';
+const AMERICA = '미주';
+const OCEANIA = '오세아니아';
 const OTHER = '그 밖';
 const REGIONS: Record<string, string[]> = {
   일본: ['일본'],
@@ -28,12 +30,24 @@ const REGIONS: Record<string, string[]> = {
     '포르투갈',
     '헝가리',
     '네덜란드',
+    '그리스',
+    '벨기에',
+    '스웨덴',
+    '노르웨이',
+    '슬로베니아',
   ],
+  [AMERICA]: ['미국'],
+  [OCEANIA]: ['호주'],
 };
+/** Far from the rest of their country */
+const REGION_OF_CITY: Record<string, string | undefined> = { 괌: OCEANIA };
+/** Not on the map of all cities, where each would be too small: they wait for their region. */
+const FAR = [EUROPE, AMERICA, OCEANIA];
 
 export const ALL = '전체';
 
 export const regionOf = (city: City) =>
+  REGION_OF_CITY[city.city] ??
   Object.entries(REGIONS).find(([, countries]) => countries.includes(city.country ?? ''))?.[0] ??
   OTHER;
 
@@ -41,9 +55,33 @@ export const regionOf = (city: City) =>
 export const regionsOf = (cities: City[]) =>
   [...Object.keys(REGIONS), OTHER].filter((name) => cities.some((city) => regionOf(city) === name));
 
-/** What the map shows of a region. All cities at once would make each too small: Europe waits. */
+export interface Country {
+  name: string;
+  cities: City[];
+}
+
+/**
+ * The cities by country, in the order in which the countries come up. Those with one city come in
+ * twos: they share a row.
+ */
+export function countriesOf(cities: City[]): Country[] {
+  const names = [...new Set(cities.map((city) => city.country ?? ''))];
+  const all = names.map((name) => ({
+    name,
+    cities: cities.filter((city) => (city.country ?? '') === name),
+  }));
+  const isSingle = ({ cities }: Country) => cities.length === 1;
+  const singles = all.filter(isSingle);
+  return all.flatMap((country) => {
+    if (!isSingle(country)) return [country];
+    const at = singles.indexOf(country);
+    return at % 2 === 0 ? singles.slice(at, at + 2) : [];
+  });
+}
+
+/** What the map shows of a region */
 export function inView(cities: City[], region: string) {
   if (region !== ALL) return cities.filter((city) => regionOf(city) === region);
-  const near = cities.filter((city) => regionOf(city) !== EUROPE);
+  const near = cities.filter((city) => !FAR.includes(regionOf(city)));
   return near.length > 0 ? near : cities;
 }
