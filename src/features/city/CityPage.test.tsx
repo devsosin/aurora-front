@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { mockApi } from '../../test/api';
 import { city, kept, picked, picks, pin } from '../../test/fixtures';
@@ -201,4 +201,43 @@ it.each([
   });
   renderApp(`/city/가상시?q=탑${chosen}`);
   expect(await screen.findByText(text)).toBeVisible();
+});
+
+const few = (places: number) => {
+  const { views, ...rest } = city('가상시', '스페인', ['top']);
+  const [top, ...others] = views;
+  return {
+    ...rest,
+    views: [{ ...top, placeCount: places, fewPlaces: true }, ...others],
+  };
+};
+
+it.each([1, 4, 8])('is a finished page for a city with places: %i', async (count) => {
+  mockApi({
+    '/cities': () => [few(count), { ...CITIES[1], lat: 1, lng: 1.5 }],
+    '/picks': () => picks(Array.from({ length: count }, (_, i) => picked(i + 1, `탑 ${i + 1}`))),
+  });
+  renderApp('/city/가상시');
+  expect(await screen.findByText('아직 후기가 적어서 소개할 곳이 많지 않아요.')).toBeVisible();
+  expect(screen.getByText(`이 지역 추천 장소 ${count}곳`)).toBeVisible();
+  expect(screen.getAllByText(/^탑 \d$/)).toHaveLength(count);
+  // One view is no choice.
+  expect(screen.queryByRole('group', { name: '추천 기준' })).not.toBeInTheDocument();
+  const nearest = within(screen.getByRole('navigation', { name: '가까운 도시' }));
+  expect(nearest.getAllByRole('link').map((link) => link.textContent)).toEqual([
+    expect.stringMatching(/^다른시 \d+km$/),
+  ]);
+});
+
+it('does not speak of few places where the map has many, or without the field', async () => {
+  const many = () => picks([picked(1, '탑')], { total: 36 });
+  mockApi({ '/cities': () => [few(8)], '/picks': many });
+  renderApp('/city/가상시');
+  expect(await screen.findByText('이 지역에서 많이 찾는 36곳')).toBeVisible();
+  expect(screen.queryByText(/많지 않아요/)).not.toBeInTheDocument();
+  cleanup();
+  mockApi({ '/cities': () => CITIES, '/picks': () => picks([picked(1, '탑')]) });
+  renderApp('/city/가상시');
+  expect(await screen.findByText('이 지역에서 많이 찾는 1곳')).toBeVisible();
+  expect(screen.queryByText(/많지 않아요/)).not.toBeInTheDocument();
 });

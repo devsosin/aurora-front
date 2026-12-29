@@ -16,6 +16,7 @@ import { seasonKey, seasonNote } from '../../lib/seasons';
 import { themeLabel } from '../../lib/themes';
 import { VIEW_LABEL, placeMeta } from '../../lib/words';
 import styles from './city.module.css';
+import { isOfFew } from './few';
 
 interface PickedListProps {
   /** In the address */
@@ -28,16 +29,20 @@ interface PickedListProps {
 const FEW = 5;
 /** Nothing here: so many cities are offered, and the map can go so much farther away. */
 const OFFERED = 3;
+/** A city with few places names others that are not farther than this, in kilometres. */
+const NEAR_KM = 300;
 const FARTHER = 2;
 const MIN_ZOOM = 4;
 
 /** The places of the visible map, page by page. The last ones stay until the next are there. */
 export function PickedList({ city, search, onChange }: PickedListProps) {
   const { listed, isFailed, retry, more, view, where } = useMapList();
+  const { data: cities } = useQuery(citiesQuery);
   if (!listed) return isFailed ? <LoadError what="장소를" onRetry={retry} /> : <LoadingRows />;
 
   const { choice, places, total, hasMore, isInstead } = listed;
   const { themes, season } = choice;
+  const isFew = isOfFew(listed, where, cities);
   const top = { ...search, view: undefined };
   const isOneArea = places.every((place) => (place.city ?? place.region) === where?.name);
   const reasonOf = (place: MapPickedPlace) =>
@@ -58,6 +63,9 @@ export function PickedList({ city, search, onChange }: PickedListProps) {
           이 지역의 &apos;{VIEW_LABEL[choice.view]}&apos; 추천은 아직 없어요. 대신 많이 찾는 곳을
           보여 드려요.
         </p>
+      )}
+      {isFew && !season && themes.length === 0 && (
+        <p className={styles.note}>아직 후기가 적어서 소개할 곳이 많지 않아요.</p>
       )}
       {season && places.length > 0 && <p className={styles.note}>{seasonNote(season)}</p>}
       {places.length === 0 ? (
@@ -104,6 +112,7 @@ export function PickedList({ city, search, onChange }: PickedListProps) {
           </div>
         )
       )}
+      {isFew && <NearCities view={view} search={search} except={where?.city} within={NEAR_KM} />}
       {places.length > 0 && (
         <p className={styles.foot}>지도를 옮기면 그 지역의 장소를 보여 드려요.</p>
       )}
@@ -119,13 +128,6 @@ interface NothingProps extends Pick<PickedListProps, 'search' | 'onChange'> {
 /** The ways on: without what was chosen, farther away, or to the nearest cities */
 function Nothing({ listed, view, search, onChange }: NothingProps) {
   const { themes, season } = listed.choice;
-  const { data: cities = [] } = useQuery(citiesQuery);
-  const nearest = view
-    ? cities
-        .map((city) => ({ city, km: distanceKm(view, city) }))
-        .sort((a, b) => a.km - b.km)
-        .slice(0, OFFERED)
-    : [];
   return (
     <>
       <Notice
@@ -163,16 +165,39 @@ function Nothing({ listed, view, search, onChange }: NothingProps) {
           </>
         }
       />
-      {nearest.length > 0 && (
-        <nav className={styles.nearest} aria-labelledby="nearest">
-          <h2 id="nearest">가까운 도시</h2>
-          {nearest.map(({ city, km }) => (
-            <Link key={city.city} className={secondaryButton} {...cityLink(city, search)}>
-              {city.city} {Math.round(km)}km
-            </Link>
-          ))}
-        </nav>
-      )}
+      <NearCities view={view} search={search} />
     </>
+  );
+}
+
+interface NearCitiesProps {
+  /** Looked at from its middle */
+  view: View | null;
+  search: ListSearch;
+  /** The city one is in */
+  except?: string | null;
+  /** Kilometres */
+  within?: number;
+}
+
+function NearCities({ view, search, except, within = Infinity }: NearCitiesProps) {
+  const { data: cities = [] } = useQuery(citiesQuery);
+  const nearest = view
+    ? cities
+        .map((city) => ({ city, km: distanceKm(view, city) }))
+        .filter(({ city, km }) => city.city !== except && km <= within)
+        .sort((a, b) => a.km - b.km)
+        .slice(0, OFFERED)
+    : [];
+  if (nearest.length === 0) return null;
+  return (
+    <nav className={styles.nearest} aria-labelledby="nearest">
+      <h2 id="nearest">가까운 도시</h2>
+      {nearest.map(({ city, km }) => (
+        <Link key={city.city} className={secondaryButton} {...cityLink(city, search)}>
+          {city.city} {Math.round(km)}km
+        </Link>
+      ))}
+    </nav>
   );
 }

@@ -148,25 +148,35 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.region h2 {
-  padding: 20px 24px 4px;
+.missing {
+  color: var(--ink2);
+}
+/* Two next to each other: many cities on one screen, and photos still large enough to tell apart */
+.cities ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px 12px 0;
+}
+.cities h2 {
+  padding: 18px 24px 0;
   font-size: 15px;
 }
-.region a {
+.cities a {
   display: grid;
-  grid-template-columns: 56px 1fr 18px;
-  gap: 16px;
+  grid-template-columns: 48px 1fr auto;
+  gap: 10px;
   align-items: center;
-  min-height: 68px;
-  padding: 6px 24px;
+  min-height: 60px;
+  padding: 6px 4px 6px 12px;
+  border-radius: 10px;
 }
-.region .on {
+.cities .on {
   background: var(--up);
 }
-.region img,
+.cities img,
 .noPhoto {
-  width: 56px;
-  height: 56px;
+  width: 48px;
+  height: 48px;
   border-radius: 10px;
   background: var(--up);
 }
@@ -175,22 +185,59 @@
   place-items: center;
   color: var(--ink3);
 }
-.region b {
-  display: block;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
+.on .noPhoto {
+  background: var(--bg);
 }
-.region small {
+.cities b {
+  display: block;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.cities small {
+  display: block;
   color: var(--ink3);
   font-size: 13px;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
-.region a > svg {
+.cities a > svg {
   color: var(--accent);
 }
-.region a:focus-visible {
+.cities a:focus-visible {
   outline-offset: -2px;
+}
+.rest {
+  min-height: 44px;
+  padding: 0 24px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.rest:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* Countries with one city share a row. */
+.countries {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.countries > * {
+  grid-column: 1 / -1;
+}
+.countries > .single {
+  grid-column: auto;
+}
+.single ul {
+  grid-template-columns: 1fr;
+}
+.single:nth-child(even of .single) h2 {
+  padding-left: 12px;
+}
+.single:nth-child(even of .single) ul {
+  padding-left: 0;
+}
+.single:nth-child(odd of .single) ul {
+  padding-right: 0;
 }
 @media (max-width: 899px) {
   .themeList button,

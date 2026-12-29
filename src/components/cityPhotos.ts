@@ -1,7 +1,10 @@
 import type { Photo } from './photos';
 import { photoOf } from './photos';
 
-/** The place whose photo stands for its city. Its page has the credit. */
+/**
+ * The place whose photo stands for its city. Its page has the credit. One without a photo yet can be
+ * here too: the city shows it as soon as it is added.
+ */
 const PLACE_OF: Record<string, number | undefined> = {
   타이베이: 73,
   방콕: 158,
@@ -30,6 +33,42 @@ const PLACE_OF: Record<string, number | undefined> = {
   칭다오: 942,
   코펜하겐: 7287,
   홍콩: 138,
+  파타야: 3247,
+  인터라켄: 1189,
+  세비야: 8855,
+  쿠알라룸푸르: 5073,
+  마드리드: 13,
+  아테네: 6855,
+  암스테르담: 7162,
+  프랑크푸르트: 7578,
+  오키나와: 203,
+  그라나다: 11,
+  타이중: 2614,
+  루체른: 1318,
+  산토리니: 6859,
+  체르마트: 196,
+  브뤼셀: 7413,
+  끄라비: 3748,
+  마쓰야마: 216,
+  마카오: 269,
+  보라카이: 4665,
+  시드니: 605,
+  호이안: 602,
+  드레스덴: 7657,
+  스톡홀름: 7290,
+  포르투: 14,
+  기타큐슈: 1860,
+  사파: 4162,
+  하와이: 9553,
+  베른: 633,
+  피렌체: 90,
+  나라: 1691,
+  론다: 8864,
+  톨레도: 8887,
+  구마모토: 10536,
+  쾰른: 1322,
+  아유타야: 590,
+  오타루: 2150,
 };
 
 export function cityPhoto(city: string): Photo | undefined {
