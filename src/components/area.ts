@@ -17,7 +17,7 @@ export interface Listed {
 
 /** The list that follows the map. It stays while the next one loads, and when that fails. */
 export interface MapList {
-  /** Where the map is to be, null until that is known. `frame` changes with it */
+  /** Where the map is to be, null until that is known. `frame` changes with it, and is empty until then */
   view: View | null;
   frame: string;
   listed: Listed | null;

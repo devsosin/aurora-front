@@ -270,6 +270,13 @@ export default function MapView({
     };
   }, [map, measure, hovered, selectedId]);
 
+  // A movement that began where the list did not follow must not end as a move of the list: a fling
+  // on the map of all cities would take the chosen city's address with it.
+  const follows = onRest !== null;
+  useEffect(() => {
+    if (follows) map?.stop();
+  }, [map, follows]);
+
   // Moves to where a new list is, to an opened place, and back to where the list was.
   const camera = useRef<{
     /** Of the stage: where the map is, apart from an open place */
@@ -302,7 +309,8 @@ export default function MapView({
     // Its page is open, but where it is has not come yet.
     if (selectedId !== null) return;
     last.selected = null;
-    if (last.left === frame) return;
+    // Where the next list is has not come yet: what is shown now belongs to the last one.
+    if (!frame || last.left === frame) return;
     last.left = null;
     if (last.frame !== frame) {
       camera.current = { ...last, frame, back: null };
@@ -351,7 +359,6 @@ export default function MapView({
   }, [map, panel, day]);
 
   // The list follows when somebody moves the map and leaves it there, not when the app moves it.
-  const follows = onRest !== null;
   const sent = useRef<number[]>([]);
   const report = useEffectEvent(() => {
     if (!map || !onRest) return;
