@@ -1,13 +1,14 @@
 import { Link } from '@tanstack/react-router';
-import type { Checked, PlacePin, SeasonLabel } from '../lib/api/types';
+import type { Checked, DayTrip, PlacePin, SeasonLabel } from '../lib/api/types';
 import { statusLine } from '../lib/facts';
 import type { ListSearch } from '../lib/search';
 import { seasonLine } from '../lib/seasons';
-import { line } from '../lib/words';
+import { dayTripBy, line } from '../lib/words';
 import { Icon, categoryIcon } from './Icon';
 import { useHoveredPlace } from './mapStage';
 import { photoOf } from './photos';
 import { AddIconButton } from './routeButtons';
+import { hidden } from './ui';
 import styles from './PlaceRow.module.css';
 
 interface PlaceRowProps {
@@ -19,6 +20,8 @@ interface PlaceRowProps {
   search: ListSearch;
   reason?: string;
   seasons?: SeasonLabel[];
+  /** In a list of the city it is a trip from */
+  dayTrip?: DayTrip;
   meta: string;
   /** In a route that is only looked at: the place cannot be added from here */
   order?: number;
@@ -34,6 +37,7 @@ export function PlaceRow({
   search,
   reason,
   seasons = [],
+  dayTrip,
   meta,
   order,
   note,
@@ -79,6 +83,7 @@ export function PlaceRow({
         {order && <span className={styles.order}>{order}</span>}
         <span>
           <span className={styles.name}>{place.name}</span>
+          {dayTrip && <CardDayTrip dayTrip={dayTrip} />}
           {status && <span className={styles.status}>{statusLine(status)}</span>}
           {reason && <span className={styles.reason}>{line(reason)}</span>}
           {seasons.length > 0 && <span className={styles.season}>{seasonLine(seasons)}</span>}
@@ -88,5 +93,19 @@ export function PlaceRow({
       </Link>
       {!order && <AddIconButton city={home} place={place} isClosed={isClosed} />}
     </li>
+  );
+}
+
+/**
+ * Short on every card: whoever sees it has the map, whoever hears it still gets that the distance
+ * is a straight one.
+ */
+function CardDayTrip({ dayTrip }: { dayTrip: DayTrip }) {
+  const by = dayTripBy(dayTrip);
+  return (
+    <span className={styles.trip}>
+      당일치기 · 도심에서 <span className={hidden}>직선거리</span> {dayTrip.distanceKm}km
+      {by && <span className={styles.by}>{by}</span>}
+    </span>
   );
 }

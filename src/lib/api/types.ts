@@ -102,12 +102,27 @@ export interface SeasonLabel {
   authorCount: number;
 }
 
+export interface DayTrip {
+  /** Straight, from the middle of the city */
+  distanceKm: number;
+  /**
+   * How travellers usually get there, the most usual first: 'tour', 'car', 'train', 'bus'. Others
+   * may come and say nothing. Missing when it is not known
+   */
+  by?: string[];
+}
+
 export interface PickedPlace extends PlacePin, Described, Checked {
   authorCount: number;
   reason: Reason | null;
   companions: CompanionStat[];
   /** Missing on servers from before the labels */
   seasons?: SeasonLabel[];
+  /**
+   * A sight outside of the city that its travellers go to for a day. Missing for all others, and on
+   * servers from before the day trips
+   */
+  dayTrip?: DayTrip;
 }
 
 /** All places of the city with one label, also those that are not on the chosen list */

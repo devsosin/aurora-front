@@ -41,6 +41,18 @@
   font-size: 16px;
   line-height: 1.4;
 }
+.trip {
+  display: block;
+  color: var(--ink2);
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 600;
+  margin-top: 2px;
+}
+.by {
+  display: block;
+  font-weight: 400;
+}
 .status {
   display: block;
   color: var(--warn-ink);

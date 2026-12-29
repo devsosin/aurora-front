@@ -105,3 +105,10 @@ it('knows what a pin covers: its photo, the number over the corner, and its name
   );
   expect(name).toEqual({ left: 54, right: 146, top: 100, bottom: 158 });
 });
+
+it('starts with the places of the city, however many day trips there are', () => {
+  const [near, far] = [placesAt(0, 1), placesAt(18, 19, 20)];
+  const trips = far.map((place) => ({ ...place, dayTrip: { distanceKm: 45 } }));
+  expect(inFirstView([...trips, ...near], false)).toEqual(near);
+  expect(inFirstView(trips, false)).toHaveLength(3);
+});

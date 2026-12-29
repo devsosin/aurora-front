@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { PlaceRow } from '../../components/PlaceRow';
 import { LoadError, LoadingRows, Notice } from '../../components/ui';
 import { citiesQuery, searchQuery } from '../../lib/api/queries';
+import type { DayTrip } from '../../lib/api/types';
 import type { ListSearch } from '../../lib/search';
 import { cityAt } from '../../lib/trip/cities';
 import { categoryLabel } from '../../lib/words';
@@ -16,9 +17,11 @@ interface FoundListProps {
   search: ListSearch;
   /** Reasons of the places that a list has already shown: a search result has none */
   reasons: ReadonlyMap<number, string>;
+  /** The day trips among them */
+  dayTrips: ReadonlyMap<number, DayTrip>;
 }
 
-export function FoundList({ city, fallback, name, search, reasons }: FoundListProps) {
+export function FoundList({ city, fallback, name, search, reasons, dayTrips }: FoundListProps) {
   const found = useQuery(searchQuery(city, name));
   const { data: cities = [] } = useQuery(citiesQuery);
   if (found.isError) return <LoadError what="검색 결과를" onRetry={() => void found.refetch()} />;
@@ -36,6 +39,7 @@ export function FoundList({ city, fallback, name, search, reasons }: FoundListPr
           search={search}
           reason={reasons.get(place.id)}
           seasons={place.seasons}
+          dayTrip={dayTrips.get(place.id)}
           meta={[
             categoryLabel(place.category),
             place.matchedAlias && `다른 이름 ${place.matchedAlias}`,

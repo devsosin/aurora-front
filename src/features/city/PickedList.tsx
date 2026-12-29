@@ -12,6 +12,7 @@ import type { MapPickedPlace } from '../../lib/api/types';
 import { distanceKm } from '../../lib/geo';
 import type { ListSearch } from '../../lib/search';
 import { writtenLine } from '../../lib/search';
+import { cityAt } from '../../lib/trip/cities';
 import { seasonKey, seasonNote } from '../../lib/seasons';
 import { themeLabel } from '../../lib/themes';
 import { VIEW_LABEL, placeMeta } from '../../lib/words';
@@ -77,10 +78,15 @@ export function PickedList({ city, search, onChange }: PickedListProps) {
               key={place.id}
               place={place}
               city={place.city ?? city}
-              home={place.city ?? place.region ?? city}
+              home={
+                place.dayTrip
+                  ? cityAt(place, cities ?? [], place.city ?? city)
+                  : (place.city ?? place.region ?? city)
+              }
               search={search}
               reason={reasonOf(place)}
               seasons={place.seasons}
+              dayTrip={place.dayTrip}
               meta={placeMeta(
                 place.category,
                 place.authorCount,

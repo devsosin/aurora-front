@@ -23,14 +23,6 @@ export const citiesQuery = queryOptions({
   queryFn: ({ signal }) => get<City[]>('/v1/cities', {}, signal),
 });
 
-/** The best places of a city: where its map starts, and which seasons it is known for */
-export const cityPicksQuery = (city: string) =>
-  queryOptions({
-    queryKey: ['picks', city],
-    queryFn: ({ signal }) =>
-      get<PicksPage>(`/v1/cities/${encodeURIComponent(city)}/picks`, { view: 'top' }, signal),
-  });
-
 /** What the places of the map are chosen by */
 export interface Choice {
   view: View;
@@ -38,6 +30,25 @@ export interface Choice {
   /** A label such as "봄 벚꽃". The API only knows the season: the rest is up to whoever asks */
   season?: string;
 }
+
+/**
+ * The best places of a city: where its map starts, which seasons it is known for, and its day trips.
+ * Page 0 is the chosen list, the others have the rest.
+ */
+export const cityPicksQuery = (
+  city: string,
+  { view, themes }: Pick<Choice, 'view' | 'themes'> = { view: 'top', themes: [] },
+  page = 0,
+) =>
+  queryOptions({
+    queryKey: ['picks', city, view, themes, page],
+    queryFn: ({ signal }) =>
+      get<PicksPage>(
+        `/v1/cities/${encodeURIComponent(city)}/picks`,
+        { view, themes: themeNames(themes), page: page || undefined },
+        signal,
+      ),
+  });
 
 /**
  * The best places of a part of the map, page by page. `bounds` are rounded (`roundedBounds`). It

@@ -61,6 +61,10 @@ function PlacesPage(): ReactNode {
       ),
     [places, search],
   );
+  const dayTrips = useMemo(
+    () => new Map(places.flatMap(({ id, dayTrip }) => (dayTrip ? [[id, dayTrip] as const] : []))),
+    [places],
+  );
   useShowOnMap({
     places: q ? (found.data ?? NO_PLACES) : places,
     frame: q ? `search|${q}` : frame,
@@ -138,7 +142,14 @@ function PlacesPage(): ReactNode {
         />
       )}
       {q ? (
-        <FoundList city={searched} fallback={city} name={q} search={search} reasons={reasons} />
+        <FoundList
+          city={searched}
+          fallback={city}
+          name={q}
+          search={search}
+          reasons={reasons}
+          dayTrips={dayTrips}
+        />
       ) : (
         <PickedList city={city} search={search} onChange={show} />
       )}
