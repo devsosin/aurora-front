@@ -49,6 +49,20 @@ export const placeMeta = (category: string, authorCount: number, where?: string 
 export const dayTripLabel = ({ distanceKm }: DayTrip, city = '') =>
   `당일치기 · ${city && `${city} `}도심에서 직선거리 ${distanceKm}km`;
 
+/** All end in a vowel: '나' and '로' go with each of them. */
+const BY = new Map([
+  ['tour', '투어'],
+  ['car', '렌터카'],
+  ['train', '기차'],
+  ['bus', '버스'],
+]);
+
+/** "투어나 렌터카로 많이 가요", or null when no way is known */
+export function dayTripBy({ by }: DayTrip) {
+  const ways = (by ?? []).flatMap((way) => BY.get(way) ?? []).slice(0, 2);
+  return ways.length > 0 ? `${ways.join('나 ')}로 많이 가요` : null;
+}
+
 /** Lines come with or without a full stop: show all without. */
 export const line = (text: string) => text.trim().replace(/\.$/, '');
 

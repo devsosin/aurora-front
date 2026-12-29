@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 import type MapView from '../features/map/MapView';
 import { mockApi } from '../test/api';
-import { city, kept, picked, picks, place } from '../test/fixtures';
+import { city, keepOld, kept, picked, picks, pin, place } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 
 type MapProps = ComponentProps<typeof MapView>;
@@ -169,4 +169,46 @@ it('shows the list of the map when the city does not answer', async () => {
   renderApp('/city/가상시?at=1,1,12');
   expect(await screen.findByText('둘째 탑')).toBeVisible();
   expect(screen.queryByText(/^당일치기/)).not.toBeInTheDocument();
+});
+
+it('says how travellers get there, on the card and on the page of the place', async () => {
+  const temple = { ...TEMPLE, dayTrip: { distanceKm: 44, by: ['boat', 'tour', 'car'] } };
+  mockApi({ ...API, '/picks': () => picks([...TOWERS, temple]) });
+  const { user } = renderApp('/city/가상시');
+  const card = await row();
+  expect(card.getByText('투어나 렌터카로 많이 가요')).toBeVisible();
+  // Whoever hears it gets that the distance is a straight one.
+  expect(card.getByRole('link')).toHaveAccessibleName(
+    /당일치기 · 도심에서 직선거리 44km\s*투어나 렌터카로 많이 가요/,
+  );
+  await user.click(card.getByRole('link'));
+  const line = await screen.findByText('당일치기 · 가상시 도심에서 직선거리 44km');
+  expect(within(line).getByText('투어나 렌터카로 많이 가요')).toBeVisible();
+});
+
+it('says nothing about the way when it knows none of them', async () => {
+  const temple = { ...TEMPLE, dayTrip: { distanceKm: 44, by: ['boat'] } };
+  mockApi({ ...API, '/picks': () => picks([...TOWERS, temple]) });
+  renderApp('/city/가상시');
+  expect((await row()).getByText(LABEL)).toBeVisible();
+  expect(screen.queryByText(/많이 가요/)).not.toBeInTheDocument();
+});
+
+it.each([
+  ['지금 일정에 담기', [[[1, 9]]]],
+  ['새 일정에 담기', [[[1]], [[9]]]],
+])('asks before a day trip far from all of the trip: %s', async (answer, trips) => {
+  // 278 km to the north, as 몽생미셸 is that far from 파리
+  const far = { ...TEMPLE, lat: 3.5, dayTrip: { distanceKm: 278, by: ['tour'] } };
+  mockApi({ ...API, '/picks': () => picks([...TOWERS, far]) });
+  keepOld({ 가상시: { days: [[pin(1, '첫 탑')]] } });
+  const { user } = renderApp('/city/가상시');
+  await user.click((await row()).getByRole('button', { name: '먼 절 일정에 담기' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText('지금 일정(가상시)에서 먼 곳이에요.')).toBeVisible();
+  expect(kept().trips.flatMap(({ days }) => days.flat())).not.toContainEqual(
+    expect.objectContaining({ id: 9 }),
+  );
+  await user.click(dialog.getByRole('button', { name: answer }));
+  expect(kept().trips.map(({ days }) => days.map((day) => day.map(({ id }) => id)))).toEqual(trips);
 });

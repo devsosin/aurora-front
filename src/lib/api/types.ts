@@ -105,6 +105,11 @@ export interface SeasonLabel {
 export interface DayTrip {
   /** Straight, from the middle of the city */
   distanceKm: number;
+  /**
+   * How travellers usually get there, the most usual first: 'tour', 'car', 'train', 'bus'. Others
+   * may come and say nothing. Missing when it is not known
+   */
+  by?: string[];
 }
 
 export interface PickedPlace extends PlacePin, Described, Checked {

@@ -49,6 +49,10 @@
   font-weight: 600;
   margin-top: 2px;
 }
+.by {
+  display: block;
+  font-weight: 400;
+}
 .status {
   display: block;
   color: var(--warn-ink);

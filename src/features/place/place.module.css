@@ -28,6 +28,10 @@
   font-weight: 600;
   margin-top: 2px;
 }
+.by {
+  display: block;
+  font-weight: 400;
+}
 .lead {
   font-size: 18px;
   line-height: 1.55;

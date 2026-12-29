@@ -3,11 +3,12 @@ import type { Checked, DayTrip, PlacePin, SeasonLabel } from '../lib/api/types';
 import { statusLine } from '../lib/facts';
 import type { ListSearch } from '../lib/search';
 import { seasonLine } from '../lib/seasons';
-import { dayTripLabel, line } from '../lib/words';
+import { dayTripBy, dayTripLabel, line } from '../lib/words';
 import { Icon, categoryIcon } from './Icon';
 import { useHoveredPlace } from './mapStage';
 import { photoOf } from './photos';
 import { AddIconButton } from './routeButtons';
+import { hidden } from './ui';
 import styles from './PlaceRow.module.css';
 
 interface PlaceRowProps {
@@ -82,7 +83,7 @@ export function PlaceRow({
         {order && <span className={styles.order}>{order}</span>}
         <span>
           <span className={styles.name}>{place.name}</span>
-          {dayTrip && <span className={styles.trip}>{dayTripLabel(dayTrip)}</span>}
+          {dayTrip && <CardDayTrip dayTrip={dayTrip} />}
           {status && <span className={styles.status}>{statusLine(status)}</span>}
           {reason && <span className={styles.reason}>{line(reason)}</span>}
           {seasons.length > 0 && <span className={styles.season}>{seasonLine(seasons)}</span>}
@@ -92,5 +93,20 @@ export function PlaceRow({
       </Link>
       {!order && <AddIconButton city={home} place={place} isClosed={isClosed} />}
     </li>
+  );
+}
+
+/**
+ * With the way there under it, the first line is shorter: whoever sees it has the map, whoever
+ * hears it still gets that the distance is a straight one.
+ */
+function CardDayTrip({ dayTrip }: { dayTrip: DayTrip }) {
+  const by = dayTripBy(dayTrip);
+  if (!by) return <span className={styles.trip}>{dayTripLabel(dayTrip)}</span>;
+  return (
+    <span className={styles.trip}>
+      당일치기 · 도심에서 <span className={hidden}>직선거리</span> {dayTrip.distanceKm}km
+      <span className={styles.by}>{by}</span>
+    </span>
   );
 }
