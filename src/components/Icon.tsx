@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 const SHAPES = {
   back: <path d="m15 18-6-6 6-6" />,
   down: <path d="m6 9 6 6 6-6" />,
+  up: <path d="m6 15 6-6 6 6" />,
   go: <path d="M5 12h14M13 6l6 6-6 6" />,
   plus: <path d="M12 5v14M5 12h14" />,
   check: <path d="M20 6 9 17l-5-5" />,
@@ -10,7 +11,7 @@ const SHAPES = {
   split: <path d="M4 12h16M12 8V3M9.5 5.5 12 3l2.5 2.5M12 16v5M9.5 18.5 12 21l2.5-2.5" />,
   join: <path d="M4 12h16M12 3v5.5M9.5 6 12 8.5 14.5 6M12 21v-5.5M9.5 18l2.5-2.5 2.5 2.5" />,
   share: <path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8" />,
-  bookmark: <path d="M6 3h12v18l-6-4.5L6 21Z" />,
+  more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />,
   search: (
     <>
       <circle cx="11" cy="11" r="7" />

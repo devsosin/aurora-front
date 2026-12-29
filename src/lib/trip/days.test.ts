@@ -5,8 +5,8 @@ import {
   dayKm,
   isFarFrom,
   joinNextDay,
-  movePlace,
   nextPosition,
+  putPlace,
   removePlace,
   splitDay,
   splitHint,
@@ -69,11 +69,20 @@ describe('a route', () => {
       [a, b],
       [c, d],
     ];
-    expect(ids(movePlace(days, id, to))).toEqual(expected);
+    const place = [a, b, c, d][id - 1] ?? a;
+    expect(ids(putPlace(days, place, to))).toEqual(expected);
   });
 
   it('loses the day whose only place moves on', () => {
-    expect(ids(movePlace([[a], [b]], 1, { day: 1, index: 0 }))).toEqual([[1, 2]]);
+    expect(ids(putPlace([[a], [b]], a, { day: 1, index: 0 }))).toEqual([[1, 2]]);
+  });
+
+  it('takes a new place, also on the day after the last', () => {
+    expect(ids(putPlace([[a, b]], c, { day: 0, index: 1 }))).toEqual([[1, 3, 2]]);
+    expect(ids(putPlace([[a, b]], c, { day: 1, index: 0 }))).toEqual([[1, 2], [3]]);
+    expect(ids(putPlace([], a, { day: 0, index: 0 }))).toEqual([[1]]);
+    // The only place of the last day is there already.
+    expect(ids(putPlace([[a], [b]], b, { day: 2, index: 0 }))).toEqual([[1], [2]]);
   });
 
   it('is gone through step by step, across its days', () => {
@@ -117,7 +126,7 @@ describe('a day through several cities', () => {
   });
 
   it('keeps the city of a place that moves to another day', () => {
-    const moved = movePlace([[osaka(1)], [kyoto(2), osaka(3)]], 2, { day: 0, index: 1 });
+    const moved = putPlace([[osaka(1)], [kyoto(2), osaka(3)]], kyoto(2), { day: 0, index: 1 });
     expect(moved.map((day) => day.map((place) => place.city))).toEqual([
       ['오사카', '교토'],
       ['오사카'],

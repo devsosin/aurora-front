@@ -1,32 +1,50 @@
-import { Dialog, dialogActions } from './Dialog';
+import { Fragment } from 'react';
+import styles from './ChoiceView.module.css';
+import { Dialog } from './Dialog';
+import { Icon } from './Icon';
 import { ask, useChoice } from './choice';
-import { Button } from './ui';
+import { colorVar, dayColor } from './dayColor';
 
-/** Shows the question that is asked. */
+/** Shows the question that is asked: next to its button, on a phone at the lower end. */
 export function ChoiceView() {
   const choice = useChoice();
   if (!choice) return null;
+  const close = () => {
+    ask(null);
+  };
   return (
-    <Dialog
-      title={choice.title}
-      onClose={() => {
-        ask(null);
-      }}
-    >
+    <Dialog title={choice.title} at={choice.at} onClose={close}>
       <p>{choice.text}</p>
-      <div className={dialogActions}>
-        {choice.options.map(({ label, run }) => (
-          <Button
-            key={label}
-            onClick={() => {
-              ask(null);
-              run();
-            }}
-          >
-            {label}
-          </Button>
+      <div className={styles.options}>
+        {choice.options.map(({ label, detail, icon, day, isChosen, isApart, run }) => (
+          <Fragment key={label}>
+            {isApart && <hr />}
+            <button
+              type="button"
+              aria-current={isChosen || undefined}
+              onClick={() => {
+                close();
+                run();
+              }}
+            >
+              {day === undefined ? (
+                <span className={styles.icon}>{icon && <Icon name={icon} />}</span>
+              ) : (
+                <span className={styles.day} style={colorVar(dayColor(day))} aria-hidden="true">
+                  {day + 1}
+                </span>
+              )}
+              <span>
+                {label} {detail && <small>{detail}</small>}
+              </span>
+              {isChosen && <Icon name="check" />}
+            </button>
+          </Fragment>
         ))}
       </div>
+      <button type="button" className={styles.close} aria-label="닫기" onClick={close}>
+        <Icon name="close" />
+      </button>
     </Dialog>
   );
 }

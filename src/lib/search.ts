@@ -19,7 +19,7 @@ export interface ListSearch {
   topic?: ThemeKey;
   duration?: string;
   /** Of the page where one chooses a city: what opens then. Without it, the places */
-  page?: 'routes' | 'saved';
+  page?: 'routes';
 }
 
 export function validateSearch(raw: Record<string, unknown>): ListSearch {
@@ -36,7 +36,7 @@ export function validateSearch(raw: Record<string, unknown>): ListSearch {
   const companion = isCompanion(raw.with) ? raw.with : undefined;
   const [topic] = parseThemes(typeof raw.topic === 'string' ? [raw.topic] : []);
   const duration = typeof raw.duration === 'string' ? raw.duration : '';
-  const page = raw.page === 'routes' || raw.page === 'saved' ? raw.page : undefined;
+  const page = raw.page === 'routes' ? raw.page : undefined;
   return {
     ...(theme.length && { theme }),
     ...(view && { view }),

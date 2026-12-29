@@ -9,7 +9,7 @@ export function ToastView() {
   const toast = useToast();
   const [held, setHeld] = useState(false);
   useEffect(() => {
-    if (!toast || held) return;
+    if (!toast || toast.stays || held) return;
     const timer = setTimeout(() => {
       hideToast();
     }, SHOWN_MS);
@@ -37,7 +37,7 @@ export function ToastView() {
       {toast && (
         <div className={styles.toast}>
           <span>{toast.text}</span>
-          {toast.undo && (
+          {(toast.undo ?? toast.stays) && (
             <button
               type="button"
               onClick={() => {
@@ -46,7 +46,7 @@ export function ToastView() {
                 hideToast();
               }}
             >
-              되돌리기
+              {toast.undo ? '되돌리기' : '확인'}
             </button>
           )}
         </div>

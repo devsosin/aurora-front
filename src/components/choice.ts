@@ -1,15 +1,27 @@
 import { useSyncExternalStore } from 'react';
+import type { IconName } from './Icon';
 
-interface Option {
+export interface Option {
   label: string;
+  /** Smaller, next to it */
+  detail?: string;
+  icon?: IconName;
+  /** Counted from 0: shows the number of the day in its colour */
+  day?: number;
+  /** What it is now */
+  isChosen?: boolean;
+  /** Below a line: not one of the others */
+  isApart?: boolean;
   run: () => void;
 }
 
-/** One short question with two answers. Closing it changes nothing. */
+/** What can be done next with one thing. Closing it changes nothing. */
 export interface Choice {
   title: string;
   text: string;
-  options: [Option, Option];
+  options: Option[];
+  /** The button that asked: the choice opens next to it */
+  at: Element;
 }
 
 let choice: Choice | null = null;

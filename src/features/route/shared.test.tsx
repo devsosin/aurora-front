@@ -49,7 +49,7 @@ it('shows the days, with a request only for places outside of the popular ones',
   expect(screen.getByText('<b>현금</b> https://x.example')).toBeVisible();
   expect(screen.queryByRole('button', { name: /담기|빼기|메모/ })).not.toBeInTheDocument();
   expect(requests.filter((path) => path.includes('/places/'))).toEqual(['/v1/places/3']);
-  expect(localStorage).toHaveLength(0);
+  expect(localStorage.getItem('aurora-trips-v2')).toBeNull();
 });
 
 it('takes the route over at once when there is none yet', async () => {

@@ -23,6 +23,28 @@
   gap: 8px;
   margin-top: 20px;
 }
+/* Belongs to one button: the page stays as bright as it is. */
+@media (min-width: 900px) {
+  .next {
+    width: 288px;
+    margin: 0;
+    left: var(--left);
+    top: var(--top);
+    background: var(--tile);
+    box-shadow:
+      0 0 0 1px var(--line),
+      var(--shadow);
+  }
+  .next::backdrop {
+    background: none;
+  }
+  .next .body {
+    padding: 16px 20px;
+  }
+}
+.next h2 {
+  padding-right: 28px;
+}
 /* On a phone it comes to the thumb. */
 @media (max-width: 899px) {
   .dialog {

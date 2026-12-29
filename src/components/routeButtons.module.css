@@ -10,20 +10,24 @@
 .icon:hover {
   background: var(--bg);
 }
-.on {
+button.kept {
   color: var(--accent);
 }
-.save {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--up);
+button.dated {
+  color: var(--day);
 }
-.save:hover {
-  background: var(--line);
+:global(.dark) button.dated {
+  color: color-mix(in srgb, var(--day) 45%, #fff);
 }
-.filled svg {
-  fill: currentColor;
+.icon span {
+  padding: 3px 5px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--day) 14%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+:global(.dark) .icon span {
+  background: color-mix(in srgb, var(--day) 32%, transparent);
 }

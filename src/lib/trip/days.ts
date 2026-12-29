@@ -47,15 +47,17 @@ export function positionOf(days: readonly PlacePin[][], id: number): Position | 
   return index < 0 ? null : { day, index };
 }
 
-/** A day that loses its only place goes. */
-export function movePlace<P extends PlacePin>(
+/**
+ * Puts a place there, wherever it was. The day after the last one is a new one, and a day that loses
+ * its only place goes.
+ */
+export function putPlace<P extends PlacePin>(
   days: readonly P[][],
-  id: number,
+  place: P,
   { day, index }: Position,
 ): P[][] {
-  const place = days.flat().find((other) => other.id === id);
-  if (!place || !days[day]) return [...days];
-  const others = days.map((places) => places.filter((other) => other.id !== id));
+  if (day > days.length) return [...days];
+  const others = [...days, []].map((places) => places.filter((other) => other.id !== place.id));
   others[day]?.splice(index, 0, place);
   return withoutEmpty(others);
 }

@@ -54,6 +54,8 @@ const nothing = () => undefined;
 const props: ComponentProps<typeof MapView> = {
   stage: EMPTY_STAGE,
   lines: [],
+  undated: [],
+  trip: 'nothing',
   day: null,
   hovered: null,
   city: undefined,

@@ -12,6 +12,20 @@ vi.stubGlobal(
     disconnect() {}
   },
 );
+// All that is in the page is in sight.
+vi.stubGlobal(
+  'IntersectionObserver',
+  class {
+    #report: (entries: { isIntersecting: boolean }[]) => void;
+    constructor(report: (entries: { isIntersecting: boolean }[]) => void) {
+      this.#report = report;
+    }
+    observe() {
+      this.#report([{ isIntersecting: true }]);
+    }
+    disconnect() {}
+  },
+);
 Element.prototype.scrollTo = function (this: Element, to?: ScrollToOptions | number) {
   if (typeof to === 'object') this.scrollTop = to.top ?? 0;
 };

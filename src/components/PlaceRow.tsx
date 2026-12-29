@@ -2,17 +2,18 @@ import { Link } from '@tanstack/react-router';
 import type { Checked, DayTrip, PlacePin, SeasonLabel } from '../lib/api/types';
 import { statusLine } from '../lib/facts';
 import type { ListSearch } from '../lib/search';
+import { toPin } from '../lib/trip/days';
 import { seasonLine } from '../lib/seasons';
 import { dayTripBy, line } from '../lib/words';
 import { Icon, categoryIcon } from './Icon';
 import { useHoveredPlace } from './mapStage';
 import { photoOf } from './photos';
-import { AddIconButton } from './routeButtons';
+import { KeepButton } from './routeButtons';
 import { hidden } from './ui';
 import styles from './PlaceRow.module.css';
 
 interface PlaceRowProps {
-  place: PlacePin & Checked;
+  place: PlacePin & Checked & { authorCount?: number };
   /** Of its page */
   city: string;
   /** What it goes by in a trip: the name of its region where there is no city */
@@ -91,7 +92,17 @@ export function PlaceRow({
           {note && <span className={styles.note}>{note}</span>}
         </span>
       </Link>
-      {!order && <AddIconButton city={home} place={place} isClosed={isClosed} />}
+      {!order && (
+        <KeepButton
+          place={{
+            ...toPin(place),
+            city: home,
+            authorCount: place.authorCount ?? 0,
+            reason: reason ?? null,
+          }}
+          isClosed={isClosed}
+        />
+      )}
     </li>
   );
 }

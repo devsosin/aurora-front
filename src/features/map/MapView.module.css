@@ -11,7 +11,7 @@
 }
 .map {
   height: 100%;
-  /* Pins stay under the route card. */
+  /* Pins stay under the card with the trip. */
   isolation: isolate;
 }
 .pin {
@@ -101,6 +101,16 @@
   background: var(--day);
   color: #fff;
   font-size: 12px;
+}
+.kept {
+  border-color: var(--accent);
+  background: var(--tile);
+  color: var(--accent);
+}
+.kept svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
 }
 .number {
   width: auto;

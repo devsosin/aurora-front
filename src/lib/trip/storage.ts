@@ -157,6 +157,7 @@ function readSavedPlace(value: unknown): SavedPlace | null {
     city: text(value.city),
     authorCount: isNumber(value.authorCount) ? value.authorCount : 0,
     reason: text(value.reason) || null,
+    ...(text(value.note) && { note: text(value.note) }),
   };
 }
 

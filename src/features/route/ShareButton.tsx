@@ -7,18 +7,25 @@ import { showToast } from '../../components/toast';
 import { Button, field } from '../../components/ui';
 import { cityList } from '../../lib/trip/cities';
 import { MAX_PLACES, encodeTrip } from '../../lib/trip/link';
-import { useTrip } from '../../lib/trip/store';
+import { undatedOf } from '../../lib/trip/kept';
+import { currentTrip, useTrips } from '../../lib/trip/store';
+import { UNDATED } from '../../lib/words';
 import styles from './route.module.css';
 
-/** Makes a link that has the whole route in it. Notes are private: they go along only when ticked. */
+/**
+ * Makes a link that has all days in it. Notes are private: they go along only when ticked. Places
+ * without a day stay here, and it says so.
+ */
 export function ShareButton() {
   const router = useRouter();
-  const trip = useTrip();
+  const data = useTrips();
+  const trip = currentTrip(data);
   const [isAsking, setIsAsking] = useState(false);
   const [withNotes, setWithNotes] = useState(false);
   /** For copying by hand, when the browser does not do it */
   const [link, setLink] = useState('');
   const noteCount = Object.keys(trip.notes).length;
+  const undatedCount = undatedOf(data).length;
 
   const share = async (notes: boolean) => {
     const result = encodeTrip(trip, notes);
@@ -58,7 +65,7 @@ export function ShareButton() {
         className={styles.share}
         onClick={() => {
           setWithNotes(false);
-          if (noteCount > 0) setIsAsking(true);
+          if (noteCount + undatedCount > 0) setIsAsking(true);
           else void share(false);
         }}
       >
@@ -72,12 +79,21 @@ export function ShareButton() {
             setIsAsking(false);
           }}
         >
-          <NotesChoice
-            count={noteCount}
-            fits={!isTooLong(encodeTrip(trip, true))}
-            checked={withNotes}
-            onChange={setWithNotes}
-          />
+          {undatedCount > 0 && (
+            <p>
+              날짜를 정한 {trip.days.flat().length}곳을 공유해요. &apos;{UNDATED}&apos;{' '}
+              {undatedCount}
+              곳은 링크에 들어가지 않아요.
+            </p>
+          )}
+          {noteCount > 0 && (
+            <NotesChoice
+              count={noteCount}
+              fits={!isTooLong(encodeTrip(trip, true))}
+              checked={withNotes}
+              onChange={setWithNotes}
+            />
+          )}
           <div className={dialogActions}>
             <Button
               onClick={() => {

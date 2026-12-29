@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -7,22 +8,26 @@ import { colorVar, dayColor } from '../../components/dayColor';
 import { MapStageContext, useHoveredPlace } from '../../components/mapStage';
 import { PanelContext } from '../../components/panel';
 import {
+  choosePlaceDay,
   editNote,
   joinRoute,
   moveInRoute,
-  removeFromRoute,
   splitRoute,
 } from '../../components/routeActions';
+import { showToast } from '../../components/toast';
 import { hidden } from '../../components/ui';
+import { statusLine } from '../../lib/facts';
 import { distanceKm, distanceLabel } from '../../lib/geo';
 import type { ListSearch } from '../../lib/search';
 import { cityList, citiesOf } from '../../lib/trip/cities';
 import { dayKm, nextPosition, splitHint } from '../../lib/trip/days';
-import { useTrip } from '../../lib/trip/store';
+import { useTrips, currentTrip } from '../../lib/trip/store';
 import type { TripPlace } from '../../lib/trip/types';
 import { DragHint, rememberDrag } from './DragHint';
 import { Note } from './Note';
+import { Undated } from './Undated';
 import { createDrag } from './drag';
+import { isClosedNow, usePlaceNow } from './placeNow';
 import styles from './route.module.css';
 
 interface RouteDaysProps {
@@ -38,9 +43,11 @@ const STEPS: Partial<Record<string, -1 | 1>> = {
   ArrowRight: 1,
 };
 
-/** The days of the user's route, with everything that changes them. */
+/** The places without a day, and the days, with everything that changes them. */
 export function RouteDays({ city, search }: RouteDaysProps) {
-  const { days, notes } = useTrip();
+  const data = useTrips();
+  const { days, notes } = currentTrip(data);
+  const client = useQueryClient();
   const [, setHovered] = useHoveredPlace();
   const { showDay } = use(MapStageContext);
   const panel = use(PanelContext);
@@ -55,15 +62,19 @@ export function RouteDays({ city, search }: RouteDaysProps) {
       mark: mark.current,
       makeRoom: panel.makeRoom,
       onMove: (id, to) => {
+        if (to && isClosedNow(client, id)) {
+          showToast('폐업한 곳이라 날짜를 정할 수 없어요.');
+          return;
+        }
         rememberDrag();
         moveInRoute(id, to);
       },
     });
     drag.current = own;
     return own.detach;
-  }, [panel]);
-  // Another tab changed the days: what is dragged may be gone.
-  useLayoutEffect(() => () => drag.current?.cancel(), [days]);
+  }, [panel, client]);
+  // Another tab changed them: what is dragged may be gone.
+  useLayoutEffect(() => () => drag.current?.cancel(), [data]);
 
   // What had the focus is gone or somewhere else after the change.
   const focusNext = useRef('');
@@ -74,6 +85,19 @@ export function RouteDays({ city, search }: RouteDaysProps) {
     part?.focus({ preventScroll: true });
     part?.scrollIntoView({ block: 'nearest' });
   }, [days]);
+  /** Its button opened a choice, and may be gone after it: the place is in another list then. */
+  const leaving = useRef(0);
+  useEffect(() => {
+    if (!leaving.current || document.activeElement !== document.body) return;
+    const button = list.current?.querySelector<HTMLElement>(
+      `button[data-place="${leaving.current}"]`,
+    );
+    leaving.current = 0;
+    (button ?? list.current)?.focus({ preventScroll: true });
+  }, [data]);
+  const onLeave = (id: number) => {
+    leaving.current = id;
+  };
 
   /** The place before the line that a finger has opened */
   const [opened, setOpened] = useState<number | null>(null);
@@ -109,6 +133,7 @@ export function RouteDays({ city, search }: RouteDaysProps) {
     <>
       {placeCount > 1 && <DragHint />}
       <div ref={list} className={styles.days} tabIndex={-1}>
+        <Undated city={city} search={search} onLeave={onLeave} />
         {days.map((day, dayIndex) => {
           const lastPlace = day.at(-1);
           return (
@@ -167,32 +192,34 @@ export function RouteDays({ city, search }: RouteDaysProps) {
                             event.preventDefault();
                             const to = nextPosition(days, place.id, step);
                             if (!to) return;
-                            focusNext.current = `[data-place="${place.id}"]`;
+                            focusNext.current = `[role="slider"][data-place="${place.id}"]`;
                             moveInRoute(place.id, to);
                           }}
                         >
                           {index + 1}
                         </span>
-                        <Link
-                          to="/city/$city/place/$placeId"
-                          params={{ city: place.city, placeId: String(place.id) }}
+                        <StopLink
+                          place={place}
+                          namesCity={citiesOf(day).length > 1}
                           search={place.city === city ? search : {}}
-                          draggable={false}
-                        >
-                          {place.name}
-                          {citiesOf(day).length > 1 && <small>{` ${place.city}`}</small>}
-                        </Link>
+                        />
                         <button
                           type="button"
-                          className={styles.remove}
-                          aria-label={`${place.name} 빼기`}
-                          onClick={() => {
+                          className={styles.dots}
+                          data-place={place.id}
+                          aria-label={`${place.name}, 날짜 바꾸기나 빼기`}
+                          aria-haspopup="dialog"
+                          onClick={(event) => {
                             setHovered(null);
-                            list.current?.focus({ preventScroll: true });
-                            removeFromRoute(place);
+                            onLeave(place.id);
+                            choosePlaceDay(
+                              place,
+                              isClosedNow(client, place.id),
+                              event.currentTarget,
+                            );
                           }}
                         >
-                          <Icon name="close" />
+                          <Icon name="more" />
                         </button>
                       </div>
                       {note && (
@@ -237,12 +264,38 @@ export function RouteDays({ city, search }: RouteDaysProps) {
             </section>
           );
         })}
+        <p className={styles.newDay} data-new-day>
+          여기에 놓으면 {days.length + 1}일차가 생겨요
+        </p>
         <div ref={mark} className={styles.mark} hidden />
       </div>
       <p className={hidden} role="status">
         {opened !== null && `한 번 더 누르면 ${isBorder ? '다음 날과 합쳐요' : '날짜를 나눠요'}`}
       </p>
     </>
+  );
+}
+
+interface StopLinkProps {
+  place: TripPlace;
+  namesCity: boolean;
+  search: ListSearch;
+}
+
+function StopLink({ place: { id, name, city }, namesCity, search }: StopLinkProps) {
+  const { ref, status } = usePlaceNow(id);
+  return (
+    <Link
+      ref={ref}
+      to="/city/$city/place/$placeId"
+      params={{ city, placeId: String(id) }}
+      search={search}
+      draggable={false}
+    >
+      {name}
+      {namesCity && <small>{` ${city}`}</small>}
+      {status && <span className={styles.status}>{statusLine(status)}</span>}
+    </Link>
   );
 }
 

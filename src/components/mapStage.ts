@@ -1,7 +1,7 @@
 import { createContext, use, useEffect } from 'react';
 import type { Checked, City, PlacePin } from '../lib/api/types';
 import type { View } from '../lib/area';
-import type { TripPlace } from '../lib/trip/types';
+import type { TravellerRoute, TripPlace } from '../lib/trip/types';
 
 /** A place on the map. Its page is that of its own city, when it says one, or else of the open city. */
 export type MapPlace = PlacePin & Checked & { city?: string | null } & Partial<CityPin>;
@@ -62,6 +62,9 @@ interface MapStage {
   setHovered: (id: number | null) => void;
   /** Moves the map to a day */
   showDay: (day: PlacePin[]) => void;
+  /** A course that is looked at from the trip, until the page changes */
+  shownRoute: TravellerRoute | null;
+  showRoute: (route: TravellerRoute | null) => void;
 }
 
 export const MapStageContext = createContext<MapStage>({
@@ -69,6 +72,8 @@ export const MapStageContext = createContext<MapStage>({
   hovered: null,
   setHovered: () => undefined,
   showDay: () => undefined,
+  shownRoute: null,
+  showRoute: () => undefined,
 });
 
 /** `places`, `view`, `preview` and `shared` must be memoized. */

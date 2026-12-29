@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react';
 export interface Toast {
   text: string;
   undo?: () => void;
+  /** Until it is pressed away or something else is said */
+  stays?: boolean;
 }
 
 let toast: Toast | null = null;
@@ -13,6 +15,11 @@ function set(next: Toast | null) {
   listeners.forEach((listener) => {
     listener();
   });
+}
+
+/** Once, for whoever has to know it: it does not go by itself. */
+export function showNews(text: string) {
+  set({ text, stays: true });
 }
 
 /** Tells what was done, for a moment. */

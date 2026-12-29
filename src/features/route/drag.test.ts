@@ -143,6 +143,51 @@ describe('a place that is dragged', () => {
     expect(part(1).parentElement?.style.transform).toBe('');
   });
 
+  it('goes to a day, to a new one, and back to none', () => {
+    const { list, mark, onMove, part, mouse } = setUp();
+    const undated = document.createElement('div');
+    undated.dataset['undated'] = '';
+    undated.innerHTML = '<ul><li><div data-row="9"><a href="#x">곳</a></div></li></ul>';
+    const newDay = document.createElement('p');
+    newDay.dataset['newDay'] = '';
+    list.prepend(undated);
+    list.append(newDay);
+    // Above the three rows of the day, and below them
+    for (const element of [undated, ...undated.querySelectorAll('li, div')]) {
+      element.getBoundingClientRect = () => new DOMRect(0, -80, 300, 60);
+    }
+    newDay.getBoundingClientRect = () => new DOMRect(0, 180, 300, 40);
+    list.getBoundingClientRect = () => new DOMRect(0, -80, 300, 300);
+
+    mouse(part(9), 'pointerdown', -50);
+    mouse(list, 'pointermove', 20);
+    expect(undated).not.toHaveAttribute('data-over');
+    expect(mark.hidden).toBe(false);
+    mouse(list, 'pointerup', 20);
+    expect(onMove).toHaveBeenLastCalledWith(9, expect.objectContaining({ day: 0, index: 0 }));
+
+    mouse(part(9), 'pointerdown', -50);
+    mouse(list, 'pointermove', 240);
+    expect(newDay).toHaveAttribute('data-over');
+    expect(mark.hidden).toBe(true);
+    mouse(list, 'pointerup', 240);
+    expect(onMove).toHaveBeenLastCalledWith(9, expect.objectContaining({ day: 1, index: 0 }));
+    expect(newDay).not.toHaveAttribute('data-over');
+
+    mouse(part(2), 'pointerdown', 80);
+    mouse(list, 'pointermove', -60);
+    expect(undated).toHaveAttribute('data-over');
+    mouse(list, 'pointerup', -60);
+    expect(onMove).toHaveBeenLastCalledWith(2, null);
+
+    // Within the part without days there is no order to change.
+    onMove.mockClear();
+    mouse(part(9), 'pointerdown', -50);
+    mouse(list, 'pointermove', -40);
+    mouse(list, 'pointerup', -40);
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
   it('is not taken by its button', () => {
     const { list, onMove, part, mouse } = setUp();
     mouse(part(1, 'button'), 'pointerdown', 20);

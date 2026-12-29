@@ -51,7 +51,6 @@ it('keeps a closed place out of the route, and says who went before', async () =
 
   expect(await screen.findByRole('heading', { name: '폐업했어요' })).toBeVisible();
   expect(screen.queryByRole('button', { name: '일정에 담기' })).not.toBeInTheDocument();
-  expect(button('바람 언덕 저장')).toBeVisible();
   // What it cost no longer helps; where else to go does.
   expect(screen.queryByText('어른 10원')).not.toBeInTheDocument();
   const reviews = screen.getByRole('heading', { name: '폐업 전에 다녀온 여행자의 후기' });
@@ -72,7 +71,7 @@ it('lets one take a place out of the route that has closed since', async () => {
   cleanup();
   renderApp(URL_9001);
 
-  await user.click(await screen.findByRole('button', { name: '일정에 담았어요' }));
+  await user.click(await screen.findByRole('button', { name: /^(바람 언덕, )?담았어요/ }));
   expect(screen.queryByRole('button', { name: '일정에 담기' })).not.toBeInTheDocument();
 });
 

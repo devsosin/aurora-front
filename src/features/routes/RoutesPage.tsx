@@ -82,7 +82,7 @@ export function RoutesPage(): ReactNode {
     <>
       <div className={styles.head}>
         <h1 tabIndex={-1}>{title}</h1>
-        <p>블로그 후기에 나온 방문 순서예요. 내 일정으로 가져와 자유롭게 바꿔 보세요.</p>
+        <p>블로그 후기에 나온 방문 순서예요. 내 일정에 담아 자유롭게 바꿔 보세요.</p>
       </div>
       <div className={tabs} role="group" aria-label="동행">
         {[[undefined, '전체'] as const, ...COMPANIONS].map(([key, label]) => (

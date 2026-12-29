@@ -1,35 +1,34 @@
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
-import { primaryButton, secondaryButton } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
-import { toRoutesSearch } from '../../lib/search';
-import { CHECK_TITLE, countLabel } from '../../lib/words';
-import { useTrip } from '../../lib/trip/store';
 import { citiesOf } from '../../lib/trip/cities';
+import { keptLabel, splitUndated } from '../../lib/trip/kept';
+import { currentTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
-import { RouteDays } from './RouteDays';
 import { ShareButton } from './ShareButton';
+import { CheckLink, TripBody } from './TripBody';
 import styles from './route.module.css';
-import { TripHead, TripsButton } from './TripList';
-import { EMPTY_TEXT } from './words';
 
-/** The user's route where the map has no room for the card. */
+/** The user's trip where the map has no room for the card, and at its old addresses. */
 export function MyRoutePage(): ReactNode {
   const city = useCity();
   const navigate = useNavigate();
   const search = useSearch({ from: '__root__' });
-  const { id, days } = useTrip();
-  const places = useMemo(() => days.flat(), [days]);
+  const data = useTrips();
+  const { id, days } = currentTrip(data);
+  // With those that have no day yet: giving them one must not move the map.
+  const places = useMemo(
+    () => [...days.flat(), ...splitUndated(data, city).near],
+    [days, data, city],
+  );
   useShowOnMap({ places, frame: `my-route|${id}`, whole: true });
   usePageTitle('내 일정');
-  usePanelPage(`my-route|${city}`, {
-    title: '내 일정',
-    note: days.length ? countLabel(days) : undefined,
-  });
+  const summary = keptLabel(data) || undefined;
+  usePanelPage(`my-route|${city}`, { title: '내 일정', note: summary });
 
   // The rest of the app goes on in a city of the trip.
   const goAlong = (trip: Trip) => {
@@ -39,40 +38,18 @@ export function MyRoutePage(): ReactNode {
     void navigate({ to: '/city/$city/my-route', params: { city: first }, replace: true });
   };
 
-  const isEmpty = days.length === 0;
   return (
     <div className={styles.page}>
       <div className={styles.pageHead}>
         <h1 tabIndex={-1}>내 일정</h1>
-        {!isEmpty && <ShareButton />}
+        {days.length > 0 && <ShareButton />}
       </div>
-      <TripHead city={city} onOpen={goAlong} />
-      <p className={styles.summary}>{isEmpty ? EMPTY_TEXT : countLabel(days)}</p>
-      {!isEmpty && <RouteDays city={city} search={search} />}
-      {!isEmpty && <TripsButton onOpen={goAlong} />}
-      {isEmpty ? (
-        <div className={styles.links}>
-          <Link className={primaryButton} to="/city/$city" params={{ city }} search={search}>
-            장소 고르기
-          </Link>
-          <Link
-            className={secondaryButton}
-            to="/city/$city/routes"
-            params={{ city }}
-            search={toRoutesSearch(search)}
-          >
-            여행 코스 보기
-          </Link>
+      {summary && <p className={styles.summary}>{summary}</p>}
+      <TripBody city={city} search={search} onOpen={goAlong} />
+      {days.length > 0 && (
+        <div className={styles.check}>
+          <CheckLink city={city} search={search} />
         </div>
-      ) : (
-        <Link
-          className={`${primaryButton} ${styles.check}`}
-          to="/city/$city/check"
-          params={{ city }}
-          search={search}
-        >
-          {CHECK_TITLE}
-        </Link>
       )}
     </div>
   );

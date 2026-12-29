@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { pin, stop } from '../../test/fixtures';
 import { tripName } from './cities';
+import { undatedOf } from './kept';
 import { loadTrips, saveTrips } from './storage';
 import { EMPTY_DATA, EMPTY_TRIP } from './types';
 
@@ -197,4 +198,50 @@ it('works without storage', () => {
   });
   expect(loadTrips()).toEqual(EMPTY_DATA);
   expect(saveTrips(EMPTY_DATA)).toBe(false);
+});
+
+describe('what the version before "날짜 미정" kept', () => {
+  // As it wrote it: a place that is saved and on a day, one that is only saved, and a course
+  const own = {
+    trips: [
+      {
+        id: 'x',
+        name: '봄 여행',
+        days: [[stop(1, 'a')], [stop(2, 'b', { city: '옛시' })]],
+        notes: { 1: '메모' },
+        date: '2027-03-01',
+        companion: 'parents' as const,
+        items: ['rain' as const],
+        answer: '[1] 메모',
+        asked: [1, 2],
+      },
+      { ...EMPTY_TRIP, id: 'y', days: [[stop(5, 'e')]] },
+    ],
+    currentId: 'x',
+    places: [
+      { ...pin(1, 'a'), city: '가상시', authorCount: 2, reason: '이유' },
+      { ...pin(3, 'c'), city: '먼시', authorCount: 0, reason: null },
+    ],
+    routes: [route],
+  };
+  const text = JSON.stringify({ version: 2, ...own });
+
+  it('is all there, and is not rewritten by reading it', () => {
+    localStorage.setItem(KEY, text);
+    const data = loadTrips();
+    expect(data).toEqual(own);
+    expect(localStorage.getItem(KEY)).toBe(text);
+    // Shown once: on its day in this trip, without a day in the other one
+    expect(undatedOf(data).map(({ id }) => id)).toEqual([3]);
+    expect(undatedOf({ ...data, currentId: 'y' }).map(({ id }) => id)).toEqual([1, 3]);
+  });
+
+  it('is written in the same form, so that the old version can go on with it', () => {
+    const noted = { ...own, places: own.places.map((place) => ({ ...place, note: '새 메모' })) };
+    saveTrips(noted);
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? '') as Record<string, unknown>;
+    // The note of a place without a day is the only new field. The old version does not look at it.
+    expect(stored).toEqual({ version: 2, ...noted });
+    expect(loadTrips()).toEqual(noted);
+  });
 });
