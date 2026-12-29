@@ -76,8 +76,8 @@
   color: var(--ink);
   box-shadow: inset 0 -2px var(--ink);
 }
-/* What the user keeps is together: next to each other here, one above the other with the card. */
-.saved {
+/* Shown only where the card is hidden (below 1180px): it stays at the right end of the menu. */
+.myRoute {
   margin-left: auto;
 }
 .scheme {
@@ -154,10 +154,6 @@
   .nav .myRoute {
     display: none;
   }
-  /* Above the heading of the card */
-  .saved {
-    margin-right: 206px;
-  }
 }
 @media (max-width: 1179px) {
   .card {
@@ -192,12 +188,6 @@
     height: 44px;
     padding: 0 4px;
     gap: 22px;
-  }
-  .saved {
-    margin-left: 0;
-  }
-  .myRoute {
-    margin-left: auto;
   }
   .main {
     flex-direction: column-reverse;

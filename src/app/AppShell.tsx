@@ -216,12 +216,7 @@ export function AppShell(): ReactNode {
               >
                 여행 코스
               </Link>
-              <Link
-                className={styles.saved}
-                to="/city/$city/saved"
-                params={{ city }}
-                search={search}
-              >
+              <Link to="/city/$city/saved" params={{ city }} search={search}>
                 저장
               </Link>
               <Link
