@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import type { Checked, PlacePin, SeasonLabel } from '../lib/api/types';
+import type { Checked, DayTrip, PlacePin, SeasonLabel } from '../lib/api/types';
 import { statusLine } from '../lib/facts';
 import type { ListSearch } from '../lib/search';
 import { seasonLine } from '../lib/seasons';
-import { line } from '../lib/words';
+import { dayTripLabel, line } from '../lib/words';
 import { Icon, categoryIcon } from './Icon';
 import { useHoveredPlace } from './mapStage';
 import { photoOf } from './photos';
@@ -19,6 +19,8 @@ interface PlaceRowProps {
   search: ListSearch;
   reason?: string;
   seasons?: SeasonLabel[];
+  /** In a list of the city it is a trip from */
+  dayTrip?: DayTrip;
   meta: string;
   /** In a route that is only looked at: the place cannot be added from here */
   order?: number;
@@ -34,6 +36,7 @@ export function PlaceRow({
   search,
   reason,
   seasons = [],
+  dayTrip,
   meta,
   order,
   note,
@@ -79,6 +82,7 @@ export function PlaceRow({
         {order && <span className={styles.order}>{order}</span>}
         <span>
           <span className={styles.name}>{place.name}</span>
+          {dayTrip && <span className={styles.trip}>{dayTripLabel(dayTrip)}</span>}
           {status && <span className={styles.status}>{statusLine(status)}</span>}
           {reason && <span className={styles.reason}>{line(reason)}</span>}
           {seasons.length > 0 && <span className={styles.season}>{seasonLine(seasons)}</span>}

@@ -1,4 +1,4 @@
-import type { PlacePin } from '../../lib/api/types';
+import type { PickedPlace, PlacePin } from '../../lib/api/types';
 import { distanceKm } from '../../lib/geo';
 import { categoryLabel } from '../../lib/words';
 
@@ -148,9 +148,14 @@ const median = (numbers: number[]) =>
 
 /**
  * The places the first view fits. Day trips stay on the map outside of it: they would push the
- * places of the city together.
+ * places of the city together. The API names some of them, others are only far away.
  */
-export function inFirstView(places: PlacePin[], narrow: boolean): PlacePin[] {
+export function inFirstView(
+  all: (PlacePin & Pick<PickedPlace, 'dayTrip'>)[],
+  narrow: boolean,
+): PlacePin[] {
+  const own = all.filter(({ dayTrip }) => !dayTrip);
+  const places = own.length > 0 ? own : all;
   const middle = { lat: median(places.map((p) => p.lat)), lng: median(places.map((p) => p.lng)) };
   const distances = places.map((place) => distanceKm(middle, place));
   const limit = Math.max(narrow ? CITY_KM.narrow : CITY_KM.wide, 2 * median(distances));

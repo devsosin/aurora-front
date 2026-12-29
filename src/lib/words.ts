@@ -1,4 +1,4 @@
-import type { Companion, Reason, View } from './api/types';
+import type { Companion, DayTrip, Reason, View } from './api/types';
 
 export const WITH: Record<Companion, string> = {
   parents: '부모님과',
@@ -44,6 +44,10 @@ export const placeMeta = (category: string, authorCount: number, where?: string 
   [where, categoryLabel(category), authorCount > 0 && `${authorCount}명이 다녀왔어요`]
     .filter(Boolean)
     .join(', ');
+
+/** Straight, and it says so: the way there is longer. `city` where the page is not about it */
+export const dayTripLabel = ({ distanceKm }: DayTrip, city = '') =>
+  `당일치기 · ${city && `${city} `}도심에서 직선거리 ${distanceKm}km`;
 
 /** Lines come with or without a full stop: show all without. */
 export const line = (text: string) => text.trim().replace(/\.$/, '');

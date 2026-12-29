@@ -1,4 +1,5 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Listed, MapList } from '../components/area';
 
@@ -9,6 +10,7 @@ import {
   MAX_NAMED_KM,
   boundsOf,
   fitView,
+  isElsewhere,
   isWithin,
   nextWhere,
   parseView,
@@ -19,7 +21,8 @@ import {
 import { isNotFound } from '../lib/api/client';
 import type { Choice } from '../lib/api/queries';
 import { cityPicksQuery, mapPicksQuery } from '../lib/api/queries';
-import type { City, MapPicksPage, PicksPage, PlacePin } from '../lib/api/types';
+import type { City, MapPicksPage, PickedPlace, PicksPage, PlacePin } from '../lib/api/types';
+import { withDayTrips } from '../lib/dayTrips';
 import type { ListSearch } from '../lib/search';
 import { seasonKey } from '../lib/seasons';
 import type { ThemeKey } from '../lib/themes';
@@ -110,6 +113,16 @@ const areaOf = (frame: string, view: View, layout: Layout): Area => {
 const isResized = (a: Layout, b: Layout) =>
   a.width !== b.width || Math.abs(a.height - b.height) > a.height * SAME_HEIGHT;
 
+/** The city as a whole: where its map starts */
+const viewOfCity = (picks: PicksPage | undefined, centre: City | undefined, layout: Layout) =>
+  fitView(
+    inFirstView(picks?.places ?? [], isNarrow()),
+    layout,
+    isNarrow() ? AROUND.narrow : AROUND.wide,
+    CITY_ZOOM,
+  ) ??
+  (picks && centre && { lat: centre.lat, lng: centre.lng, zoom: CENTRE_ZOOM });
+
 const isPlain = ({ view, themes, season }: Choice) =>
   view === 'top' && themes.length === 0 && !season;
 
@@ -123,15 +136,22 @@ const fromCity = (picks: PicksPage, bounds: Bounds, choice: Choice): Listed => (
   isInstead: false,
 });
 
-function fromMap(pages: MapPicksPage[], area: Area, choice: Choice, isInstead: boolean): Listed {
+function fromMap(
+  pages: MapPicksPage[],
+  area: Area,
+  choice: Choice,
+  isInstead: boolean,
+  trips: { picks: PickedPlace[]; city: string; isWhole: boolean },
+): Listed {
   const all = pages.flatMap((page) => page.places);
   const { hole } = area;
-  const places = all.filter(
+  const seen = all.filter(
     (place) =>
       !(hole && isWithin(place, hole)) &&
       // The API was only asked for the season.
       (!choice.season || place.seasons?.some((label) => seasonKey(label) === choice.season)),
   );
+  const places = withDayTrips(seen, trips.picks, trips.city, trips.isWhole);
   return {
     bounds: area.bounds,
     choice,
@@ -183,13 +203,7 @@ export function useMapPlaces({ city, centre, search, selected, layout, label }: 
         ? parseView(at)
         : isFar
           ? { lat: selected.lat, lng: selected.lng, zoom: PLACE_ZOOM }
-          : (fitView(
-              inFirstView(picks.data?.places ?? [], isNarrow()),
-              layout,
-              isNarrow() ? AROUND.narrow : AROUND.wide,
-              CITY_ZOOM,
-            ) ??
-            (picks.data && centre && { lat: centre.lat, lng: centre.lng, zoom: CENTRE_ZOOM }));
+          : viewOfCity(picks.data, centre, layout);
     if (view) setArea(areaOf(frame, view, layout));
   }
   const here = city && area?.frame === frame ? area : null;
@@ -206,9 +220,37 @@ export function useMapPlaces({ city, centre, search, selected, layout, label }: 
   });
   const answer = isEmptyView ? instead : query;
   const { data } = answer;
+
+  // The map has no day trips of a city, or does not say that they are: the city's own lists do.
+  const isWhole = useMemo(() => {
+    if (!here || !at) return here !== null;
+    const whole = viewOfCity(picks.data, centre, here.layout);
+    return whole !== undefined && !isElsewhere(areaOf('', whole, here.layout).bounds, here.bounds);
+  }, [here, at, picks.data, centre]);
+  const isOfCity = !at || data?.pages[0]?.center.city === city;
+  const tripView = isEmptyView ? 'top' : chosen;
+  const ofCity = useQueries({
+    queries: Array.from(
+      { length: (isOfCity && !season && data?.pages.length) || 1 },
+      (_, page) => ({
+        ...cityPicksQuery(city, { view: tripView, themes }, page),
+        enabled: here !== null && !isMissing,
+        // The list can do without them.
+        retry: false,
+      }),
+    ),
+    combine: joinPicks,
+  });
   const listedNow = useMemo(
-    () => (here && data ? fromMap(data.pages, here, choice, isEmptyView) : null),
-    [here, data, choice, isEmptyView],
+    () =>
+      here && data && !(isOfCity && ofCity.isPending)
+        ? fromMap(data.pages, here, choice, isEmptyView, {
+            picks: isOfCity ? tripsOf(ofCity.pages, season) : [],
+            city,
+            isWhole,
+          })
+        : null,
+    [here, data, choice, isEmptyView, isOfCity, ofCity, season, city, isWhole],
   );
   const [last, setLast] = useState<Listed | null>(null);
   const first =
@@ -261,6 +303,17 @@ export function useMapPlaces({ city, centre, search, selected, layout, label }: 
     name: where ? where.name : !at || query.isError ? city : query.isPending ? '' : null,
   };
 }
+
+const joinPicks = (results: UseQueryResult<PicksPage>[]) => ({
+  pages: results.flatMap(({ data }) => data ?? []),
+  isPending: results.some(({ isLoading }) => isLoading),
+});
+
+/** The city's list, or that of a season, which has all its places on the first page */
+const tripsOf = (pages: PicksPage[], season: string | undefined) =>
+  season
+    ? (pages[0]?.seasonal?.find((label) => seasonKey(label) === season)?.places ?? [])
+    : pages.flatMap(({ places }) => places);
 
 const NOWHERE: Bounds = { north: 0, south: 0, east: 0, west: 0 };
 

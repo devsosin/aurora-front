@@ -23,7 +23,7 @@ import {
 } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
 import { isNotFound } from '../../lib/api/client';
-import { placeQuery } from '../../lib/api/queries';
+import { cityPicksQuery, placeQuery } from '../../lib/api/queries';
 import type {
   Companion,
   CompanionStat,
@@ -39,7 +39,7 @@ import type { ListSearch } from '../../lib/search';
 import { writtenLine } from '../../lib/search';
 import { hasPlace, toPin } from '../../lib/trip/days';
 import { useTrip, useTrips } from '../../lib/trip/store';
-import { WITH, companionOf, line, placeMeta } from '../../lib/words';
+import { WITH, companionOf, dayTripLabel, line, placeMeta } from '../../lib/words';
 import { Facts, StateNotice } from './Facts';
 import { Report } from './Report';
 import styles from './place.module.css';
@@ -137,6 +137,9 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
   const quotes = others.filter((r) => !told.some((t) => isSame(t, r)));
   // The list knows the region of a place without a city.
   const inList = around.find(({ id }) => id === place.id);
+  // Of the list that the map starts with. It stays when the map moves on, and nothing is asked for it.
+  const { data: ofCity } = useQuery({ ...cityPicksQuery(city), enabled: false });
+  const dayTrip = inList?.dayTrip ?? ofCity?.places.find(({ id }) => id === place.id)?.dayTrip;
   const home = place.inCity?.city ?? inList?.city ?? inList?.region ?? city;
   const naver = new URLSearchParams({ query: `${home} ${place.name}` });
 
@@ -185,6 +188,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
         <p className={styles.meta}>
           {placeMeta(place.category, place.inCity?.authorCount ?? place.authorCount)}
         </p>
+        {dayTrip && <p className={styles.trip}>{dayTripLabel(dayTrip, city)}</p>}
         {state && <StateNotice placeId={place.id} state={state} />}
         {leadText && <p className={styles.lead}>{line(leadText)}</p>}
         {lead && <SourceLink reason={lead} wanted={companion} />}
