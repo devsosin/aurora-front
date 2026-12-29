@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { PlaceRow } from '../../components/PlaceRow';
 import { RouteStory } from '../../components/RouteStory';
-import { useCity } from '../../components/destination';
+import { useCity, useCityView } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
 import { usePageTitle } from '../../components/usePageTitle';
@@ -20,7 +20,9 @@ export function SavedPage(): ReactNode {
   const shown = routes.find((route) => route.articleId === shownId?.id);
 
   const here = useMemo(() => places.filter((place) => place.city === city), [places, city]);
+  const cityView = useCityView(city);
   useShowOnMap({
+    view: here.length === 0 && !shown ? cityView : null,
     places: here,
     preview: shown?.stops,
     frame: `saved|${city}|${(shown && shownId?.moved) ?? ''}`,

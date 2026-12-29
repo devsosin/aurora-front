@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { RouteStory } from '../../components/RouteStory';
-import { useCity } from '../../components/destination';
+import { useCity, useCityView } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
 import {
@@ -59,7 +59,9 @@ export function RoutesPage(): ReactNode {
   const current =
     (shown.filter === filter && matching.find((route) => route.articleId === shown.id)) ||
     matching[0];
+  const cityView = useCityView(city);
   useShowOnMap({
+    view: data && !current && !hasNextPage ? cityView : null,
     preview: current?.stops ?? NONE,
     frame: ['routes', filter, shown.filter === filter ? shown.moved : 0].join('|'),
     whole: true,

@@ -59,13 +59,11 @@ export function CityPicker({ missing }: CityPickerProps): ReactNode {
   const pins = useMemo(() => cityPins(all), [all]);
   const shown = useMemo(() => {
     const near = new Set(inView(all, region));
+    // The open city comes first among those of the region, or else right after them: never in the frame.
     const rank = ({ opens }: (typeof pins)[number]) =>
-      opens.city === last ? 0 : near.has(opens) ? 1 : 2;
-    return {
-      places: pins.toSorted((a, b) => rank(a) - rank(b)),
-      lead: near.size + Number(open !== undefined && !near.has(open)),
-    };
-  }, [all, pins, region, last, open]);
+      (near.has(opens) ? 0 : 2) + (opens.city === last ? 0 : 1);
+    return { places: pins.toSorted((a, b) => rank(a) - rank(b)), lead: near.size };
+  }, [all, pins, region, last]);
   useShowOnMap({ ...shown, shared: NO_DAYS, frame: `cities|${region}` });
 
   const typed = name.trim();

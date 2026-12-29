@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Listed, MapList } from '../components/area';
+import { CENTRE_ZOOM } from '../components/destination';
 
 import { CARD_WIDTH, hasRouteCard, isNarrow } from '../components/screen';
 import { inFirstView } from '../features/map/pins';
@@ -30,8 +31,6 @@ import type { ThemeKey } from '../lib/themes';
 /** Closest that the map starts in a city, and for one place */
 const CITY_ZOOM = 14;
 const PLACE_ZOOM = 12.6;
-/** For a city whose places are not known */
-const CENTRE_ZOOM = 11;
 /** Around the places of a city: pins with their names, on a phone the signs above them */
 const AROUND = {
   narrow: { top: 80, bottom: 40, side: 50 },
@@ -277,7 +276,8 @@ export function useMapPlaces({ city, centre, search, selected, layout, label }: 
   };
   const list: MapList = {
     view: here?.view ?? null,
-    frame,
+    // Not before the view is known: the map would take the places that are still listed for it.
+    frame: here ? frame : '',
     listed: last,
     isFailed,
     retry,
