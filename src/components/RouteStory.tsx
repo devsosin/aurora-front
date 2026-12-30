@@ -86,7 +86,7 @@ export function RouteStory({ route, wanted, shown, onShow }: RouteStoryProps) {
           onClick={(event) => {
             const centres = cities.data ?? [];
             if (isKept) chooseRouteDay(route, centres, wanted, event.currentTarget);
-            else if (!isEmpty) keepRoute(route, event.currentTarget);
+            else if (!isEmpty) keepRoute(route, centres, wanted, event.currentTarget);
             else {
               startFrom(route, centres, wanted);
               void navigate({

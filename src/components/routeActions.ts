@@ -15,6 +15,7 @@ import {
 import { hasSeveral } from '../lib/trip/kept';
 import {
   findPlace,
+  isInTrip,
   putIn,
   putRouteIn,
   takeOut,
@@ -29,7 +30,14 @@ import { UNDATED } from '../lib/words';
 import type { Option } from './choice';
 import { ask } from './choice';
 import { longerText, nameOfOpen, tell } from './tell';
-import { keepElsewhere, sendPlace, sendRoute } from './tripActions';
+import {
+  chooseBeforeAdding,
+  goOn,
+  keepElsewhere,
+  offerDates,
+  sendPlace,
+  sendRoute,
+} from './tripActions';
 
 const changeTrip = (change: Partial<Trip>, text: string) => {
   tell(() => updateTrip(change), text);
@@ -61,7 +69,28 @@ let hasLearned = false;
 
 /** The first press on a place, from the button `at`: it waits for its day in the open trip. */
 export function keepPlace(place: SavedPlace, at: Element) {
-  const trip = current();
+  const open = current();
+  const isThere = isInTrip(open, place.id);
+  chooseBeforeAdding(at, isThere, (to) => {
+    if (to && isThere && to.id === open.id) {
+      // The trip is over, and has it: going on with it, there is only its day to choose.
+      updateTrip(goOn(to), to);
+      choosePlaceDay(place, false, at);
+    } else keepIn(to, open, place, at);
+  });
+}
+
+function keepIn(to: Trip | null, open: Trip, place: SavedPlace, at: Element) {
+  if (to?.id !== open.id) {
+    const trip = to ?? EMPTY_TRIP;
+    tell(
+      () => updateTrip(putIn(trip, place), trip),
+      () => (to ? `이제부터 ${nameOfOpen()}에 담겨요` : '새 일정을 만들어 담았어요'),
+      to ? undefined : offerDates(),
+    );
+    return;
+  }
+  const trip = goOn(to);
   const isOneOfSeveral = hasSeveral(getTrips());
   const how = hasLearned || isOneOfSeveral ? '' : '. 버튼을 한 번 더 누르면 날짜를 정할 수 있어요.';
   hasLearned = true;
@@ -233,8 +262,27 @@ export function startFrom(
 }
 
 /** With places on days already, a course waits for its own days. */
-export function keepRoute(route: TravellerRoute, at: Element) {
-  const trip = current();
+export function keepRoute(
+  route: TravellerRoute,
+  centres: readonly CityCentre[],
+  companion: Companion | undefined,
+  at: Element,
+) {
+  const open = current();
+  chooseBeforeAdding(at, false, (to) => {
+    if (to?.id === open.id) keepRouteIn(to, route, at);
+    else if (!to) startFrom(route, centres, companion, EMPTY_TRIP);
+    else {
+      tell(
+        () => updateTrip(putRouteIn(to, route), to),
+        () => `이제부터 ${nameOfOpen()}에 담겨요`,
+      );
+    }
+  });
+}
+
+function keepRouteIn(to: Trip, route: TravellerRoute, at: Element) {
+  const trip = goOn(to);
   const isOneOfSeveral = hasSeveral(getTrips());
   const how = isOneOfSeveral ? '' : '. 버튼을 한 번 더 누르면 날짜를 정할 수 있어요.';
   tell(

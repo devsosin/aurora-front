@@ -55,7 +55,7 @@ export function TripList({ onOpen }: TripListProps) {
               <span>
                 <b>{NEW_TRIP}</b>
                 <small>{UNDATED}</small>
-                <small>장소를 담거나 날짜를 정하면 만들어져요</small>
+                <small>장소를 담거나 날짜를 정하면 일정이 만들어져요</small>
                 <em>담을 일정</em>
               </span>
             </button>

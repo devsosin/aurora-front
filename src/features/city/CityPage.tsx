@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { use, useEffect, useMemo } from 'react';
+import { use, useEffect, useMemo, useState } from 'react';
 import { NO_PLACES, useMapList } from '../../components/area';
 import { TargetTrip } from '../../components/TargetTrip';
 import { useCity } from '../../components/destination';
@@ -14,6 +14,8 @@ import { isElsewhere } from '../../lib/area';
 import { citiesQuery, searchQuery } from '../../lib/api/queries';
 import type { ListSearch } from '../../lib/search';
 import { writtenLine } from '../../lib/search';
+import { otherMarks } from '../../lib/trip/marks';
+import { useTrips } from '../../lib/trip/store';
 import { VIEW_LABEL } from '../../lib/words';
 import { CityPicker } from './CitiesPage';
 import { FoundList } from './FoundList';
@@ -51,7 +53,17 @@ function PlacesPage(): ReactNode {
   const searched = where ? (where.city ?? undefined) : city;
   const found = useQuery(searchQuery(searched, q));
 
-  const places = listed?.places ?? NO_PLACES;
+  const all = listed?.places ?? NO_PLACES;
+  const trips = useTrips();
+  const others = useMemo(() => otherMarks(trips), [trips]);
+  /** Until one leaves the list */
+  const [hidesOthers, setHidesOthers] = useState(false);
+  const otherCount = all.filter(({ id }) => others.has(id)).length;
+  const hides = hidesOthers && otherCount > 0;
+  const places = useMemo(
+    () => (hides ? all.filter(({ id }) => !others.has(id)) : all),
+    [hides, all, others],
+  );
   const reasons = useMemo(
     () =>
       new Map(
@@ -76,7 +88,9 @@ function PlacesPage(): ReactNode {
 
   const line = q
     ? found.data && `'${q}' 검색 결과 ${found.data.length}곳`
-    : listed && summary(listed, isOfFew(listed, where, cities.data));
+    : hides
+      ? '다른 일정에 담은 곳을 빼고 보여 드려요'
+      : listed && summary(listed, isOfFew(listed, where, cities.data));
   usePanelPage('places', { title: line || '장소', restores: true });
 
   // After a small move the list changes little, and stays where it was scrolled to.
@@ -153,7 +167,28 @@ function PlacesPage(): ReactNode {
           dayTrips={dayTrips}
         />
       ) : (
-        <PickedList city={city} search={search} onChange={show} />
+        <>
+          {otherCount > 0 && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hides}
+              className={styles.switch}
+              onClick={() => {
+                setHidesOthers(!hides);
+              }}
+            >
+              <i aria-hidden="true" />
+              다른 일정에 담은 {otherCount}곳 빼고 보기
+            </button>
+          )}
+          <PickedList
+            city={city}
+            search={search}
+            without={hides ? others : undefined}
+            onChange={show}
+          />
+        </>
       )}
     </>
   );

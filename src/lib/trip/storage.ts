@@ -168,6 +168,7 @@ function readTrip(value: unknown): Trip | null {
     routes: uniqueBy(list(value.routes).map(readRoute).filter(isPresent), (r) => r.articleId),
     notes: Object.fromEntries(notes),
     date,
+    afterEnd: value.afterEnd === 'asked' || value.afterEnd === 'goes on' ? value.afterEnd : '',
     companion: isCompanion(value.companion) ? value.companion : null,
     items: Array.isArray(value.items)
       ? CHECK_ITEMS.map((item) => item.key).filter((key) => items.includes(key))

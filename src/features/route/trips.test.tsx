@@ -283,7 +283,7 @@ describe('the dates of a trip', () => {
     await pressDay(user, '2027-01-20');
     expect(await button('이 날짜로 정하기')).toBeDisabled();
     await pressDay(user, '2027-01-21');
-    expect(screen.getByText(/3일차부터 있는 2곳은 '날짜 미정'으로 옮겨요/)).toBeVisible();
+    expect(screen.getByText(/3일차부터 담아 둔 2곳은 '날짜 미정'으로 옮겨져요/)).toBeVisible();
     await press(user, '이 날짜로 정하기');
     expect(await dates('1월 20일~21일 · 2일')).toBeVisible();
     expect(contents()).toEqual([
@@ -394,7 +394,7 @@ describe('where places go', () => {
         [5, 7],
       ],
     ]);
-    expect(await button('거리 일정에 담기')).toBeVisible();
+    expect(await button('거리, 다른 일정에 담은 곳. 일정에 담기')).toBeVisible();
   });
 
   it('is not asked with one trip', async () => {
@@ -489,6 +489,179 @@ describe('from one trip to another', () => {
     await press(user, /담았어요. 날짜 정하기$/, '다른 일정으로 옮기기');
     await pick(user, /^파리/);
     expect(kept().trips.map(({ routes }) => routes.length)).toEqual([0, 1]);
+  });
+});
+
+describe('the same city again', () => {
+  const AT = '2026-12-30';
+  const spring: Partial<Trip> = {
+    days: [[stop(6, '수족관', { city: '오사카' })]],
+    notes: { 6: '예약함' },
+    date: '2026-04-10',
+    opened: 1,
+  };
+  const other = picked(8, '전망대');
+  const add = '전망대 일정에 담기';
+  const ask = () => screen.findByRole('dialog', { name: '어느 일정에 담을까요?' });
+  const noDialog = () => {
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  };
+  beforeEach(() => {
+    setToday(AT);
+    mockApi({
+      '/cities': () => [city('오사카', '일본', ['top'])],
+      '/오사카/picks': () => picks([aquarium, other], { city: '오사카' }),
+      '/map/picks': () =>
+        picks(
+          [aquarium, other].map((one) => ({ ...one, city: '오사카' })),
+          { center: { name: '오사카', city: '오사카' } },
+        ),
+      '/routes': () => ({ routes: [cityRoute(9, [pin(2, '시장'), pin(8, '강')])], hasMore: false }),
+      '/places/6': () => place({ id: 6, name: '수족관' }),
+    });
+  });
+
+  it('marks the places of other trips in grey, and lets them be added again', async () => {
+    keepTrips({ name: '이번에' }, spring);
+    const { user } = renderApp('/city/오사카');
+    const again = '수족관, 지난 일정에 담은 곳. 일정에 담기';
+    expect(await button(again)).toBeVisible();
+    expect(screen.getAllByText('지난 일정에 담은 곳')).toHaveLength(1);
+    await press(user, again);
+    // The mark of the open trip takes its place.
+    expect(await button('수족관, 담았어요. 날짜 정하기')).toBeVisible();
+    expect(screen.queryByText('지난 일정에 담은 곳')).not.toBeInTheDocument();
+    expect(contents()).toEqual([
+      [[], [6]],
+      [[[6]], []],
+    ]);
+  });
+
+  it('leaves them out of the list only when there are some', async () => {
+    keepTrips({ name: '이번에' }, spring);
+    const { user } = renderApp('/city/오사카');
+    const filter = await screen.findByRole('switch', { name: '다른 일정에 담은 1곳 빼고 보기' });
+    await user.click(filter);
+    expect(filter).toBeChecked();
+    expect(screen.queryByText('수족관')).not.toBeInTheDocument();
+    expect(await button(add)).toBeVisible();
+    await user.click(filter);
+    expect(screen.getByText('수족관')).toBeVisible();
+    keepTrips({ name: '이번에' });
+    await waitFor(() => {
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    });
+  });
+
+  it('says on the page of a place where else it is', async () => {
+    keepTrips({ name: '이번에' }, spring);
+    renderApp('/city/오사카/place/6');
+    const said = await screen.findByText(/^지난 .*에 담았어요$/);
+    expect(said).toHaveTextContent("지난 '오사카' 일정 1일차에 담았어요");
+  });
+
+  it('asks once where to put a place after the last day, and starts a new trip', async () => {
+    keepTrips(spring);
+    const { user } = renderApp('/city/오사카');
+    expect(await button('담을 일정 오사카, 지난 일정, 바꾸기')).toBeVisible();
+    await press(user, add);
+    expect(await ask()).toHaveTextContent("'오사카' 일정은 2026년 4월 10일에 끝났어요.");
+    await pick(user, '새 일정에 담기');
+    expect(screen.getByText('새 일정을 만들어 담았어요')).toBeVisible();
+    expect(contents()).toEqual([
+      [[[6]], []],
+      [[], [8]],
+    ]);
+    expect(kept().currentId).not.toBe('t1');
+    await press(user, '여행 날짜 정하기');
+    await chooseDates(user, '2027-01-16', '2027-01-17');
+    expect(keptTrip()).toMatchObject({ date: '2027-01-16', days: [[], []], places: [{ id: 8 }] });
+  });
+
+  it('adds nothing when the question is closed, and does not ask again', async () => {
+    keepTrips(spring);
+    const { user } = renderApp('/city/오사카');
+    await press(user, add);
+    await ask();
+    await press(user, '닫기');
+    expect(contents()).toEqual([[[[6]], []]]);
+    expect(kept().currentId).toBe('t1');
+    window.dispatchEvent(new StorageEvent('storage')); // As after a reload
+    await press(user, add);
+    noDialog();
+    expect(contents()).toEqual([[[[6]], [8]]]);
+    // It is planned again: its places have their marks, also after the step is taken back.
+    expect(await button('수족관, 1일차에 담았어요. 날짜 바꾸기')).toBeVisible();
+    await press(user, '되돌리기');
+    await press(user, add);
+    noDialog();
+  });
+
+  it('can go on with the trip that is over, or with one that comes', async () => {
+    keepTrips(spring, { name: '봄에', date: '2027-04-01', days: [[]] }, over);
+    const { user } = renderApp('/city/오사카');
+    await press(user, add);
+    const names = within(await ask())
+      .getAllByRole('button')
+      .map((one) => one.textContent.trim());
+    expect(names).toEqual([
+      '새 일정에 담기',
+      "'봄에' 일정에 담기 2027년 4월 1일",
+      '지난 일정에 담기 오사카',
+      '',
+    ]);
+    await pick(user, /^'봄에'/);
+    expect(screen.getByText("이제부터 '봄에' 일정에 담겨요")).toBeVisible();
+    expect(kept().currentId).toBe('t2');
+    await press(user, '되돌리기');
+    expect(kept().currentId).toBe('t1');
+  });
+
+  it('does not ask without dates, or before the end', async () => {
+    keepTrips({ ...spring, date: '' });
+    const { user } = renderApp('/city/오사카');
+    await press(user, add);
+    noDialog();
+    keepTrips({ ...spring, date: AT });
+    await press(user, add);
+    noDialog();
+    expect(contents()).toEqual([[[[6]], [8]]]);
+  });
+
+  it('asks for a course too', async () => {
+    keepTrips(spring);
+    const { user } = renderApp('/city/오사카/routes');
+    await press(user, '내 일정에 담기', '새 일정에 담기');
+    expect(contents()).toEqual([
+      [[[6]], []],
+      [[[2, 8]], []],
+    ]);
+  });
+
+  it('takes chosen places over with their notes, and leaves the other trip as it is', async () => {
+    keepTrips({ name: '이번에' }, { ...spring, places: [undated(9, '섬', { city: '오사카' })] });
+    const { user } = renderApp('/city/오사카/my-route');
+    await press(user, '지난 일정에서 골라 담기');
+    expect(await button('담기')).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: '수족관' }));
+    await press(user, '1곳 담기');
+    expect(contents()).toEqual([
+      [[], [6]],
+      [[[6]], [9]],
+    ]);
+    expect(keptTrip()?.places[0]?.note).toBe('예약함');
+    await press(user, '지난 일정에서 골라 담기');
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    await press(user, '취소');
+  });
+
+  it('tells trips with the same name apart by their month', async () => {
+    keepTrips({ ...osaka, date: '2027-03-12' }, spring, { ...osaka, date: '' });
+    const { user } = renderApp('/city/오사카/my-route');
+    expect(await heading('2027년 3월 오사카')).toBeVisible();
+    await press(user, '일정 목록');
+    await press(user, '지난 일정 1개');
+    expect(rows()).toEqual(['2027년 3월 오사카', '오사카', '2026년 4월 오사카']);
   });
 });
 

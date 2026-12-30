@@ -32,9 +32,10 @@ import { formatView } from '../lib/area';
 import { useColorScheme } from '../lib/colorScheme';
 import type { ListSearch } from '../lib/search';
 import { toRoutesSearch } from '../lib/search';
+import { isPlanned, otherMarks } from '../lib/trip/marks';
 import { hasKept, placeCount } from '../lib/trip/kept';
 import { useTrip, useTrips } from '../lib/trip/store';
-import type { SavedPlace, TravellerRoute } from '../lib/trip/types';
+import type { SavedPlace, TravellerRoute, Trip } from '../lib/trip/types';
 import { MapUnavailable } from './MapUnavailable';
 import { hideNews } from '../components/toast';
 import { useIsTripList } from '../components/tripSteps';
@@ -169,6 +170,11 @@ export function AppShell(): ReactNode {
   const hasTripOnMap = isKept && openCity !== '' && !isMissing && page !== 'my-route';
   const tripOnMap = !hasTripOnMap ? 'nothing' : isTripOpen ? 'card' : 'button';
 
+  // A trip that is over is on the map only when one looks at it.
+  const showsTrip =
+    isPlanned(trip) || tripOnMap === 'card' || page === 'my-route' || page === 'check';
+  const others = useMemo(() => otherMarks(trips), [trips]);
+
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [looked, setLooked] = useState<{ route: TravellerRoute; from: string } | null>(null);
   const canLook = page === 'my-route' || tripOnMap === 'card';
@@ -179,10 +185,13 @@ export function AppShell(): ReactNode {
     () =>
       preview
         ? [{ places: preview, color: PREVIEW_COLOR }]
-        : (stage.shared ?? days).map((places, day) => ({ places, color: dayColor(day) })),
-    [preview, stage.shared, days],
+        : (stage.shared ?? (showsTrip ? days : NO_DAYS)).map((places, day) => ({
+            places,
+            color: dayColor(day),
+          })),
+    [preview, stage.shared, days, showsTrip],
   );
-  const hidesUndated = preview !== null || stage.shared !== null || page === 'cities';
+  const hidesUndated = !showsTrip || preview !== null || stage.shared !== null || page === 'cities';
   const undated = useMemo(() => (hidesUndated ? NO_PLACES : waiting), [hidesUndated, waiting]);
 
   const [day, setDay] = useState<PlacePin[] | null>(null);
@@ -314,6 +323,7 @@ export function AppShell(): ReactNode {
                       stage={stage}
                       lines={lines}
                       undated={undated}
+                      others={others}
                       trip={tripOnMap}
                       day={day}
                       hovered={hovered}
@@ -430,3 +440,4 @@ function CityButton({ city, name, page, search, pageOfCity }: CityButtonProps) {
 
 const CHOOSE = '도시 고르기';
 const NO_PLACES: SavedPlace[] = [];
+const NO_DAYS: Trip['days'] = [];

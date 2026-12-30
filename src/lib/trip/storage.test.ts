@@ -41,7 +41,7 @@ it('keeps empty days between two dates, and gives a first day alone its last one
   };
   const date = '2027-01-16';
   keep(
-    { id: 'a', date, days: [[], [stop(1, 'a')], []] },
+    { id: 'a', date, days: [[], [stop(1, 'a')], []], afterEnd: 'asked' },
     // As they were kept before days could be empty
     { id: 'b', date, days: [[stop(1, 'a')], [stop(2, 'b')]] },
     { id: 'c', date, days: [] },
@@ -57,6 +57,7 @@ it('keeps empty days between two dates, and gives a first day alone its last one
     [],
   ]);
   expect(trips.map((trip) => trip.date)).toEqual([date, date, date, '', '']);
+  expect(trips.map((trip) => trip.afterEnd)).toEqual(['asked', '', '', '', '']);
   saveTrips({ trips, currentId: 'a' });
   expect(loadTrips().trips).toEqual(trips);
 });

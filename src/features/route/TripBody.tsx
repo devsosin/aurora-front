@@ -7,6 +7,7 @@ import { currentTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CHECK_TITLE } from '../../lib/words';
 import { KeptRoutes } from './KeptRoutes';
+import { PickFromTrip } from './PickFromTrip';
 import { RouteDays } from './RouteDays';
 import { OtherTrip } from './TripHead';
 import { NewTripButton } from './TripList';
@@ -47,6 +48,7 @@ export function TripBody({ city, search, onOpen }: TripBodyProps) {
             </Link>
           </div>
           {data.trips.length === 0 && <NewTripButton />}
+          {trip.days.length === 0 && <PickFromTrip />}
         </>
       )}
     </>

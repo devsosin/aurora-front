@@ -64,6 +64,7 @@
 }
 .dot .name,
 .dot .order,
+.dot .other,
 .dot .photo svg {
   display: none;
 }
@@ -111,6 +112,25 @@
   width: 12px;
   height: 12px;
   stroke-width: 3;
+}
+/* In another trip. A dot has no room for it. */
+.other {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--tile);
+  color: var(--ink3);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.other svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2;
 }
 .number {
   width: auto;

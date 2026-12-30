@@ -41,6 +41,25 @@
 .action {
   margin-top: 12px;
 }
+.others {
+  margin-top: 12px;
+  color: var(--ink2);
+  font-size: 14px;
+}
+.others li {
+  display: flex;
+  gap: 7px;
+  padding: 3px 0;
+}
+.others svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+}
+.others b {
+  font-weight: 600;
+}
 .search {
   margin-top: 8px;
 }

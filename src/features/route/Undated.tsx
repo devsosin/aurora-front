@@ -11,6 +11,7 @@ import { useTrip } from '../../lib/trip/store';
 import type { SavedPlace } from '../../lib/trip/types';
 import { UNDATED, line } from '../../lib/words';
 import { Note } from './Note';
+import { PickFromTrip } from './PickFromTrip';
 import { useFromTrip } from './fromTrip';
 import { usePlaceNow } from './placeNow';
 import styles from './route.module.css';
@@ -70,6 +71,7 @@ export function Undated({ city, search, onLeave }: UndatedProps) {
           <Icon name="down" />
         </button>
       )}
+      <PickFromTrip />
     </div>
   );
 }

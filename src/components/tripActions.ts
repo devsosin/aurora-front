@@ -1,5 +1,5 @@
 // What is done with whole trips, and from one trip to another
-import { inOrder, whenLabel } from '../lib/trip/dates';
+import { inOrder, isPast, lastDate, longDate, whenLabel } from '../lib/trip/dates';
 import { MAX_NAME, tripName } from '../lib/trip/cities';
 import { positionOf } from '../lib/trip/days';
 import {
@@ -17,11 +17,13 @@ import {
 } from '../lib/trip/move';
 import { currentTrip, getTrips, updateTrip, updateTrips } from '../lib/trip/store';
 import { newId } from '../lib/trip/storage';
+import { isPlanned } from '../lib/trip/marks';
 import type { TravellerRoute, Trip } from '../lib/trip/types';
 import { EMPTY_TRIP } from '../lib/trip/types';
 import { UNDATED } from '../lib/words';
 import type { Option } from './choice';
 import { ask } from './choice';
+import { askDates } from './dateChoice';
 import { photoOf } from './photos';
 import { longerText, nameOf, nameOfOpen, tell } from './tell';
 import { hideToast, showToast } from './toast';
@@ -141,6 +143,79 @@ function askForTrip({ title, text, at, except, chosen, onChoose }: TripChoice) {
   });
 }
 
+/** For a new trip that was started on the way */
+export const offerDates = () => ({
+  label: '여행 날짜 정하기',
+  run: () => {
+    askDates({ tripId: getTrips().currentId });
+  },
+});
+
+/**
+ * Before something is added to the open trip. Once after its last day it asks where to, as it is
+ * most likely for another trip. Closing the question adds nothing, and the next time it is not
+ * asked: the target changes only when the user says so. `put` gets null for a new trip.
+ */
+export function chooseBeforeAdding(at: Element, isThere: boolean, put: (to: Trip | null) => void) {
+  const { trips } = getTrips();
+  const open = currentTrip(getTrips());
+  if (!isPast(open) || open.afterEnd) {
+    put(open);
+    return;
+  }
+  updateTrips({ trips: withTrip(trips, { ...open, afterEnd: 'asked' }) });
+  ask({
+    title: '어느 일정에 담을까요?',
+    text: `${nameOf(open)}은 ${longDate(lastDate(open))}에 끝났어요.`,
+    at,
+    options: [
+      {
+        label: '새 일정에 담기',
+        icon: 'plus',
+        run: () => {
+          put(null);
+        },
+      },
+      ...inOrder(trips).next.map((trip): Option => ({
+        label: `${nameOf(trip)}에 담기`,
+        detail: whenLabel(trip),
+        photo: coverOf(trip),
+        icon: 'bag',
+        run: () => {
+          put(trip);
+        },
+      })),
+      ...(isThere
+        ? []
+        : [
+            {
+              label: '지난 일정에 담기',
+              detail: tripName(open, trips),
+              icon: 'bag' as const,
+              isApart: true,
+              run: () => {
+                put(currentTrip(getTrips()));
+              },
+            },
+          ]),
+    ],
+  });
+}
+
+/** Adding to a trip that is over means going on with it. */
+export const goOn = (trip: Trip): Trip =>
+  isPlanned(trip) ? trip : { ...trip, afterEnd: 'goes on' };
+
+/** Copies places of another trip into the open one, without a day. Their notes come along. */
+export function takeFrom(from: Trip, ids: readonly number[]) {
+  const open = currentTrip(getTrips());
+  const next = ids.reduce((trip, id) => {
+    const place = findPlace(from, id);
+    return place ? putIn(trip, place) : trip;
+  }, open);
+  tell(() => updateTrip(next, open), `${ids.length}곳을 '${UNDATED}'으로 담았어요`);
+}
+
 /** Where places go from now on. The map and the list stay where they are. */
 export function chooseTarget(at: Element) {
   const { currentId } = getTrips();
@@ -152,7 +227,7 @@ export function chooseTarget(at: Element) {
       const id = trip?.id ?? '';
       if (id === currentId) return;
       openTrip(id);
-      showToast(`이제부터 ${nameOfOpen()}에 담겨요`);
+      showToast(`이제부터 ${nameOfOpen()}에 담겨요`, undefined, trip ? undefined : offerDates());
     },
   });
 }

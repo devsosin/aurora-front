@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { useMemo } from 'react';
 import type { Checked, DayTrip, PlacePin, SeasonLabel } from '../lib/api/types';
 import { statusLine } from '../lib/facts';
 import type { ListSearch } from '../lib/search';
@@ -6,6 +7,8 @@ import { toPin } from '../lib/trip/days';
 import { seasonLine } from '../lib/seasons';
 import { dayTripBy, line } from '../lib/words';
 import { Icon, categoryIcon } from './Icon';
+import { otherMarks } from '../lib/trip/marks';
+import { useTrips } from '../lib/trip/store';
 import { useHoveredPlace } from './mapStage';
 import { photoOf } from './photos';
 import { KeepButton } from './routeButtons';
@@ -44,6 +47,8 @@ export function PlaceRow({
   note,
 }: PlaceRowProps) {
   const [hovered, setHovered] = useHoveredPlace();
+  const data = useTrips();
+  const mark = useMemo(() => otherMarks(data), [data]).get(place.id);
   const photo = photoOf(place.id);
   const { status } = place;
   const isClosed = status?.kind === 'closed';
@@ -89,6 +94,12 @@ export function PlaceRow({
           {reason && <span className={styles.reason}>{line(reason)}</span>}
           {seasons.length > 0 && <span className={styles.season}>{seasonLine(seasons)}</span>}
           <span className={styles.meta}>{meta}</span>
+          {!order && mark && (
+            <span className={styles.mark}>
+              <Icon name="bag" />
+              {mark}
+            </span>
+          )}
           {note && <span className={styles.note}>{note}</span>}
         </span>
       </Link>
@@ -100,6 +111,7 @@ export function PlaceRow({
             authorCount: place.authorCount ?? 0,
             reason: reason ?? null,
           }}
+          mark={mark}
           isClosed={isClosed}
         />
       )}

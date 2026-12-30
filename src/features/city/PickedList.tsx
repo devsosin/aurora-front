@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { useEffect } from 'react';
 import { PlaceRow } from '../../components/PlaceRow';
 import type { Listed } from '../../components/area';
 import { useMapList } from '../../components/area';
@@ -23,9 +24,13 @@ interface PickedListProps {
   /** In the address */
   city: string;
   search: ListSearch;
+  /** These are left out: the user has them in another trip. */
+  without?: ReadonlyMap<number, unknown>;
   onChange: (search: ListSearch) => void;
 }
 
+/** A list that got shorter than this without them goes on with the next page. */
+const ENOUGH = 10;
 /** Fewer places than this in a view: the recommended ones with the theme are worth a look. */
 const FEW = 5;
 /** Nothing here: so many cities are offered, and the map can go so much farther away. */
@@ -36,10 +41,18 @@ const FARTHER = 2;
 const MIN_ZOOM = 4;
 
 /** The places of the visible map, page by page. The last ones stay until the next are there. */
-export function PickedList({ city, search, onChange }: PickedListProps) {
+export function PickedList({ city, search, without, onChange }: PickedListProps) {
   const { listed, isFailed, retry, more, view, where } = useMapList();
   const { data: cities } = useQuery(citiesQuery);
-  if (!listed) return isFailed ? <LoadError what="장소를" onRetry={retry} /> : <LoadingRows />;
+  const shown = without ? listed?.places.filter(({ id }) => !without.has(id)) : listed?.places;
+  const isShort =
+    without !== undefined && listed?.hasMore === true && (shown?.length ?? 0) < ENOUGH;
+  const { load, isLoading, isFailed: isMoreFailed } = more;
+  useEffect(() => {
+    if (isShort && !isLoading && !isMoreFailed) load();
+  }, [isShort, isLoading, isMoreFailed, load]);
+  if (!listed || !shown)
+    return isFailed ? <LoadError what="장소를" onRetry={retry} /> : <LoadingRows />;
 
   const { choice, places, total, hasMore, isInstead } = listed;
   const { themes, season } = choice;
@@ -69,11 +82,14 @@ export function PickedList({ city, search, onChange }: PickedListProps) {
         <p className={styles.note}>아직 후기가 적어서 소개할 곳이 많지 않아요.</p>
       )}
       {season && places.length > 0 && <p className={styles.note}>{seasonNote(season)}</p>}
+      {places.length > 0 && shown.length === 0 && !isShort && (
+        <Notice title="여기 있는 곳은 모두 다른 일정에 담았어요" />
+      )}
       {places.length === 0 ? (
         <Nothing listed={listed} view={view} search={search} onChange={onChange} />
       ) : (
         <ul className={styles.list}>
-          {places.map((place) => (
+          {shown.map((place) => (
             <PlaceRow
               key={place.id}
               place={place}

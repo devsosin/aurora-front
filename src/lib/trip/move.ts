@@ -1,4 +1,5 @@
 // Between trips. Nothing here is kept: `store.ts` does that.
+import { isPast } from './dates';
 import { hasPlace, positionOf, putDay, removePlace, toPin, withoutEmpty } from './days';
 import type { SavedPlace, TravellerRoute, Trip, TripPlace } from './types';
 
@@ -89,14 +90,15 @@ export function withDays(trip: Trip, days: TripPlace[][]): Trip {
  * number. The places of days that are no longer there wait for a day again.
  */
 export function withDates(trip: Trip, date: string, count = 1): Trip {
-  if (!date) return { ...trip, date, days: withoutEmpty(trip.days) };
+  if (!date) return { ...trip, date, afterEnd: '', days: withoutEmpty(trip.days) };
   const days = Array.from({ length: count }, (_, i) => trip.days[i] ?? []);
   return lostDays(trip, count).reduce<Trip>(
     (next, { id }) => {
       const place = findPlace(trip, id);
       return place ? putIn({ ...next, notes: withoutNote(next.notes, id) }, place) : next;
     },
-    { ...trip, date, days },
+    // The next time that it is over is another end.
+    { ...trip, date, afterEnd: isPast({ date, days }) ? trip.afterEnd : '', days },
   );
 }
 

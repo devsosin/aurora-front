@@ -100,7 +100,7 @@ function Calendar({ trip, isOffer, at }: CalendarProps) {
   const text = last
     ? rangeLabel(first, last)
     : isAsking
-      ? '돌아오는 날을 골라 주세요. 하루만 다녀오면 같은 날을 한 번 더 누르세요.'
+      ? '돌아오는 날을 골라 주세요. 당일 여행이면 같은 날을 한 번 더 눌러 주세요.'
       : '출발일을 골라 주세요.';
 
   return (
@@ -110,7 +110,7 @@ function Calendar({ trip, isOffer, at }: CalendarProps) {
         {lost > 0 && (
           <span>
             {' '}
-            {count + 1}일차부터 있는 {lost}곳은 &apos;{UNDATED}&apos;으로 옮겨요.
+            {count + 1}일차부터 담아 둔 {lost}곳은 &apos;{UNDATED}&apos;으로 옮겨져요.
           </span>
         )}
       </p>

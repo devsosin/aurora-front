@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { keepVersion2, pin, stop, undated } from '../../test/fixtures';
 import { tripName } from './cities';
+import { lastDate, rangeLabel } from './dates';
 import { loadTrips, saveTrips, takeMoved } from './storage';
 import type { TravellerRoute, Trip, TripData } from './types';
 import { EMPTY_DATA, EMPTY_TRIP } from './types';
@@ -12,7 +13,7 @@ const KEY = 'aurora-trips-v3';
 const trip = (id: string, over: Partial<Trip> = {}) =>
   Object.fromEntries(
     Object.entries({ ...EMPTY_TRIP, id, ...over }).filter(
-      ([key]) => !['places', 'routes', 'opened'].includes(key),
+      ([key]) => !['places', 'routes', 'opened', 'afterEnd'].includes(key),
     ),
   ) as unknown as Trip;
 const at = (id: number, city: string) => stop(id, `곳${id}`, { city });
@@ -55,7 +56,7 @@ describe('what belonged to all trips before', () => {
     keepVersion2({ trips: [osaka], currentId: 'o', places, routes });
     const data = loadTrips();
     expect(data).toEqual({
-      trips: [{ ...osaka, places, routes, opened: 2 }],
+      trips: [{ ...osaka, places, routes, opened: 2, afterEnd: '' }],
       currentId: 'o',
     });
     expect(takeMoved()).toBeNull();
@@ -98,6 +99,16 @@ describe('what belonged to all trips before', () => {
     const data = loadTrips();
     expect(waiting(data)).toEqual({ '오사카, 교토': [12], 후쿠오카: [13] });
     expect(data.currentId).toBe(data.trips[1]?.id);
+  });
+
+  it('leaves the days of a trip with a first day as they are: that is its range', () => {
+    keepVersion2({ trips: [{ ...osaka, date: '2027-01-16' }, paris], currentId: 'o', places: [] });
+    const [dated, plain] = loadTrips().trips;
+    expect(dated).toMatchObject({ date: '2027-01-16', days: osaka.days, notes: osaka.notes });
+    expect(dated && rangeLabel(dated.date, lastDate(dated), '2026-12-30')).toBe(
+      '1월 16일~17일 · 2일',
+    );
+    expect(plain).toMatchObject({ date: '', days: paris.days });
   });
 
   it('prefers the open trip, then the latest, and one that is over last', () => {
