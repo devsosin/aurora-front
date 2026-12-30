@@ -143,6 +143,7 @@
 }
 .failed button {
   flex: none;
+  width: auto;
 }
 .nearest {
   display: flex;
