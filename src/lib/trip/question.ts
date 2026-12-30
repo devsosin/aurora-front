@@ -14,7 +14,7 @@ export function dayLabel(first: string, days: number) {
 }
 
 /** "2027년 3월 2일" */
-const longDate = (date: string) => {
+export const longDate = (date: string) => {
   const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
   return `${year}년 ${month}월 ${day}일`;
 };

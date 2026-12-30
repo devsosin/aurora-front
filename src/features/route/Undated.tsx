@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Icon, categoryIcon } from '../../components/Icon';
 import { useHoveredPlace } from '../../components/mapStage';
@@ -7,11 +6,12 @@ import { photoOf } from '../../components/photos';
 import { choosePlaceDay, editNote, removeFromRoute } from '../../components/routeActions';
 import { statusLine } from '../../lib/facts';
 import type { ListSearch } from '../../lib/search';
-import { splitUndated } from '../../lib/trip/kept';
-import { useTrip, useTrips } from '../../lib/trip/store';
+import { citiesOfTrip } from '../../lib/trip/cities';
+import { useTrip } from '../../lib/trip/store';
 import type { SavedPlace } from '../../lib/trip/types';
 import { UNDATED, line } from '../../lib/words';
 import { Note } from './Note';
+import { useFromTrip } from './fromTrip';
 import { usePlaceNow } from './placeNow';
 import styles from './route.module.css';
 
@@ -27,41 +27,38 @@ interface UndatedProps {
   onLeave: (id: number) => void;
 }
 
-/** The places whose day is not chosen yet. Every trip has the same ones. */
+/** The places of the trip whose day is not chosen yet */
 export function Undated({ city, search, onLeave }: UndatedProps) {
-  const { near, far } = splitUndated(useTrips(), city);
-  const { days } = useTrip();
+  const trip = useTrip();
+  const { days, places } = trip;
   const [showsAll, setShowsAll] = useState(false);
-  const [showsFar, setShowsFar] = useState(false);
-  const shown = days.length > 0 && near.length > MOST && !showsAll ? near.slice(0, FEW) : near;
-  const count = near.length + far.length;
-  const rows = (places: SavedPlace[]): ReactNode => (
-    <ul>
-      {places.map((place) => (
-        <Row
-          key={place.id}
-          place={place}
-          namesCity={place.city !== city}
-          search={place.city === city ? search : {}}
-          onLeave={onLeave}
-        />
-      ))}
-    </ul>
-  );
+  const shown =
+    days.length > 0 && places.length > MOST && !showsAll ? places.slice(0, FEW) : places;
+  const namesCity = citiesOfTrip(trip).length > 1;
   return (
     <div className={styles.undated} data-undated>
       <h3 className={styles.zoneHead}>
-        {UNDATED} {count > 0 && <b>{count}</b>}
+        {UNDATED} {places.length > 0 && <b>{places.length}</b>}
       </h3>
-      {count === 0 ? (
+      {places.length === 0 ? (
         <p className={styles.hint}>장소 목록에서 +를 누르면 여기에 모여요.</p>
       ) : (
         days.length === 0 && (
           <p className={styles.hint}>날짜를 정하면 아래에 1일차부터 차례로 나와요.</p>
         )
       )}
-      {rows(shown)}
-      {shown.length < near.length && (
+      <ul>
+        {shown.map((place) => (
+          <Row
+            key={place.id}
+            place={place}
+            namesCity={namesCity}
+            search={place.city === city ? search : {}}
+            onLeave={onLeave}
+          />
+        ))}
+      </ul>
+      {shown.length < places.length && (
         <button
           type="button"
           className={styles.fold}
@@ -69,31 +66,17 @@ export function Undated({ city, search, onLeave }: UndatedProps) {
             setShowsAll(true);
           }}
         >
-          {near.length - shown.length}곳 더 보기
+          {places.length - shown.length}곳 더 보기
           <Icon name="down" />
         </button>
       )}
-      {far.length > 0 && (
-        <button
-          type="button"
-          className={styles.fold}
-          aria-expanded={showsFar}
-          onClick={() => {
-            setShowsFar(!showsFar);
-          }}
-        >
-          다른 도시 {far.length}곳
-          <Icon name={showsFar ? 'up' : 'down'} />
-        </button>
-      )}
-      {showsFar && rows(far)}
     </div>
   );
 }
 
 interface RowProps extends Pick<UndatedProps, 'search' | 'onLeave'> {
   place: SavedPlace;
-  /** It is not the open one. */
+  /** The trip leads through several. */
   namesCity: boolean;
 }
 
@@ -135,6 +118,7 @@ function Row({ place, namesCity, search, onLeave }: RowProps) {
           to="/city/$city/place/$placeId"
           params={{ city, placeId: String(id) }}
           search={search}
+          state={useFromTrip()}
           draggable={false}
         >
           <b>{name}</b>

@@ -12,6 +12,10 @@ const SHAPES = {
   join: <path d="M4 12h16M12 3v5.5M9.5 6 12 8.5 14.5 6M12 21v-5.5M9.5 18l2.5-2.5 2.5 2.5" />,
   share: <path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8" />,
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />,
+  pen: <path d="M4 20h4L19 9l-4-4L4 16ZM13 7l4 4" />,
+  copy: <path d="M9 9h11v11H9ZM5 15H4V4h11v1" />,
+  calendar: <path d="M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4" />,
+  bag: <path d="M4 8h16v11H4ZM9 8V5h6v3M4 13h16" />,
   search: (
     <>
       <circle cx="11" cy="11" r="7" />

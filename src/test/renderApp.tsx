@@ -21,5 +21,10 @@ export function renderApp(url: string) {
     back: () => {
       router.history.back();
     },
+    forward: () => {
+      router.history.forward();
+    },
+    /** How many steps there are, and at which of them one is */
+    steps: () => [router.history.length, router.state.location.state.__TSR_index + 1],
   };
 }

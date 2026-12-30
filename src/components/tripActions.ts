@@ -1,0 +1,304 @@
+// What is done with whole trips, and from one trip to another
+import { inOrder, whenLabel } from '../lib/trip/dates';
+import { MAX_NAME, tripName } from '../lib/trip/cities';
+import {
+  findPlace,
+  isInTrip,
+  putDayIn,
+  putIn,
+  putRouteIn,
+  takeOut,
+  takeRouteOut,
+  withDays,
+  withTrip,
+} from '../lib/trip/move';
+import { currentTrip, getTrips, updateTrip, updateTrips } from '../lib/trip/store';
+import { newId } from '../lib/trip/storage';
+import type { TravellerRoute, Trip } from '../lib/trip/types';
+import { EMPTY_TRIP } from '../lib/trip/types';
+import type { Option } from './choice';
+import { ask } from './choice';
+import { photoOf } from './photos';
+import { nameOf, nameOfOpen, tell } from './tell';
+import { hideToast, showToast } from './toast';
+
+/** The first photo in it stands for a trip. */
+export function coverOf({ days, places }: Pick<Trip, 'days' | 'places'>) {
+  for (const { id } of [...days.flat(), ...places]) {
+    const photo = photoOf(id);
+    if (photo) return photo.small;
+  }
+  return undefined;
+}
+
+export function openTrip(id: string) {
+  hideToast();
+  const { trips } = getTrips();
+  updateTrips({
+    trips: trips.map((trip) => (trip.id === id ? { ...trip, opened: Date.now() } : trip)),
+    currentId: id,
+  });
+}
+
+/** It is kept from its first place on. */
+export const startTrip = () => {
+  openTrip('');
+};
+
+const change = (trip: Trip, next: Partial<Trip>) => () =>
+  updateTrips({ trips: withTrip(getTrips().trips, { ...trip, ...next }) });
+
+export function renameTrip(trip: Trip, name: string) {
+  const next = name.trim();
+  if (next !== trip.name) tell(change(trip, { name: next }), '일정 이름을 바꿨어요');
+}
+
+export function dateTrip(trip: Trip, date: string) {
+  if (date === trip.date) return;
+  tell(change(trip, { date }), date ? '출발일을 정했어요' : '출발일을 지웠어요');
+}
+
+/** `opens`: from its own page one goes on with the copy. */
+export function copyTrip(trip: Trip, opens: boolean) {
+  const { trips, currentId } = getTrips();
+  const name = `${tripName(trip, trips).slice(0, MAX_NAME - COPY.length)}${COPY}`;
+  const copy = { ...trip, id: newId(), name, date: '', opened: Date.now() };
+  tell(
+    () => updateTrips({ trips: [...trips, copy], currentId: opens ? copy.id : currentId }),
+    '일정을 복사했어요. 출발일은 새로 정해 주세요.',
+  );
+}
+const COPY = ' 복사본';
+
+export function deleteTrip(trip: Trip) {
+  const { trips, currentId } = getTrips();
+  const others = trips.filter(({ id }) => id !== trip.id);
+  const next = trip.id === currentId ? (inOrder(others).next[0]?.id ?? '') : currentId;
+  const name = nameOf(trip);
+  tell(() => updateTrips({ trips: others, currentId: next }), `${name}을 삭제했어요`);
+}
+
+interface TripChoice {
+  title: string;
+  text?: string;
+  at?: Element;
+  /** This one is not offered */
+  except?: string;
+  /** This one is marked */
+  chosen?: string;
+  /** Null for a new trip */
+  onChoose: (trip: Trip | null) => void;
+}
+
+/** One of the trips that are not over yet, or a new one */
+function askForTrip({ title, text, at, except, chosen, onChoose }: TripChoice) {
+  const { trips } = getTrips();
+  // What asked can be a message that is gone by now: the focus goes on from here.
+  if (at instanceof HTMLElement) at.focus({ preventScroll: true });
+  const { next, past } = inOrder(trips);
+  const options: Option[] = [...next, ...past.filter(({ id }) => id === chosen)]
+    .filter(({ id }) => id !== except)
+    .map((trip) => ({
+      label: tripName(trip, trips),
+      detail: whenLabel(trip),
+      photo: coverOf(trip),
+      icon: 'bag',
+      isChosen: trip.id === chosen,
+      run: () => {
+        onChoose(trip);
+      },
+    }));
+  ask({
+    title,
+    text,
+    at: at?.isConnected ? at : undefined,
+    options: [
+      ...options,
+      {
+        label: '새 일정',
+        icon: 'plus',
+        isApart: options.length > 0,
+        isChosen: chosen === '',
+        run: () => {
+          onChoose(null);
+        },
+      },
+    ],
+  });
+}
+
+/** Where places go from now on. The map and the list stay where they are. */
+export function chooseTarget(at: Element) {
+  const { currentId } = getTrips();
+  askForTrip({
+    title: '어느 일정에 담을까요?',
+    at,
+    chosen: currentId,
+    onChoose: (trip) => {
+      const id = trip?.id ?? '';
+      if (id === currentId) return;
+      openTrip(id);
+      showToast(`이제 ${nameOfOpen()}에 담아요`);
+    },
+  });
+}
+
+/**
+ * Changes two trips at once, or the first one alone. The open one stays open. `EMPTY_TRIP` becomes a
+ * new one.
+ */
+function between(from: Trip, to: Trip | null, run: (from: Trip, to: Trip) => [Trip, Trip]) {
+  const { trips } = getTrips();
+  // Another tab may have changed it since it was offered.
+  const known = trips.find(({ id }) => id === to?.id);
+  const [left, filled] = run(from, known ?? { ...EMPTY_TRIP, id: newId(), opened: Date.now() });
+  const kept = updateTrips({ trips: withTrip(withTrip(trips, left), filled) });
+  return { kept, to: filled };
+}
+
+/** Moves or copies something of the open trip to another one, and says where it is now. */
+function send(
+  to: Trip | null,
+  run: (from: Trip, to: Trip) => [Trip, Trip],
+  text: (to: Trip) => string,
+) {
+  let filled = to ?? EMPTY_TRIP;
+  tell(
+    () => {
+      const result = between(currentTrip(getTrips()), to, run);
+      filled = result.to;
+      return result.kept;
+    },
+    () => text(filled),
+  );
+}
+
+export type Way = 'move' | 'copy';
+
+/** Without a day there: the days of the other trip are its own. */
+export function sendPlace(id: number, way: Way, at?: Element) {
+  askForTrip({
+    title: way === 'move' ? '어느 일정으로 옮길까요?' : '어느 일정에 더 담을까요?',
+    at,
+    except: getTrips().currentId,
+    onChoose: (trip) => {
+      const place = findPlace(currentTrip(getTrips()), id);
+      if (!place) return;
+      const wasThere = trip !== null && isInTrip(trip, id);
+      send(
+        trip,
+        (from, to) => [way === 'move' ? takeOut(from, id) : from, putIn(to, place)],
+        (to) =>
+          way === 'move'
+            ? `${nameOf(to)}으로 옮겼어요`
+            : wasThere
+              ? `${nameOf(to)}에 이미 있어요`
+              : `${nameOf(to)}에도 담았어요`,
+      );
+    },
+  });
+}
+
+/** Right after it was kept: it was meant for another trip. The open one stays the one for the next. */
+export function keepElsewhere(id: number, name: string, at: Element) {
+  const from = currentTrip(getTrips());
+  askForTrip({
+    title: name,
+    text: '어느 일정에 담을까요?',
+    at,
+    except: from.id,
+    onChoose: (trip) => {
+      const place = findPlace(currentTrip(getTrips()), id);
+      if (!place) return;
+      send(
+        trip,
+        (own, to) => [takeOut(own, id), putIn(to, place)],
+        (to) => `${nameOf(to)}에 담았어요`,
+      );
+    },
+  });
+}
+
+export function sendRoute(route: TravellerRoute, title: string, at?: Element) {
+  askForTrip({
+    title,
+    text: '어느 일정으로 옮길까요?',
+    at,
+    except: getTrips().currentId,
+    onChoose: (trip) => {
+      send(
+        trip,
+        (from, to) => [takeRouteOut(from, route), putRouteIn(to, route)],
+        (to) => `여행 코스를 ${nameOf(to)}으로 옮겼어요`,
+      );
+    },
+  });
+}
+
+/** As the last day of the other trip */
+export function sendDay(index: number, way: Way, at?: Element) {
+  askForTrip({
+    title: way === 'move' ? '어느 일정으로 옮길까요?' : '어느 일정에 복사할까요?',
+    at,
+    except: getTrips().currentId,
+    onChoose: (trip) => {
+      const day = currentTrip(getTrips()).days[index];
+      if (!day) return;
+      let added = 0;
+      send(
+        trip,
+        (from, to) => {
+          const result = putDayIn(to, from, day);
+          added = result.added;
+          const rest = from.days.filter((_, i) => i !== index);
+          return [way === 'move' ? withDays(from, rest) : from, result.trip];
+        },
+        (to) => {
+          if (added === 0) return `${nameOf(to)}에 이미 모두 있어요`;
+          const done = way === 'move' ? '옮겼어요' : '복사했어요';
+          const had = day.length - added;
+          const text = `${nameOf(to)} ${to.days.length}일차로 ${done}`;
+          return had > 0 ? `${text}. 이미 날짜를 정한 ${had}곳은 다시 담지 않았어요.` : text;
+        },
+      );
+    },
+  });
+}
+
+/** What can be done with one day. Only whoever has several trips is asked. */
+export function chooseDayWay(index: number, text: string, at: Element) {
+  ask({
+    title: `${index + 1}일차`,
+    text,
+    at,
+    options: [
+      {
+        label: '다른 일정으로 옮기기',
+        icon: 'go',
+        run: () => {
+          sendDay(index, 'move', at);
+        },
+      },
+      {
+        label: '다른 일정에 복사하기',
+        icon: 'copy',
+        run: () => {
+          sendDay(index, 'copy', at);
+        },
+      },
+    ],
+  });
+}
+
+/** A shared trip becomes one of the user's own, and never a part of one that is there. */
+export function importTrip(
+  { days, notes, date }: Pick<Trip, 'days' | 'notes' | 'date'>,
+  title: string,
+) {
+  const hasOthers = getTrips().trips.length > 0;
+  const name = hasOthers ? title.slice(0, MAX_NAME) : '';
+  tell(
+    () => updateTrip({ days, notes, date, name }, EMPTY_TRIP),
+    hasOthers ? '새 일정으로 가져왔어요' : '내 일정으로 가져왔어요',
+  );
+}

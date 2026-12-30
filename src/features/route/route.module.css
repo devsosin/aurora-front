@@ -92,6 +92,26 @@
   position: relative;
   padding: 0 8px 8px 20px;
 }
+/* With several trips: first the way to all of them, then the name of this one */
+.steps {
+  justify-content: flex-end;
+  min-height: 0;
+  padding: 8px 10px 0 12px;
+}
+.steps .toList {
+  margin-right: auto;
+  padding: 0 8px 0 4px;
+}
+.cardTitle {
+  padding: 0 20px 8px;
+}
+.cardTitle h2 {
+  font-size: 18px;
+}
+.cardTitle p {
+  color: var(--ink2);
+  font-size: 14px;
+}
 .cardFoot {
   padding: 12px 16px 16px;
   border-top: 1px solid var(--line);
@@ -135,9 +155,14 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.day svg {
+.day button:not(.dots) svg {
   width: 14px;
   height: 14px;
+}
+.day .dots {
+  flex: none;
+  /* As high as the row was without it */
+  margin: -8px -12px -8px 0;
 }
 .day b {
   font-weight: 500;
@@ -152,85 +177,106 @@
   font-size: 13px;
   font-weight: 400;
 }
+/* The name of the only trip */
 .tripName {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
   min-height: 32px;
   font-weight: 600;
-  text-align: left;
-}
-.tripName span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tripName svg {
-  flex: none;
-  color: var(--ink3);
 }
 .other {
   color: var(--ink2);
   font-size: 14px;
 }
-.other button,
-.trips li > button:not(.trip),
-.trips form button {
+.other button {
   min-height: 44px;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.trips {
-  max-height: 50dvh;
-  margin-top: 8px;
-  overflow: auto;
-  position: relative;
+/* From one trip to all of them */
+.toList {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 20px 0 16px;
+  color: var(--ink2);
+  font-weight: 500;
+}
+.toList:hover {
+  color: var(--ink);
+}
+.toList + .page {
+  padding-top: 4px;
+}
+.title:focus {
+  outline: none;
 }
 .trips li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 60px;
+  gap: 4px;
   border-bottom: 1px solid var(--line);
-}
-.trips li > button:not(.trip),
-.trips form button {
-  flex: none;
-  min-width: 32px;
-  color: var(--ink2);
-  font-size: 14px;
-  font-weight: 500;
 }
 .trip {
   flex: 1;
-  min-width: 0;
-  min-height: 60px;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 0 14px;
+  align-items: center;
+  padding: 12px 0;
   text-align: left;
 }
-.trip span,
-.trip small {
+.cover {
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--up);
+  color: var(--ink3);
+}
+.trip :is(b, small, em) {
   display: block;
   overflow: hidden;
+  line-height: 1.45;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.trip span {
+.trip b {
+  font-size: 16px;
   font-weight: 600;
 }
-.trip[aria-current] span {
-  color: var(--accent);
-}
-.trip small {
-  color: var(--ink3);
+.trip small,
+.trip em {
   font-size: 13px;
 }
-.trips form {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.trip small {
+  color: var(--ink2);
+}
+.trip small.dated {
+  color: var(--ink);
+}
+.trip em {
+  font-style: normal;
+  font-weight: 600;
+}
+.trip[aria-current] b,
+.trip em {
+  color: var(--accent);
+}
+.trip:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.trips .dots {
+  flex: none;
+}
+.newTrip {
+  margin-top: 16px;
+}
+.oneField {
+  margin-top: 12px;
 }
 .hint {
   color: var(--ink2);
@@ -603,7 +649,13 @@
 .pageHead {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 4px;
+}
+.pageHead h1 {
+  flex: 1;
+}
+.pageHead .share {
+  flex: none;
 }
 .share {
   display: flex;

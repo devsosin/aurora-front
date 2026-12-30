@@ -29,14 +29,14 @@ export function RouteStory({ route, wanted, shown, onShow }: RouteStoryProps) {
   const navigate = useNavigate();
   const cities = useQuery(citiesQuery);
   const data = useTrips();
-  const { days } = currentTrip(data);
+  const { days, routes } = currentTrip(data);
   const { city, stops, companions, duration } = route;
   const title = routeTitle(route);
   /** Without a day the course can be the trip at once. */
   const isEmpty = days.length === 0;
   const isKept =
     !isEmpty &&
-    (data.routes.some((kept) => kept.articleId === route.articleId) ||
+    (routes.some((kept) => kept.articleId === route.articleId) ||
       stops.every((stop) => hasPlace(days, stop.id)));
   const photos = stops.flatMap((stop) => photoOf(stop.id) ?? []).slice(0, PHOTOS);
   const facts = [...companions.map((c) => WITH[c]), duration && durationLabel(duration)];
@@ -84,7 +84,7 @@ export function RouteStory({ route, wanted, shown, onShow }: RouteStoryProps) {
           onClick={(event) => {
             const centres = cities.data ?? [];
             if (isKept) chooseRouteDay(route, centres, wanted, event.currentTarget);
-            else if (!isEmpty) keepRoute(route);
+            else if (!isEmpty) keepRoute(route, event.currentTarget);
             else {
               startFrom(route, centres, wanted);
               void navigate({

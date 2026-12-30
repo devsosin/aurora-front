@@ -5,7 +5,7 @@ import { citiesQuery } from '../lib/api/queries';
 import type { City } from '../lib/api/types';
 import type { View } from '../lib/area';
 import type { ListSearch } from '../lib/search';
-import { citiesOf } from '../lib/trip/cities';
+import { citiesOfTrip } from '../lib/trip/cities';
 import { currentTrip, getTrips } from '../lib/trip/store';
 
 const KEY = 'aurora-city';
@@ -38,7 +38,7 @@ export function lastCity(): string | undefined {
   } catch {
     // Blocked storage
   }
-  return citiesOf(currentTrip(getTrips()).days.flat())[0];
+  return citiesOfTrip(currentTrip(getTrips()))[0];
 }
 
 export function rememberCity(city: string) {

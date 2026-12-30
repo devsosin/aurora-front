@@ -39,6 +39,16 @@
   display: grid;
   place-items: center;
 }
+.options img {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+/* Trips can be many: the title stays. */
+.options {
+  max-height: 60dvh;
+  overflow: auto;
+}
 .icon {
   color: var(--ink2);
 }

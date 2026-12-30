@@ -12,6 +12,9 @@ export interface CityCentre {
 const IN_CITY_KM = 20;
 /** More cities than this make no name. */
 const NAMED = 3;
+/** Characters of a name */
+export const MAX_NAME = 30;
+export const NEW_TRIP = '새 일정';
 
 /** Each once, in the order of the visit */
 export const citiesOf = (places: readonly Pick<TripPlace, 'city'>[]) => [
@@ -20,14 +23,32 @@ export const citiesOf = (places: readonly Pick<TripPlace, 'city'>[]) => [
 
 export const cityList = (places: readonly Pick<TripPlace, 'city'>[]) => citiesOf(places).join(', ');
 
-/** What the user called it, or its cities */
-export function tripName({ name, days }: Pick<Trip, 'name' | 'days'>) {
-  const cities = citiesOf(days.flat());
-  if (name) return name;
-  if (cities.length === 0) return '새 일정';
+type Named = Pick<Trip, 'id' | 'name' | 'days' | 'places' | 'routes'>;
+
+/** Of its places, or else of the courses in it */
+export const citiesOfTrip = ({ days, places, routes }: Omit<Named, 'id' | 'name'>) => {
+  const cities = citiesOf([...days.flat(), ...places]);
+  return cities.length > 0 ? cities : citiesOf(routes);
+};
+
+/** What a trip without a name goes by. "새 일정" while nothing is in it */
+export function namedByCities(trip: Omit<Named, 'id' | 'name'>) {
+  const cities = citiesOfTrip(trip);
+  if (cities.length === 0) return NEW_TRIP;
   return cities.length > NAMED
     ? `${cities.slice(0, NAMED - 1).join(', ')} 외 ${cities.length - NAMED + 1}개 도시`
     : cities.join(', ');
+}
+
+/** What the user called it, or its cities. The second one of `trips` through the same is "오사카 2". */
+export function tripName(trip: Named, trips: readonly Named[] = []) {
+  if (trip.name) return trip.name;
+  const name = namedByCities(trip);
+  const at = trips.findIndex(({ id }) => id === trip.id);
+  const before = trips
+    .slice(0, Math.max(0, at))
+    .filter((other) => !other.name && namedByCities(other) === name).length;
+  return before > 0 ? `${name} ${before + 1}` : name;
 }
 
 /** The courses of a city also stop in others, and do not say so: the middle of a city tells. */

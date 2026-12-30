@@ -17,24 +17,13 @@ export interface TripPlace extends PlacePin {
   city: string;
 }
 
-/** A trip that the user plans. A place is in it at most once. */
-export interface Trip {
-  /** Made in the browser and never changed. Empty only in `EMPTY_TRIP` */
-  id: string;
-  /** Given by the user. Empty: the trip goes by its cities */
-  name: string;
-  /** No day is empty */
-  days: TripPlace[][];
-  /** By place ID, only of places in `days` */
-  notes: Record<string, string>;
-  /** First day, `YYYY-MM-DD`, or empty */
-  date: string;
-  companion: Companion | null;
-  items: CheckItem[];
-  /** The pasted answer of the AI */
-  answer: string;
-  /** Place IDs in the order they were numbered when the question was copied */
-  asked: number[];
+/** Kept without a day ("날짜 미정"). It is not on a day of its trip. */
+export interface SavedPlace extends PlacePin {
+  city: string;
+  authorCount: number;
+  reason: string | null;
+  /** What was written about it while it was on a day */
+  note?: string;
 }
 
 /** The order of places in someone's blog post. Never made up. */
@@ -47,37 +36,52 @@ export interface TravellerRoute {
   stops: PlacePin[];
 }
 
-/**
- * Kept without a day ("날짜 미정"), for all trips. One that is also in the current trip shows only
- * there.
- */
-export interface SavedPlace extends PlacePin {
-  city: string;
-  authorCount: number;
-  reason: string | null;
-  /** What was written about it while it was on a day. The version before this one leaves it out */
-  note?: string;
+/** A trip that the user plans. A place is in it at most once, on a day or without one. */
+export interface Trip {
+  /** Made in the browser and never changed. Empty only in `EMPTY_TRIP` */
+  id: string;
+  /** Given by the user. Empty: the trip goes by its cities */
+  name: string;
+  /** No day is empty */
+  days: TripPlace[][];
+  /** Without a day */
+  places: SavedPlace[];
+  /** Courses that wait for their days */
+  routes: TravellerRoute[];
+  /** By place ID, only of places in `days` */
+  notes: Record<string, string>;
+  /** First day, `YYYY-MM-DD`, or empty */
+  date: string;
+  companion: Companion | null;
+  items: CheckItem[];
+  /** The pasted answer of the AI */
+  answer: string;
+  /** Place IDs in the order they were numbered when the question was copied */
+  asked: number[];
+  /** When it was opened last, in milliseconds: the list has the latest ones first */
+  opened: number;
 }
 
 /** Saved things are kept whole: there is no request for them by ID. */
 export interface TripData {
   trips: Trip[];
-  /** Where new places go. Empty: a new trip, which is kept from its first place on */
+  /** The open one, where new places go. Empty: a new trip, which is kept from its first place on */
   currentId: string;
-  places: SavedPlace[];
-  routes: TravellerRoute[];
 }
 
 export const EMPTY_TRIP: Trip = {
   id: '',
   name: '',
   days: [],
+  places: [],
+  routes: [],
   notes: {},
   date: '',
   companion: null,
   items: ['hours', 'book', 'way', 'closed'],
   answer: '',
   asked: [],
+  opened: 0,
 };
 
-export const EMPTY_DATA: TripData = { trips: [], currentId: '', places: [], routes: [] };
+export const EMPTY_DATA: TripData = { trips: [], currentId: '' };

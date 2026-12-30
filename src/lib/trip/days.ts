@@ -4,7 +4,7 @@ import type { TripPlace } from './types';
 
 /** Within the cities of a day */
 const FAR_KM = 40;
-/** Straight. Day trips go up to about 130 km; more than this between two places is another trip. */
+/** Straight. Day trips go up to about 130 km; more than this between two places is too far for one day. */
 const DAY_TRIP_KM = 150;
 /**
  * Six stops of an hour and a half fill nine hours without the way between them. Blog posts of three
@@ -102,10 +102,6 @@ const kmInCities = (day: TripPlace[]) =>
 
 const hasLongWay = (day: TripPlace[]) =>
   legs(day).some(([from, to]) => distanceKm(from, to) > DAY_TRIP_KM);
-
-/** Far from every place of the trip: it probably belongs to another one. */
-export const isFarFrom = (days: readonly PlacePin[][], place: PlacePin) =>
-  days.length > 0 && days.flat().every((other) => distanceKm(other, place) > DAY_TRIP_KM);
 
 /** Why the day should be split, or null. The way to a city nearby and back is what a day trip is. */
 export function splitHint(day: TripPlace[]): string | null {

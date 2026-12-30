@@ -2,18 +2,18 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMemo, useRef } from 'react';
-import { Icon } from '../../components/Icon';
+import { BackToTrip } from '../../components/BackToTrip';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
 import { addNotes } from '../../components/routeActions';
 import { hasRouteCard } from '../../components/screen';
 import { showToast } from '../../components/toast';
-import { Button, ButtonLink, Notice, backLink, field, primaryButton } from '../../components/ui';
+import { Button, ButtonLink, Notice, field, primaryButton } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
 import { citiesQuery } from '../../lib/api/queries';
 import { buildQuestion, readAnswer } from '../../lib/trip/question';
-import { updateTrip, useTrip, useTrips } from '../../lib/trip/store';
+import { updateTrip, useTrip } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CHECK_ITEMS } from '../../lib/trip/types';
 import { CHECK_TITLE, WITH, isCompanion } from '../../lib/words';
@@ -31,7 +31,7 @@ export function CheckPage(): ReactNode {
   const search = useSearch({ from: '__root__' });
   const navigate = useNavigate();
   const trip = useTrip();
-  const hasUndated = useTrips().places.length > 0;
+  const hasUndated = trip.places.length > 0;
   const { days, date, companion, items, answer, asked } = trip;
   const question = useRef<HTMLPreElement>(null);
   const places = useMemo(() => days.flat(), [days]);
@@ -77,9 +77,7 @@ export function CheckPage(): ReactNode {
 
   return (
     <>
-      <Link className={backLink} to="/city/$city/my-route" params={{ city }} search={search}>
-        <Icon name="back" />내 일정
-      </Link>
+      <BackToTrip city={city} search={search} />
       {places.length === 0 ? (
         <Notice
           title="점검할 일정이 없어요"

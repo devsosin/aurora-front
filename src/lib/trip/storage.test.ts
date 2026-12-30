@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { pin, stop } from '../../test/fixtures';
 import { tripName } from './cities';
-import { undatedOf } from './kept';
 import { loadTrips, saveTrips } from './storage';
 import { EMPTY_DATA, EMPTY_TRIP } from './types';
 
-const KEY = 'aurora-trips-v2';
+const KEY = 'aurora-trips-v3';
 const OLD_KEY = 'aurora-trips';
 const route = {
   articleId: 7,
@@ -25,11 +24,12 @@ it('reads what it wrote', () => {
         name: '봄 여행',
         days: [[stop(1, 'a'), stop(2, 'b', { city: '옛시' })]],
         notes: { 1: '메모' },
+        places: [{ ...pin(3, 'c'), city: '가상시', authorCount: 2, reason: null, note: '무료' }],
+        routes: [route],
+        opened: 5,
       },
     ],
     currentId: 'x',
-    places: [{ ...pin(3, 'c'), city: '가상시', authorCount: 2, reason: null }],
-    routes: [route],
   };
   expect(saveTrips(data)).toBe(true);
   expect(loadTrips()).toEqual(data);
@@ -40,16 +40,23 @@ it.each(['{not json', '[]', 'null', '{"version":99,"trips":[]}'])(
   (text) => {
     localStorage.setItem(KEY, text);
     expect(loadTrips()).toEqual(EMPTY_DATA);
-    expect(localStorage.getItem('aurora-trips-v2-unread')).toBe(text);
+    expect(localStorage.getItem('aurora-trips-v3-unread')).toBe(text);
   },
 );
 
 it('leaves out only the broken parts', () => {
   const broken = {
-    version: 2,
+    version: 3,
     trips: [
       {
         id: 'x',
+        places: [
+          { ...pin(1, 'on a day'), city: '가상시' },
+          { ...pin(4, 'd'), city: '가상시' },
+          pin(5, 'no city'),
+        ],
+        routes: [route, { ...route, articleId: 8, sourceUrl: 'javascript:alert(1)' }],
+        opened: 'now',
         days: [
           [stop(1, 'a'), { id: 2 }, null, stop(1, 'a')],
           'day',
@@ -65,17 +72,21 @@ it('leaves out only the broken parts', () => {
       { id: 'x', days: [] },
     ],
     currentId: 'gone',
-    places: [{ ...pin(4, 'd'), city: '가상시' }, pin(5, 'no city')],
-    routes: [route, { ...route, articleId: 8, sourceUrl: 'javascript:alert(1)' }],
   };
   localStorage.setItem(KEY, JSON.stringify(broken));
   expect(loadTrips()).toEqual({
     trips: [
-      { ...EMPTY_TRIP, id: 'x', days: [[stop(1, 'a')]], notes: { 1: '메모' }, items: ['rain'] },
+      {
+        ...EMPTY_TRIP,
+        id: 'x',
+        days: [[stop(1, 'a')]],
+        notes: { 1: '메모' },
+        items: ['rain'],
+        places: [{ ...pin(4, 'd'), city: '가상시', authorCount: 0, reason: null }],
+        routes: [route],
+      },
     ],
     currentId: 'x',
-    places: [{ ...pin(4, 'd'), city: '가상시', authorCount: 0, reason: null }],
-    routes: [route],
   });
 });
 
@@ -102,12 +113,12 @@ describe('what version 1 kept', () => {
   const keepOld = (data: unknown) => {
     localStorage.setItem(OLD_KEY, JSON.stringify(data));
   };
-  const names = () => loadTrips().trips.map(tripName);
+  const names = () => loadTrips().trips.map((trip) => tripName(trip));
 
   it('becomes one trip for each city, with everything in it', () => {
     keepOld(old);
-    const { trips, currentId, places, routes } = loadTrips();
-    expect(trips).toEqual([
+    const { trips, currentId } = loadTrips();
+    expect(trips).toMatchObject([
       {
         ...osaka,
         id: expect.stringMatching(/^[0-9a-f]{24}$/) as string,
@@ -121,11 +132,11 @@ describe('what version 1 kept', () => {
           [{ ...temple, city: '교토' }],
         ],
       },
-      { ...EMPTY_TRIP, id: trips[1]?.id, days: [[{ ...louvre, city: '파리' }]] },
+      // The saved place has a day here. The course goes with the open trip: 방콕 has no place.
+      { days: [[{ ...louvre, city: '파리' }]], places: [], routes: [] },
+      { days: [], places: [], routes: [route] },
     ]);
     expect(currentId).toBe(trips[1]?.id);
-    expect(places).toEqual(old.places);
-    expect(routes).toEqual(old.routes);
   });
 
   it('is converted once, and stays as it was', () => {
@@ -149,11 +160,11 @@ describe('what version 1 kept', () => {
     const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('full');
     });
-    expect(names()).toEqual(['오사카, 교토', '파리']);
+    expect(names()).toEqual(['오사카, 교토', '파리', '가상시']);
     write.mockRestore();
     expect(localStorage.getItem(KEY)).toBeNull();
     expect(localStorage.getItem(OLD_KEY)).toBe(JSON.stringify(old));
-    expect(names()).toEqual(['오사카, 교토', '파리']);
+    expect(names()).toEqual(['오사카, 교토', '파리', '가상시']);
     expect(localStorage.getItem(KEY)).not.toBeNull();
   });
 
@@ -184,8 +195,8 @@ describe('what version 1 kept', () => {
   it('comes back when the new one is unreadable', () => {
     keepOld(old);
     localStorage.setItem(KEY, '{cut off');
-    expect(names()).toEqual(['오사카, 교토', '파리']);
-    expect(localStorage.getItem('aurora-trips-v2-unread')).toBe('{cut off');
+    expect(names()).toEqual(['오사카, 교토', '파리', '가상시']);
+    expect(localStorage.getItem('aurora-trips-v3-unread')).toBe('{cut off');
   });
 });
 
@@ -198,50 +209,4 @@ it('works without storage', () => {
   });
   expect(loadTrips()).toEqual(EMPTY_DATA);
   expect(saveTrips(EMPTY_DATA)).toBe(false);
-});
-
-describe('what the version before "날짜 미정" kept', () => {
-  // As it wrote it: a place that is saved and on a day, one that is only saved, and a course
-  const own = {
-    trips: [
-      {
-        id: 'x',
-        name: '봄 여행',
-        days: [[stop(1, 'a')], [stop(2, 'b', { city: '옛시' })]],
-        notes: { 1: '메모' },
-        date: '2027-03-01',
-        companion: 'parents' as const,
-        items: ['rain' as const],
-        answer: '[1] 메모',
-        asked: [1, 2],
-      },
-      { ...EMPTY_TRIP, id: 'y', days: [[stop(5, 'e')]] },
-    ],
-    currentId: 'x',
-    places: [
-      { ...pin(1, 'a'), city: '가상시', authorCount: 2, reason: '이유' },
-      { ...pin(3, 'c'), city: '먼시', authorCount: 0, reason: null },
-    ],
-    routes: [route],
-  };
-  const text = JSON.stringify({ version: 2, ...own });
-
-  it('is all there, and is not rewritten by reading it', () => {
-    localStorage.setItem(KEY, text);
-    const data = loadTrips();
-    expect(data).toEqual(own);
-    expect(localStorage.getItem(KEY)).toBe(text);
-    // Shown once: on its day in this trip, without a day in the other one
-    expect(undatedOf(data).map(({ id }) => id)).toEqual([3]);
-    expect(undatedOf({ ...data, currentId: 'y' }).map(({ id }) => id)).toEqual([1, 3]);
-  });
-
-  it('is written in the same form, so that the old version can go on with it', () => {
-    const noted = { ...own, places: own.places.map((place) => ({ ...place, note: '새 메모' })) };
-    saveTrips(noted);
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? '') as Record<string, unknown>;
-    // The note of a place without a day is the only new field. The old version does not look at it.
-    expect(stored).toEqual({ version: 2, ...noted });
-    expect(loadTrips()).toEqual(noted);
-  });
 });

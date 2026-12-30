@@ -1,0 +1,35 @@
+.target {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 36px;
+  margin-top: 4px;
+  font-size: 14px;
+}
+.target span {
+  flex: none;
+  color: var(--ink2);
+}
+.target b {
+  overflow: hidden;
+  color: var(--accent);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.target:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.target svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--ink3);
+}
+@media (max-width: 899px), (hover: none) {
+  .target {
+    min-height: 44px;
+  }
+}

@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 import type MapView from '../features/map/MapView';
 import { mockApi } from '../test/api';
-import { city, keepOld, kept, picked, picks, pin, place } from '../test/fixtures';
+import { city, keepOld, kept, keptTrip, picked, picks, pin, place } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 
 type MapProps = ComponentProps<typeof MapView>;
@@ -84,7 +84,7 @@ it('adds a day trip under the city that it is in', async () => {
   mockApi(API);
   const { user } = renderApp('/city/가상시');
   await user.click((await row()).getByRole('button', { name: '먼 절 일정에 담기' }));
-  expect(kept().places).toMatchObject([{ id: 9, city: '다른시' }]);
+  expect(keptTrip()?.places).toMatchObject([{ id: 9, city: '다른시' }]);
 });
 
 it('has them after a small move, and not where the map looks at something else', async () => {
@@ -197,10 +197,7 @@ it('says nothing about the way when it knows none of them', async () => {
   expect(screen.queryByText(/많이 가요/)).not.toBeInTheDocument();
 });
 
-it.each([
-  [/^1일차/, [[[1, 9]]]],
-  [/^새 일정에 담기/, [[[1]], [[9]]]],
-])('says that a day trip is far from all of the trip: %s', async (answer, trips) => {
+it('goes into the open trip, however far it is', async () => {
   // 278 km to the north, as 몽생미셸 is that far from 파리
   const far = { ...TEMPLE, lat: 3.5, dayTrip: { distanceKm: 278, by: ['tour'] } };
   mockApi({ ...API, '/picks': () => picks([...TOWERS, far]) });
@@ -209,10 +206,7 @@ it.each([
   await user.click((await row()).getByRole('button', { name: '먼 절 일정에 담기' }));
   await user.click((await row()).getByRole('button', { name: /^먼 절, 담았어요/ }));
   const dialog = within(screen.getByRole('dialog'));
-  expect(dialog.getByText('지금 일정(가상시)에서 먼 곳이에요.')).toBeVisible();
-  expect(kept().trips.flatMap(({ days }) => days.flat())).not.toContainEqual(
-    expect.objectContaining({ id: 9 }),
-  );
-  await user.click(dialog.getByRole('button', { name: answer }));
-  expect(kept().trips.map(({ days }) => days.map((day) => day.map(({ id }) => id)))).toEqual(trips);
+  await user.click(dialog.getByRole('button', { name: /^1일차/ }));
+  expect(kept().trips).toHaveLength(1);
+  expect(keptTrip()?.days.map((day) => day.map(({ id }) => id))).toEqual([[1, 9]]);
 });

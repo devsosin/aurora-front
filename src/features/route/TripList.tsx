@@ -1,204 +1,121 @@
 import { useState } from 'react';
-import { Dialog, dialogActions } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
-import { deleteTrip, openTrip, renameTrip, startTrip } from '../../components/routeActions';
-import { Button, field } from '../../components/ui';
-import { citiesOf, tripName } from '../../lib/trip/cities';
-import { undatedOf } from '../../lib/trip/kept';
-import { useTrip, useTrips } from '../../lib/trip/store';
+import { coverOf, openTrip, startTrip } from '../../components/tripActions';
+import { secondaryButton } from '../../components/ui';
+import { NEW_TRIP, namedByCities, tripName } from '../../lib/trip/cities';
+import { inOrder, whenLabel } from '../../lib/trip/dates';
+import { isEmpty, keptLabel } from '../../lib/trip/kept';
+import { useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
-import { UNDATED, countLabel } from '../../lib/words';
+import { UNDATED } from '../../lib/words';
+import { TripMenu } from './TripMenu';
 import styles from './route.module.css';
 
-interface OpenProps {
-  /** Another trip was opened. */
-  onOpen?: (trip: Trip) => void;
+interface TripListProps {
+  /** One was chosen, the open one too, or null for a new one. It is open by now. */
+  onOpen: (trip: Trip | null) => void;
 }
 
-/** Someone with one trip needs no name for it, and finds the list below its days. */
-function useHasNames() {
-  const { trips } = useTrips();
-  const trip = useTrip();
-  return trip.name !== '' || trips.some(({ id }) => id !== trip.id);
-}
-
-/** Which of several trips this is, and the way to the others. */
-export function TripHead({ city, onOpen }: OpenProps & { city: string }) {
-  const { trips } = useTrips();
-  const trip = useTrip();
-  const [isOpen, setIsOpen] = useState(false);
-  if (!useHasNames()) return null;
-  const isHere = ({ days }: Trip) => citiesOf(days.flat()).includes(city);
-  const other = isHere(trip) ? undefined : trips.findLast(isHere);
+/** All trips: the next ones first, and those that are over folded at the end */
+export function TripList({ onOpen }: TripListProps) {
+  const { trips, currentId } = useTrips();
+  const { next, past } = inOrder(trips);
+  const [showsPast, setShowsPast] = useState(() => past.some(({ id }) => id === currentId));
+  const open = (trip: Trip) => {
+    if (trip.id !== currentId) openTrip(trip.id);
+    onOpen(trip);
+  };
+  const start = () => {
+    if (currentId) startTrip();
+    onOpen(null);
+  };
+  const rows = (some: Trip[]) =>
+    some.map((trip) => (
+      <Row
+        key={trip.id}
+        trip={trip}
+        name={tripName(trip, trips)}
+        isOpen={trip.id === currentId}
+        onOpen={open}
+      />
+    ));
   return (
     <>
-      <button
-        type="button"
-        className={styles.tripName}
-        aria-haspopup="dialog"
-        onClick={() => {
-          setIsOpen(true);
-        }}
-      >
-        <span>{tripName(trip)}</span>
-        <Icon name="down" />
-      </button>
-      {other && (
-        <p className={styles.other}>
-          {city} 일정이 따로 있어요.{' '}
-          <button
-            type="button"
-            onClick={() => {
-              openTrip(other.id);
-            }}
-          >
-            {city} 일정 보기
-          </button>
-        </p>
-      )}
-      {isOpen && (
-        <TripList
-          onOpen={onOpen}
-          onClose={() => {
-            setIsOpen(false);
-          }}
-        />
-      )}
-    </>
-  );
-}
-
-/** The same list for someone who has only one trip so far */
-export function TripsButton({ onOpen }: OpenProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  if (useHasNames()) return null;
-  return (
-    <>
-      <button
-        type="button"
-        className={styles.more}
-        aria-haspopup="dialog"
-        onClick={() => {
-          setIsOpen(true);
-        }}
-      >
-        일정 목록 보기
-      </button>
-      {isOpen && (
-        <TripList
-          onOpen={onOpen}
-          onClose={() => {
-            setIsOpen(false);
-          }}
-        />
-      )}
-    </>
-  );
-}
-
-function TripList({ onOpen, onClose }: OpenProps & { onClose: () => void }) {
-  const data = useTrips();
-  const { trips, currentId } = data;
-  const [renaming, setRenaming] = useState('');
-  return (
-    <Dialog title="일정 목록" onClose={onClose}>
       <ul className={styles.trips}>
-        {trips.map((trip) => (
-          <li key={trip.id}>
-            {trip.id === renaming ? (
-              <NameField
-                trip={trip}
-                onDone={() => {
-                  setRenaming('');
-                }}
-              />
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className={styles.trip}
-                  aria-current={trip.id === currentId ? 'true' : undefined}
-                  onClick={() => {
-                    onClose();
-                    if (trip.id === currentId) return;
-                    openTrip(trip.id);
-                    onOpen?.(trip);
-                  }}
-                >
-                  <span>{tripName(trip)}</span>{' '}
-                  <small>
-                    {trip.days.length > 0 ? countLabel(trip.days) : '날짜를 정한 곳이 없어요'}
-                  </small>
-                </button>
-                <button
-                  type="button"
-                  aria-label={`${tripName(trip)} 일정 이름 바꾸기`}
-                  onClick={() => {
-                    setRenaming(trip.id);
-                  }}
-                >
-                  이름 변경
-                </button>
-                <button
-                  type="button"
-                  aria-label={`${tripName(trip)} 일정 삭제`}
-                  onClick={() => {
-                    // The way back is a toast, which a dialog would cover.
-                    onClose();
-                    deleteTrip(trip);
-                  }}
-                >
-                  삭제
-                </button>
-              </>
-            )}
+        {currentId === '' && (
+          <li>
+            <button type="button" className={styles.trip} aria-current="true" onClick={start}>
+              <span className={styles.cover}>
+                <Icon name="plus" />
+              </span>
+              <span>
+                <b>{NEW_TRIP}</b>
+                <small>{UNDATED}</small>
+                <small>장소를 담으면 만들어져요</small>
+                <em>담을 일정</em>
+              </span>
+            </button>
           </li>
-        ))}
+        )}
+        {rows(next)}
       </ul>
-      {undatedOf(data).length > 0 && <p>&apos;{UNDATED}&apos;인 곳은 어느 일정에서나 보여요.</p>}
-      <div className={dialogActions}>
-        <Button onClick={onClose}>닫기</Button>
-        <Button
-          primary
+      {past.length > 0 && (
+        <button
+          type="button"
+          className={styles.fold}
+          aria-expanded={showsPast}
           onClick={() => {
-            onClose();
-            startTrip();
+            setShowsPast(!showsPast);
           }}
         >
-          새 일정 만들기
-        </Button>
-      </div>
-    </Dialog>
+          지난 일정 {past.length}개
+          <Icon name={showsPast ? 'up' : 'down'} />
+        </button>
+      )}
+      {showsPast && past.length > 0 && <ul className={styles.trips}>{rows(past)}</ul>}
+      <button type="button" className={`${secondaryButton} ${styles.newTrip}`} onClick={start}>
+        <Icon name="plus" />새 일정 만들기
+      </button>
+    </>
   );
 }
 
-const MAX_NAME = 30;
+interface RowProps {
+  trip: Trip;
+  name: string;
+  isOpen: boolean;
+  onOpen: (trip: Trip) => void;
+}
 
-/** Without a name the trip goes by its cities again. */
-function NameField({ trip, onDone }: { trip: Trip; onDone: () => void }) {
-  const [name, setName] = useState(trip.name);
+function Row({ trip, name, isOpen, onOpen }: RowProps) {
+  const cover = coverOf(trip);
+  // A name of its own does not say where the trip goes.
+  const about = [trip.name && !isEmpty(trip) && namedByCities(trip), keptLabel(trip)];
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        renameTrip(trip, name);
-        onDone();
-      }}
-    >
-      <input
-        className={field}
-        aria-label="일정 이름"
-        placeholder={tripName({ ...trip, name: '' })}
-        maxLength={MAX_NAME}
-        // Opened by a press on its button
-        // eslint-disable-next-line jsx-a11y/no-autofocus
-        autoFocus
-        value={name}
-        onChange={(event) => {
-          setName(event.target.value);
+    <li>
+      <button
+        type="button"
+        className={styles.trip}
+        aria-current={isOpen ? 'true' : undefined}
+        onClick={() => {
+          onOpen(trip);
         }}
-      />
-      <button type="submit">저장</button>
-    </form>
+      >
+        {cover ? (
+          <img className={styles.cover} src={cover} alt="" loading="lazy" />
+        ) : (
+          <span className={styles.cover}>
+            <Icon name="bag" />
+          </span>
+        )}
+        <span>
+          <b>{name}</b>{' '}
+          <small className={trip.date ? styles.dated : undefined}>{whenLabel(trip)}</small>{' '}
+          <small>{about.filter(Boolean).join(', ') || '아직 담은 곳이 없어요'}</small>{' '}
+          {isOpen && <em>담을 일정</em>}
+        </span>
+      </button>
+      <TripMenu trip={trip} isInList />
+    </li>
   );
 }

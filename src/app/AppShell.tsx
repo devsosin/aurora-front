@@ -31,11 +31,12 @@ import { formatView } from '../lib/area';
 import { useColorScheme } from '../lib/colorScheme';
 import type { ListSearch } from '../lib/search';
 import { toRoutesSearch } from '../lib/search';
-import { hasKept, placeCount, undatedOf } from '../lib/trip/kept';
-import { currentTrip, useTrips } from '../lib/trip/store';
+import { hasKept, placeCount } from '../lib/trip/kept';
+import { useTrip, useTrips } from '../lib/trip/store';
 import type { SavedPlace, TravellerRoute } from '../lib/trip/types';
 import { MapUnavailable } from './MapUnavailable';
 import { hideNews } from '../components/toast';
+import { useIsTripList } from '../components/tripSteps';
 import { tellWhereSavedIs } from './news';
 import { useAfterList } from './useAfterList';
 import { useMapLayout, useMapPlaces } from './useMapPlaces';
@@ -120,6 +121,8 @@ export function AppShell(): ReactNode {
     void navigate({
       to: '.',
       search: (old) => ({ ...old, at: formatView(next) }),
+      // Where the page leads back to stays the same.
+      state: true,
       replace: true,
     });
   };
@@ -152,8 +155,10 @@ export function AppShell(): ReactNode {
 
   useEffect(tellWhereSavedIs, []);
   const trips = useTrips();
-  const { days } = currentTrip(trips);
-  const count = placeCount(trips);
+  const trip = useTrip();
+  const { days, places: waiting, routes } = trip;
+  const count = placeCount(trip);
+  const isTripList = useIsTripList();
 
   // ── The trip on the map ──
   const [isTripOpen, setIsTripOpen] = useState(false);
@@ -167,9 +172,7 @@ export function AppShell(): ReactNode {
   const [looked, setLooked] = useState<{ route: TravellerRoute; from: string } | null>(null);
   const canLook = page === 'my-route' || tripOnMap === 'card';
   const shownRoute =
-    looked?.from === pathname && canLook && trips.routes.includes(looked.route)
-      ? looked.route
-      : null;
+    looked?.from === pathname && canLook && routes.includes(looked.route) ? looked.route : null;
   const preview = shownRoute?.stops ?? stage.preview;
   const lines = useMemo(
     () =>
@@ -179,10 +182,7 @@ export function AppShell(): ReactNode {
     [preview, stage.shared, days],
   );
   const hidesUndated = preview !== null || stage.shared !== null || page === 'cities';
-  const undated = useMemo(
-    () => (hidesUndated ? NO_PLACES : undatedOf(trips)),
-    [hidesUndated, trips],
-  );
+  const undated = useMemo(() => (hidesUndated ? NO_PLACES : waiting), [hidesUndated, waiting]);
 
   const [day, setDay] = useState<PlacePin[] | null>(null);
   const showDay = useCallback(
@@ -258,7 +258,13 @@ export function AppShell(): ReactNode {
                 to="/city/$city/my-route"
                 params={{ city }}
                 search={search}
-                onClick={hideNews}
+                onClick={(event) => {
+                  hideNews();
+                  if (!isTripList) return;
+                  // The trip is one step back from its list.
+                  event.preventDefault();
+                  router.history.back();
+                }}
               >
                 내 일정 {count > 0 && <b>{count}</b>}
               </Link>
@@ -343,6 +349,17 @@ export function AppShell(): ReactNode {
                   hideNews();
                   setIsTripOpen(!isTripOpen);
                 }}
+                onGo={
+                  // These two are not about a city.
+                  page === 'check' || page === 'shared'
+                    ? undefined
+                    : (next) =>
+                        void navigate({
+                          to: page === 'routes' ? '/city/$city/routes' : '/city/$city',
+                          params: { city: next },
+                          search: { ...search, at: undefined, q: undefined },
+                        })
+                }
               />
             )}
           </div>

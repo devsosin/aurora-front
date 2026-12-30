@@ -3,6 +3,8 @@ import { useSyncExternalStore } from 'react';
 export interface Toast {
   text: string;
   undo?: () => void;
+  /** Something else that can be done now */
+  more?: { label: string; run: () => void };
   /** Until it is pressed away or something else is said */
   stays?: boolean;
 }
@@ -23,8 +25,8 @@ export function showNews(text: string) {
 }
 
 /** Tells what was done, for a moment. */
-export function showToast(text: string, undo?: () => void) {
-  set({ text, undo });
+export function showToast(text: string, undo?: () => void, more?: Toast['more']) {
+  set({ text, undo, more });
 }
 
 /** Whoever opens what the news is about knows it. */

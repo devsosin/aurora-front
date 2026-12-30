@@ -1,56 +1,115 @@
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
+import { useIsTripList } from '../../components/tripSteps';
 import { usePageTitle } from '../../components/usePageTitle';
-import { citiesOf } from '../../lib/trip/cities';
-import { keptLabel, splitUndated } from '../../lib/trip/kept';
-import { currentTrip, useTrips } from '../../lib/trip/store';
+import { citiesOfTrip } from '../../lib/trip/cities';
+import { hasSeveral } from '../../lib/trip/kept';
+import { useTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
-import { ShareButton } from './ShareButton';
 import { CheckLink, TripBody } from './TripBody';
+import { BackToList, TripButtons, TripTitle, useAbout, useTripTitle } from './TripHead';
+import { TripList } from './TripList';
+import { FromTripContext } from './fromTrip';
 import styles from './route.module.css';
 
-/** The user's trip where the map has no room for the card, and at its old addresses. */
+/**
+ * The user's trip where the map has no room for the card, and at its old addresses. The list of all
+ * trips is one step further in the history, at the same address: the way back from it leads to the
+ * trip, whichever is open by then.
+ */
 export function MyRoutePage(): ReactNode {
+  const { id, days, places } = useTrip();
+  // With those that have no day yet: giving them one must not move the map.
+  const shown = useMemo(() => [...days.flat(), ...places], [days, places]);
+  useShowOnMap({ places: shown, frame: `my-route|${id}`, whole: true });
+  usePageTitle('내 일정');
+  return useIsTripList() ? <ListPage /> : <TripPage />;
+}
+
+/** The rest of the app goes on in a city of the trip. */
+const cityOf = (trip: Trip | null, city: string) => {
+  const cities = trip ? citiesOfTrip(trip) : [];
+  return cities.includes(city) ? undefined : cities[0];
+};
+
+function TripPage() {
   const city = useCity();
   const navigate = useNavigate();
   const search = useSearch({ from: '__root__' });
-  const data = useTrips();
-  const { id, days } = currentTrip(data);
-  // With those that have no day yet: giving them one must not move the map.
-  const places = useMemo(
-    () => [...days.flat(), ...splitUndated(data, city).near],
-    [days, data, city],
+  const { id, days } = useTrip();
+  const title = useTripTitle();
+  const about = useAbout();
+  usePanelPage(`my-route|${id}`, { title, note: about || undefined, restores: true });
+  return (
+    <FromTripContext value={true}>
+      <BackToList
+        onOpen={() => {
+          void navigate({
+            to: '/city/$city/my-route',
+            params: { city },
+            search,
+            state: { isTripList: true },
+          });
+        }}
+      />
+      <div className={styles.page}>
+        <div className={styles.pageHead}>
+          <TripTitle as="h1">{title}</TripTitle>
+          <TripButtons />
+        </div>
+        {about && <p className={styles.summary}>{about}</p>}
+        <TripBody city={city} search={search} />
+        {days.length > 0 && (
+          <div className={styles.check}>
+            <CheckLink city={city} search={search} />
+          </div>
+        )}
+      </div>
+    </FromTripContext>
   );
-  useShowOnMap({ places, frame: `my-route|${id}`, whole: true });
-  usePageTitle('내 일정');
-  const summary = keptLabel(data) || undefined;
-  usePanelPage(`my-route|${city}`, { title: '내 일정', note: summary });
+}
 
-  // The rest of the app goes on in a city of the trip.
-  const goAlong = (trip: Trip) => {
-    const cities = citiesOf(trip.days.flat());
-    const [first] = cities;
-    if (!first || cities.includes(city)) return;
-    void navigate({ to: '/city/$city/my-route', params: { city: first }, replace: true });
+function ListPage() {
+  const city = useCity();
+  const navigate = useNavigate();
+  const router = useRouter();
+  const isNeeded = hasSeveral(useTrips());
+  usePanelPage('my-trips', { title: LIST_TITLE });
+
+  // Once: another step back would leave the trip.
+  const isLeaving = useRef(false);
+  const leave = (next?: string) => {
+    if (isLeaving.current) return;
+    isLeaving.current = true;
+    if (next) {
+      const stop = router.history.subscribe(() => {
+        stop();
+        void navigate({ to: '/city/$city/my-route', params: { city: next }, replace: true });
+      });
+    }
+    router.history.back();
   };
+  // One trip is left, or this was opened again with the way forward.
+  useEffect(() => {
+    if (isNeeded || isLeaving.current) return;
+    isLeaving.current = true;
+    router.history.back();
+  }, [isNeeded, router]);
 
   return (
     <div className={styles.page}>
-      <div className={styles.pageHead}>
-        <h1 tabIndex={-1}>내 일정</h1>
-        {days.length > 0 && <ShareButton />}
-      </div>
-      {summary && <p className={styles.summary}>{summary}</p>}
-      <TripBody city={city} search={search} onOpen={goAlong} />
-      {days.length > 0 && (
-        <div className={styles.check}>
-          <CheckLink city={city} search={search} />
-        </div>
-      )}
+      <h1 tabIndex={-1}>{LIST_TITLE}</h1>
+      <TripList
+        onOpen={(trip) => {
+          leave(cityOf(trip, city));
+        }}
+      />
     </div>
   );
 }
+
+const LIST_TITLE = '일정 목록';

@@ -4,7 +4,18 @@ import { encodeTrip } from '../../lib/trip/link';
 import type { TripPlace } from '../../lib/trip/types';
 import { EMPTY_TRIP } from '../../lib/trip/types';
 import { mockApi } from '../../test/api';
-import { keepOld, kept, picked, picks, place, reason, stop } from '../../test/fixtures';
+import {
+  keepOld,
+  keepTrips,
+  keepVersion2,
+  kept,
+  picked,
+  picks,
+  place,
+  reason,
+  stop,
+  undated,
+} from '../../test/fixtures';
 import { renderApp } from '../../test/renderApp';
 
 const [tower, park, market] = [stop(1, '탑'), stop(2, '공원'), stop(3, '시장')];
@@ -49,7 +60,7 @@ it('shows the days, with a request only for places outside of the popular ones',
   expect(screen.getByText('<b>현금</b> https://x.example')).toBeVisible();
   expect(screen.queryByRole('button', { name: /담기|빼기|메모/ })).not.toBeInTheDocument();
   expect(requests.filter((path) => path.includes('/places/'))).toEqual(['/v1/places/3']);
-  expect(localStorage.getItem('aurora-trips-v2')).toBeNull();
+  expect(localStorage.getItem('aurora-trips-v3')).toBeNull();
 });
 
 it('takes the route over at once when there is none yet', async () => {
@@ -57,7 +68,7 @@ it('takes the route over at once when there is none yet', async () => {
   const { user, url } = renderApp(linkOf([[tower], [park]], { 2: '무료' }, '2026-12-30'));
   await user.click(await button('내 일정으로 가져오기'));
   expect(url()).toBe('/city/가상시/my-route');
-  expect(screen.getByText('일정을 가져왔어요')).toBeVisible();
+  expect(screen.getByText('내 일정으로 가져왔어요')).toBeVisible();
   expect(keptIds()).toEqual([[1], [2]]);
   expect(current()).toMatchObject({ notes: { 2: '무료' }, date: '2026-12-30' });
 });
@@ -72,9 +83,35 @@ it('makes another trip of it when there is one, with a way back', async () => {
   expect(kept().trips).toHaveLength(2);
   expect(kept().trips[0]).toMatchObject(own);
   expect(keptIds()).toEqual([[1, 2]]);
+  expect(current()?.name).toBe('공유받은 가상시');
+  expect(screen.getByText('새 일정으로 가져왔어요')).toBeVisible();
   await user.click(await button('되돌리기'));
   expect(kept().trips).toHaveLength(1);
   expect(current()).toMatchObject(own);
+});
+
+it('is not mixed with what waits for a day in the open trip', async () => {
+  mockApi(API);
+  keepTrips({ name: '봄에', places: [undated(3, '시장')] });
+  const { user } = renderApp(linkOf([[tower]]));
+  expect(await screen.findByText(/지금 있는 일정은 그대로예요/)).toBeVisible();
+  await user.click(await button('내 일정으로 가져오기'));
+  expect(kept().trips).toMatchObject([
+    { name: '봄에', days: [], places: [{ id: 3 }] },
+    { days: [[{ id: 1 }]], places: [] },
+  ]);
+});
+
+it('opens an old link in a browser with the data of the version before', async () => {
+  mockApi(API);
+  keepVersion2({ trips: [], places: [undated(3, '시장')] });
+  const { user } = renderApp(linkOf([[tower], [park]]));
+  await user.click(await button('내 일정으로 가져오기'));
+  expect(kept().trips).toMatchObject([
+    { days: [], places: [{ id: 3 }] },
+    { days: [[{ id: 1 }], [{ id: 2 }]], places: [] },
+  ]);
+  expect(localStorage.getItem('aurora-trips-v2')).toContain('시장');
 });
 
 it('opens a trip through several cities, each place with its own', async () => {
