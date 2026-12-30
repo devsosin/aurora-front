@@ -1,6 +1,8 @@
 import type { RouterHistory } from '@tanstack/react-router';
 import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router';
 import { lastCity } from '../components/destination';
+import { FirstVisit } from '../components/guide/FirstVisit';
+import { isFirstVisit } from '../components/guide/visit';
 import { CitiesPage } from '../features/city/CitiesPage';
 import { CityPage } from '../features/city/CityPage';
 import { CheckPage } from '../features/check/CheckPage';
@@ -20,7 +22,7 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   beforeLoad: openLastCity,
-  component: CitiesPage,
+  component: StartPage,
 });
 // Addresses of the site before this one: the end of its login, and the page as a file. What came with
 // the login is left out of the address.
@@ -76,11 +78,20 @@ const savedRoute = createRoute({
   beforeLoad: openTrip,
 });
 
+function StartPage() {
+  return (
+    <>
+      <CitiesPage />
+      <FirstVisit way="start" />
+    </>
+  );
+}
+
 // Apart from the routes: a redirect knows all of them, so its type inside of one would be circular.
 /** A first visit has none: it starts with the question where to go. */
 function openLastCity({ search }: { search: ListSearch }) {
   const city = lastCity();
-  if (!city) return;
+  if (!city || isFirstVisit()) return;
   throw redirect({
     to: '/city/$city',
     params: { city },

@@ -14,12 +14,12 @@ import type { City } from '../../lib/api/types';
 import { hasTyped } from '../../lib/hangul';
 import type { ListSearch } from '../../lib/search';
 import { useTrip } from '../../lib/trip/store';
+import { ASK_CITY, CITY_SEARCH } from '../../lib/words';
 import styles from './city.module.css';
 import { ALL, countriesOf, inView, regionOf, regionsOf } from './regions';
 
 const ONLY_WITH_REVIEWS = '여행 후기가 모인 도시만 보여 드려요.';
 const NONE: City[] = [];
-const ASK = '어디로 가세요?';
 
 /** So many cities of a region are shown among all of them. The rest open with the region. */
 const MAIN = 6;
@@ -48,7 +48,7 @@ export function CityPicker({ missing }: CityPickerProps): ReactNode {
   const [name, setName] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   usePageTitle(last || missing ? '도시 고르기' : undefined);
-  usePanelPage('cities', { title: ASK });
+  usePanelPage('cities', { title: ASK_CITY });
 
   const all = useMemo(
     () => (cities.data ?? NONE).toSorted((a, b) => b.authorCount - a.authorCount),
@@ -105,7 +105,7 @@ export function CityPicker({ missing }: CityPickerProps): ReactNode {
         ) : (
           <div className={styles.ask}>
             <h1 ref={heading} tabIndex={-1}>
-              {ASK}
+              {ASK_CITY}
             </h1>
           </div>
         )}
@@ -113,8 +113,8 @@ export function CityPicker({ missing }: CityPickerProps): ReactNode {
           <Icon name="search" />
           <input
             type="search"
-            placeholder="도시나 나라 이름"
-            aria-label="도시나 나라 이름 검색"
+            placeholder={CITY_SEARCH}
+            aria-label={`${CITY_SEARCH} 검색`}
             autoComplete="off"
             value={name}
             onChange={(event) => {

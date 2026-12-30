@@ -6,7 +6,7 @@ import { hasPlace } from '../lib/trip/days';
 import { datedCount } from '../lib/trip/kept';
 import { currentTrip, useTrips } from '../lib/trip/store';
 import type { TravellerRoute } from '../lib/trip/types';
-import { WITH, durationLabel } from '../lib/words';
+import { TAKE_TRIP, WITH, durationLabel } from '../lib/words';
 import styles from './RouteStory.module.css';
 import { Icon } from './Icon';
 import { photoOf } from './photos';
@@ -103,7 +103,7 @@ export function RouteStory({ route, wanted, shown, onShow }: RouteStoryProps) {
               <Icon name="down" />
             </>
           ) : isEmpty ? (
-            '내 일정으로 가져오기'
+            TAKE_TRIP
           ) : (
             '내 일정에 담기'
           )}

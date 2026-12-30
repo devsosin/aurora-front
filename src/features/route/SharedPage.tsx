@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate, useSearch } from '@tanstack/react-route
 import type { ReactNode } from 'react';
 import { use, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PlaceRow } from '../../components/PlaceRow';
+import { FirstVisit } from '../../components/guide/FirstVisit';
 import { colorVar, dayColor } from '../../components/dayColor';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
@@ -17,7 +18,7 @@ import { decodeTrip } from '../../lib/trip/link';
 import { dayLabel } from '../../lib/trip/dates';
 import { useTrips } from '../../lib/trip/store';
 import type { Trip, TripPlace } from '../../lib/trip/types';
-import { countLabel, placeMeta } from '../../lib/words';
+import { TAKE_TRIP, countLabel, placeMeta, sharedTitle } from '../../lib/words';
 import styles from './route.module.css';
 import { useSharedRoute } from './sharedPlaces';
 
@@ -26,7 +27,7 @@ export function SharedPage(): ReactNode {
   const city = useCity();
   const code = useLocation({ select: (location) => location.hash });
   const trip = useMemo(() => decodeTrip(city, code), [city, code]);
-  const title = `공유받은 ${typeof trip === 'string' ? city : cityList(trip.days.flat())} 일정`;
+  const title = sharedTitle(typeof trip === 'string' ? city : cityList(trip.days.flat()));
   usePageTitle(title);
   usePanelPage(`shared|${city}|${code}`, { title, restores: true });
   return typeof trip === 'string' ? (
@@ -102,6 +103,7 @@ function SharedRouteView({ city, code, title, trip }: SharedRouteViewProps) {
   const { days, notes, gone, failed } = route;
   return (
     <>
+      <FirstVisit way="shared" isReady={!isLoading && places.length > 0} />
       <div className={styles.sharedHead}>
         <h1 tabIndex={-1}>{title}</h1>
         <p className={styles.summary}>{isLoading ? '\u00a0' : countLabel(pins)}</p>
@@ -212,11 +214,7 @@ function ImportBar({ city, shared, missing }: { city: string; shared: Shared; mi
           });
         }}
       >
-        {own
-          ? '내 일정에서 보기'
-          : missing > 0
-            ? `${missing}곳 빼고 내 일정으로 가져오기`
-            : '내 일정으로 가져오기'}
+        {own ? '내 일정에서 보기' : missing > 0 ? `${missing}곳 빼고 ${TAKE_TRIP}` : TAKE_TRIP}
       </Button>
       {!own && trips.length > 0 && (
         <p className={styles.fixed}>새 일정으로 추가돼요. 지금 있는 일정은 바뀌지 않아요.</p>

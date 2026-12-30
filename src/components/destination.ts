@@ -30,10 +30,13 @@ export function useCityView(city: string): View | null {
   );
 }
 
+/** Whether a city was opened in this browser before, not only through a link to a place in it */
+export const hasOpenedCity = () => localStorage.getItem(KEY) !== null;
+
 /** The one that was open last, or else one of the user's trip. Undefined on a first visit. */
 export function lastCity(): string | undefined {
   try {
-    const city = localStorage.getItem(KEY);
+    const city = localStorage.getItem(KEY) ?? sessionStorage.getItem(KEY);
     if (city) return city;
   } catch {
     // Blocked storage
@@ -41,9 +44,10 @@ export function lastCity(): string | undefined {
   return citiesOfTrip(currentTrip(getTrips()))[0];
 }
 
-export function rememberCity(city: string) {
+/** `isChosen`: also for the next visits, and not only until the tab is closed */
+export function rememberCity(city: string, isChosen: boolean) {
   try {
-    localStorage.setItem(KEY, city);
+    (isChosen ? localStorage : sessionStorage).setItem(KEY, city);
   } catch {
     // The next visit starts with the question where to go.
   }

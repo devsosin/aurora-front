@@ -20,7 +20,7 @@ import { newId } from '../lib/trip/storage';
 import { isPlanned } from '../lib/trip/marks';
 import type { TravellerRoute, Trip } from '../lib/trip/types';
 import { EMPTY_TRIP } from '../lib/trip/types';
-import { UNDATED } from '../lib/words';
+import { TRIP_TAKEN, UNDATED } from '../lib/words';
 import type { Option } from './choice';
 import { ask } from './choice';
 import { askDates } from './dateChoice';
@@ -395,6 +395,6 @@ export function importTrip(
   const name = hasOthers ? title.slice(0, MAX_NAME) : '';
   tell(
     () => updateTrip({ days, notes, date, name }, EMPTY_TRIP),
-    hasOthers ? '새 일정으로 가져왔어요' : '내 일정으로 가져왔어요',
+    hasOthers ? '새 일정으로 가져왔어요' : TRIP_TAKEN,
   );
 }

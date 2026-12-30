@@ -14,6 +14,7 @@ import { Icon } from '../components/Icon';
 import { PREVIEW_COLOR, dayColor } from '../components/dayColor';
 import { cityLink, lastCity, rememberCity, useCity } from '../components/destination';
 import { MapListContext } from '../components/area';
+import { isFirstVisit } from '../components/guide/visit';
 import { MapLoading } from '../components/MapMessage';
 import type { MapPlace } from '../components/mapStage';
 import { EMPTY_STAGE, MapStageContext } from '../components/mapStage';
@@ -95,8 +96,10 @@ export function AppShell(): ReactNode {
   const cities = useQuery(citiesQuery);
   const here = cities.data?.find((one) => one.city === openCity);
   useEffect(() => {
-    if (here) rememberCity(here.city);
-  }, [here]);
+    if (!here) return;
+    // A link to one place or to the courses is not yet a choice of the city.
+    rememberCity(here.city, page === undefined || !isFirstVisit());
+  }, [here, page]);
 
   // What the panel covers changes with its height, without another size of the map.
   const covered = useCallback(() => panel.covered(), [panel]);
