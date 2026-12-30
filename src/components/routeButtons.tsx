@@ -1,5 +1,5 @@
 import { positionOf } from '../lib/trip/days';
-import { currentTrip, useTrips } from '../lib/trip/store';
+import { useTrip } from '../lib/trip/store';
 import type { SavedPlace } from '../lib/trip/types';
 import { Icon } from './Icon';
 import { colorVar, dayColor } from './dayColor';
@@ -20,10 +20,10 @@ interface KeepProps {
  * done with it then: another day, or out of the trip.
  */
 export function KeepButton({ place, isClosed = false, isWide = false }: KeepProps) {
-  const data = useTrips();
-  const day = positionOf(currentTrip(data).days, place.id)?.day;
+  const { days, places } = useTrip();
+  const day = positionOf(days, place.id)?.day;
   const isDated = day !== undefined;
-  const isKept = isDated || data.places.some(({ id }) => id === place.id);
+  const isKept = isDated || places.some(({ id }) => id === place.id);
   if (isClosed && !isKept) return null;
 
   const next = isClosed ? '빼기' : isDated ? '날짜 바꾸기' : '날짜 정하기';
@@ -42,7 +42,7 @@ export function KeepButton({ place, isClosed = false, isWide = false }: KeepProp
       aria-haspopup={isKept ? 'dialog' : undefined}
       onClick={(event) => {
         if (isKept) choosePlaceDay(place, isClosed, event.currentTarget);
-        else keepPlace(place);
+        else keepPlace(place, event.currentTarget);
       }}
     >
       {isDated ? !isWide && <span>{day + 1}일차</span> : <Icon name={isKept ? 'check' : 'plus'} />}

@@ -1,45 +1,65 @@
 import { expect, it } from 'vitest';
-import { pin, stop } from '../../test/fixtures';
-import { hasKept, keptLabel, splitUndated, undatedOf } from './kept';
-import { EMPTY_DATA, EMPTY_TRIP, type SavedPlace, type TripData } from './types';
+import { stop, undated } from '../../test/fixtures';
+import { tripName } from './cities';
+import { inOrder, isPast, whenLabel } from './dates';
+import { hasKept, hasSeveral, keptLabel } from './kept';
+import type { Trip } from './types';
+import { EMPTY_DATA, EMPTY_TRIP } from './types';
 
-const saved = (id: number, city: string): SavedPlace => ({
-  ...pin(id, `곳${id}`),
-  city,
-  authorCount: 1,
-  reason: null,
-});
-const data = (over: Partial<TripData>): TripData => ({ ...EMPTY_DATA, ...over });
-const trip = (...days: number[][]) => ({
-  trips: [
-    { ...EMPTY_TRIP, id: 'x', days: days.map((ids) => ids.map((id) => stop(id, `곳${id}`))) },
-  ],
-  currentId: 'x',
-});
-const ids = (places: SavedPlace[]) => places.map(({ id }) => id);
-
-it('shows a place once: on its day, or without one', () => {
-  const both = data({ ...trip([1], [2]), places: [saved(1, '가상시'), saved(3, '가상시')] });
-  expect(ids(undatedOf(both))).toEqual([3]);
-  expect(keptLabel(both)).toBe('2일, 3곳');
-});
+const trip = (over: Partial<Trip> = {}): Trip => ({ ...EMPTY_TRIP, id: 'x', ...over });
+const days = (count: number) => Array.from({ length: count }, (_, i) => [stop(i + 1, `곳${i}`)]);
 
 it('names what there is, and nothing while nothing is kept', () => {
-  expect(keptLabel(data({}))).toBe('');
-  expect(hasKept(data({}))).toBe(false);
+  expect(keptLabel(trip())).toBe('');
+  expect(keptLabel(trip({ places: [undated(1, '탑')] }))).toBe('1곳');
+  expect(keptLabel(trip({ days: days(2), places: [undated(3, '탑')] }))).toBe('2일, 3곳');
+  expect(hasKept(EMPTY_DATA)).toBe(false);
   // What is left of a trip that lost its places
-  expect(hasKept(data(trip()))).toBe(false);
-  expect(keptLabel(data({ places: [saved(1, '가상시')] }))).toBe('1곳');
+  expect(hasKept({ trips: [trip()], currentId: 'x' })).toBe(false);
+  expect(hasKept({ trips: [trip({ date: '2027-01-01' })], currentId: 'x' })).toBe(true);
 });
 
-it('sets apart the places of other cities, unless there is nothing else', () => {
-  const places = [saved(3, '먼시'), saved(4, '가상시'), saved(5, '열린시')];
-  const split = (over: Partial<TripData>, city: string) => {
-    const { near, far } = splitUndated(data({ places, ...over }), city);
-    return [ids(near), ids(far)];
-  };
-  // The trip is in 가상시.
-  expect(split(trip([1]), '열린시')).toEqual([[4, 5], [3]]);
-  expect(split({}, '열린시')).toEqual([[5], [3, 4]]);
-  expect(split({}, '다른시')).toEqual([[3, 4, 5], []]);
+it('counts a new trip beside another one', () => {
+  expect(hasSeveral(EMPTY_DATA)).toBe(false);
+  expect(hasSeveral({ trips: [trip()], currentId: 'x' })).toBe(false);
+  expect(hasSeveral({ trips: [trip()], currentId: '' })).toBe(true);
+});
+
+it('says when a trip is', () => {
+  const when = (date: string, count: number) => whenLabel(trip({ date, days: days(count) }));
+  expect(when('', 3)).toBe('날짜 미정');
+  expect(when('2027-01-16', 0)).toBe('2027년 1월 16일');
+  expect(when('2027-01-16', 3)).toBe('2027년 1월 16~18일');
+  expect(when('2027-01-31', 2)).toBe('2027년 1월 31일~2월 1일');
+  expect(when('2026-12-31', 2)).toBe('2026년 12월 31일~2027년 1월 1일');
+});
+
+it('has the next trips first, then those without a date, and those that are over apart', () => {
+  const all = [
+    trip({ id: 'old', date: '2026-08-01' }),
+    trip({ id: 'free', opened: 1 }),
+    trip({ id: 'late', date: '2027-05-01' }),
+    trip({ id: 'freer', opened: 9 }),
+    trip({ id: 'soon', date: '2027-01-01' }),
+    trip({ id: 'older', date: '2025-08-01' }),
+  ];
+  const { next, past } = inOrder(all, '2026-12-30');
+  expect(next.map(({ id }) => id)).toEqual(['soon', 'late', 'freer', 'free']);
+  expect(past.map(({ id }) => id)).toEqual(['old', 'older']);
+});
+
+it('is not over before its last day has passed', () => {
+  const short = trip({ date: '2026-12-29', days: days(2) });
+  expect(isPast(short, '2026-12-30')).toBe(false);
+  expect(isPast(short, '2026-12-31')).toBe(true);
+});
+
+it('tells trips through the same cities apart', () => {
+  const same = { places: [undated(1, '탑')] };
+  const trips = [
+    trip({ id: 'a', ...same }),
+    trip({ id: 'b', name: '봄' }),
+    trip({ id: 'c', ...same }),
+  ];
+  expect(trips.map((one) => tripName(one, trips))).toEqual(['가상시', '봄', '가상시 2']);
 });

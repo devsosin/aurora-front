@@ -1,41 +1,29 @@
-// What the user keeps, seen from the current trip: on its days, or without a day ("날짜 미정").
+// What the user keeps in a trip: on its days, or without a day ("날짜 미정").
 import { countLabel } from '../words';
-import { citiesOf } from './cities';
-import { hasPlace } from './days';
-import { currentTrip } from './store';
-import type { SavedPlace, TripData } from './types';
+import type { Trip, TripData } from './types';
 
-/** All trips share them. One that is on a day of the current trip shows only there. */
-export const undatedOf = (data: TripData): SavedPlace[] => {
-  const { days } = currentTrip(data);
-  return data.places.filter(({ id }) => !hasPlace(days, id));
-};
+type Content = Pick<Trip, 'days' | 'places' | 'routes'>;
 
-export const placeCount = (data: TripData) =>
-  currentTrip(data).days.flat().length + undatedOf(data).length;
+export const placeCount = ({ days, places }: Content) => days.flat().length + places.length;
 
-/** A trip that lost its places and has no name is nothing to come back to. */
-export const hasKept = ({ trips, places, routes }: TripData) =>
-  places.length + routes.length > 0 || trips.some(({ days, name }) => days.length > 0 || name);
+export const isEmpty = (trip: Content) => placeCount(trip) + trip.routes.length === 0;
 
-/** "3일, 14곳", "3곳" while no day is known, or the courses. Empty without any of them */
-export function keptLabel(data: TripData) {
-  const { days } = currentTrip(data);
-  const count = placeCount(data);
-  if (days.length > 0) return countLabel(days, count);
-  if (count > 0) return `${count}곳`;
-  return data.routes.length > 0 ? `여행 코스 ${data.routes.length}개` : '';
-}
+/** Something to come back to */
+export const isKept = (trip: Trip) => !isEmpty(trip) || trip.name !== '' || trip.date !== '';
+
+export const hasKept = ({ trips }: TripData) => trips.some(isKept);
 
 /**
- * Those that may go with this trip: of its cities, and of the city that is open. When there are none
- * and the trip has no day yet, all of them, or the list would have nothing but a fold.
+ * More than one trip to choose from: only then they need names and a list. A new one counts before it
+ * has a place.
  */
-export function splitUndated(data: TripData, openCity: string) {
-  const all = undatedOf(data);
-  const { days } = currentTrip(data);
-  const cities = new Set([...citiesOf(days.flat()), openCity]);
-  const near = all.filter(({ city }) => cities.has(city));
-  if (near.length === 0 && days.length === 0) return { near: all, far: [] };
-  return { near, far: all.filter(({ city }) => !cities.has(city)) };
+export const hasSeveral = ({ trips, currentId }: TripData) =>
+  trips.length > (currentId === '' ? 0 : 1);
+
+/** "3일, 14곳", "3곳" while no day is known, or the courses. Empty without any of them */
+export function keptLabel(trip: Content) {
+  const count = placeCount(trip);
+  if (trip.days.length > 0) return countLabel(trip.days, count);
+  if (count > 0) return `${count}곳`;
+  return trip.routes.length > 0 ? `여행 코스 ${trip.routes.length}개` : '';
 }

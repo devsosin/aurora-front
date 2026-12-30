@@ -13,7 +13,8 @@ import type {
   View,
   ViewStatus,
 } from '../lib/api/types';
-import type { TripData, TripPlace } from '../lib/trip/types';
+import type { SavedPlace, Trip, TripData, TripPlace } from '../lib/trip/types';
+import { EMPTY_TRIP } from '../lib/trip/types';
 
 type Picks = PicksPage & Pick<MapPicksPage, 'center'>;
 
@@ -134,8 +135,8 @@ export function keepOld(trips: Record<string, unknown>) {
   window.dispatchEvent(new StorageEvent('storage'));
 }
 
-/** What the version before "날짜 미정" kept, with its own fields only */
-export function keepVersion2(data: Partial<TripData>) {
+/** What version 2 kept: places without a day, and courses, for all trips */
+export function keepVersion2(data: Partial<TripData> & Pick<Partial<Trip>, 'places' | 'routes'>) {
   localStorage.setItem(
     'aurora-trips-v2',
     JSON.stringify({ version: 2, trips: [], currentId: '', places: [], routes: [], ...data }),
@@ -143,6 +144,25 @@ export function keepVersion2(data: Partial<TripData>) {
   window.dispatchEvent(new StorageEvent('storage'));
 }
 
+/** Trips as they are kept now. The first one is open. Their IDs are `t1`, `t2` and so on. */
+export function keepTrips(...trips: Partial<Trip>[]) {
+  const all = trips.map((trip, i) => ({ ...EMPTY_TRIP, id: `t${i + 1}`, ...trip }));
+  localStorage.setItem(
+    'aurora-trips-v3',
+    JSON.stringify({ version: 3, trips: all, currentId: all[0]?.id ?? '' }),
+  );
+  window.dispatchEvent(new StorageEvent('storage'));
+}
+
+export const undated = (id: number, name: string, over: Partial<SavedPlace> = {}): SavedPlace => ({
+  ...pin(id, name),
+  city: '가상시',
+  authorCount: 1,
+  reason: null,
+  ...over,
+});
+
 /** What it keeps now */
 export const kept = () =>
-  JSON.parse(localStorage.getItem('aurora-trips-v2') ?? '{"trips":[]}') as TripData;
+  JSON.parse(localStorage.getItem('aurora-trips-v3') ?? '{"trips":[],"currentId":""}') as TripData;
+export const keptTrip = () => kept().trips.find(({ id }) => id === kept().currentId);

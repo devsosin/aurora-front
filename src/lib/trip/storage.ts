@@ -4,44 +4,68 @@ import type { Companion, PlacePin } from '../api/types';
 import { isCompanion } from '../words';
 import type { SavedPlace, TravellerRoute, Trip, TripData, TripPlace } from './types';
 import { CHECK_ITEMS, EMPTY_DATA, EMPTY_TRIP } from './types';
+import { today } from './dates';
+import { hasPlace } from './days';
 import { fromVersion1 } from './version1';
+import type { Moved, Version2 } from './version2';
+import { fromVersion2 } from './version2';
 
-const KEY = 'aurora-trips-v2';
+const KEY = 'aurora-trips-v3';
 /**
- * Of version 1. It is only read, and stays as it was: a tab that is still open with the old app
- * writes to it, and so would the old app if it had to come back.
+ * Of the versions before. They are only read, and stay as they were: a tab that is still open with
+ * the old app writes to them, and so would the old app if it had to come back.
  */
-const OLD_KEY = 'aurora-trips';
+const KEY_2 = 'aurora-trips-v2';
+const KEY_1 = 'aurora-trips';
 /** What could not be read is copied here before it is overwritten */
-const UNREAD_KEY = 'aurora-trips-v2-unread';
-const VERSION = 2;
+const UNREAD_KEY = 'aurora-trips-v3-unread';
+const VERSION = 3;
+
+/** Where the last `loadTrips` brought what belonged to all trips before */
+let moved: Moved | null = null;
 
 type Fields = Record<string, unknown>;
 
 export function loadTrips(): TripData {
+  moved = null;
   let text: string | null;
-  let oldText: string | null;
+  let old: Version2 | null;
   try {
     text = localStorage.getItem(KEY);
-    oldText = localStorage.getItem(OLD_KEY);
+    const stored = text === null ? null : parseJson(text);
+    if (isFields(stored) && stored.version === VERSION) return readData(stored);
+    old = readOld(localStorage.getItem(KEY_2), localStorage.getItem(KEY_1));
   } catch {
     return EMPTY_DATA; // Blocked storage
   }
   if (text !== null) {
-    const stored = parseJson(text);
-    if (isFields(stored) && stored.version === VERSION) return readData(stored);
     try {
       localStorage.setItem(UNREAD_KEY, text);
     } catch {
       // Full storage: the copy is only a courtesy.
     }
   }
-  const old = oldText === null ? null : parseJson(oldText);
-  if (!isFields(old) || old.version !== 1) return EMPTY_DATA;
-  const data = readData(fromVersion1(old, openCity(), newId));
+  if (!old) return EMPTY_DATA;
+  const result = fromVersion2(old, newId, today());
+  moved = result.moved;
   // Not kept: the old data is still there and is converted again the next time.
-  if (text === null) saveTrips(data);
-  return data;
+  if (text === null) saveTrips(result.data);
+  return result.data;
+}
+
+/** Once: what is to be said about the change to this version, if there is anything */
+export function takeMoved() {
+  const last = moved;
+  moved = null;
+  return last;
+}
+
+function readOld(text2: string | null, text1: string | null): Version2 | null {
+  const second = text2 === null ? null : parseJson(text2);
+  if (isFields(second) && second.version === 2) return readVersion2(second);
+  const first = text1 === null ? null : parseJson(text1);
+  if (!isFields(first) || first.version !== 1) return null;
+  return readVersion2(fromVersion1(first, openCity(), newId));
 }
 
 /** False when the browser did not keep it. */
@@ -134,10 +158,13 @@ function readTrip(value: unknown): Trip | null {
       seen.has(Number(entry[0])) && typeof entry[1] === 'string',
   );
   const items = list(value.items);
+  const waiting = list(value.places).map(readSavedPlace).filter(isPresent);
   return {
     id: text(value.id) || newId(),
     name: text(value.name),
     days,
+    places: uniqueBy(waiting, (p) => p.id).filter(({ id }) => !hasPlace(days, id)),
+    routes: uniqueBy(list(value.routes).map(readRoute).filter(isPresent), (r) => r.articleId),
     notes: Object.fromEntries(notes),
     date: /^\d{4}-\d{2}-\d{2}$/.test(text(value.date)) ? text(value.date) : '',
     companion: isCompanion(value.companion) ? value.companion : null,
@@ -146,6 +173,7 @@ function readTrip(value: unknown): Trip | null {
       : EMPTY_TRIP.items,
     answer: text(value.answer),
     asked: list(value.asked).filter(isNumber),
+    opened: isNumber(value.opened) ? value.opened : 0,
   };
 }
 
@@ -186,7 +214,12 @@ function readData(stored: Fields): TripData {
   return {
     trips,
     currentId: isKnown ? currentId : (trips.at(-1)?.id ?? ''),
-    places: uniqueBy(list(stored.places).map(readSavedPlace).filter(isPresent), (p) => p.id),
-    routes: uniqueBy(list(stored.routes).map(readRoute).filter(isPresent), (r) => r.articleId),
   };
 }
+
+/** Its trips had neither places without a day nor courses: all of them shared those. */
+const readVersion2 = (stored: Fields): Version2 => ({
+  ...readData(stored),
+  places: uniqueBy(list(stored.places).map(readSavedPlace).filter(isPresent), (p) => p.id),
+  routes: uniqueBy(list(stored.routes).map(readRoute).filter(isPresent), (r) => r.articleId),
+});

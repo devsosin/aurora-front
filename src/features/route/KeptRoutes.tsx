@@ -4,14 +4,14 @@ import { MapStageContext } from '../../components/mapStage';
 import { chooseRouteDay, routeTitle } from '../../components/routeActions';
 import { citiesQuery } from '../../lib/api/queries';
 import { hasPlace } from '../../lib/trip/days';
-import { useTrip, useTrips } from '../../lib/trip/store';
+import { useTrip } from '../../lib/trip/store';
 import type { TravellerRoute } from '../../lib/trip/types';
 import { WITH, durationLabel } from '../../lib/words';
 import styles from './route.module.css';
 
 /** The courses of other travellers that wait for their days */
 export function KeptRoutes() {
-  const { routes } = useTrips();
+  const { routes } = useTrip();
   const cities = useQuery(citiesQuery);
   const { shownRoute, showRoute } = use(MapStageContext);
   if (routes.length === 0) return null;

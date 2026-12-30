@@ -1,0 +1,409 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Trip } from '../../lib/trip/types';
+import { mockApi } from '../../test/api';
+import {
+  city,
+  cityRoute,
+  keepTrips,
+  keepVersion2,
+  kept,
+  keptTrip,
+  picked,
+  picks,
+  pin,
+  place,
+  stop,
+  undated,
+} from '../../test/fixtures';
+import { renderApp } from '../../test/renderApp';
+
+const OLD = '2020-01-01';
+const osaka: Partial<Trip> = {
+  days: [[stop(1, '성', { city: '오사카' }), stop(2, '시장', { city: '오사카' })]],
+  notes: { 1: '9시부터' },
+  opened: 3,
+};
+const paris: Partial<Trip> = {
+  days: [[stop(3, '미술관', { city: '파리' })], [stop(4, '철탑', { city: '파리' })]],
+  places: [undated(5, '언덕', { city: '파리' })],
+  date: '2099-04-03',
+  opened: 2,
+};
+const over: Partial<Trip> = { name: '여름휴가', date: OLD, opened: 1 };
+
+const aquarium = picked(6, '수족관');
+const street = picked(7, '거리', { lat: 48, lng: 2 });
+
+beforeEach(() => {
+  mockApi({
+    '/cities': () => [city('오사카', '일본', ['top']), city('파리', '프랑스', ['top'])],
+    '/오사카/picks': () => picks([aquarium], { city: '오사카' }),
+    '/파리/picks': () => picks([street], { city: '파리' }),
+    '/map/picks': ({ searchParams }: URL) =>
+      Number(searchParams.get('north')) > 40
+        ? picks([{ ...street, city: '파리' }], { center: { name: '파리', city: '파리' } })
+        : picks([{ ...aquarium, city: '오사카' }], { center: { name: '오사카', city: '오사카' } }),
+    '/routes': () => ({ routes: [cityRoute(9, [pin(2, '시장'), pin(8, '강')])], hasMore: false }),
+    '/places/3': () => place({ id: 3, name: '미술관' }),
+  });
+});
+
+type User = ReturnType<typeof renderApp>['user'];
+const button = (name: string | RegExp) => screen.findByRole('button', { name });
+const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name });
+/** Presses one after the other, the later ones in what the one before has opened */
+const press = async (user: User, ...names: (string | RegExp)[]) => {
+  for (const [i, name] of names.entries()) {
+    const where = i > 0 ? within(await screen.findByRole('dialog')) : screen;
+    await user.click(await where.findByRole('button', { name }));
+  }
+};
+const pick = async (user: User, name: string | RegExp) => {
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
+};
+/** What each trip has: its days, then what waits */
+const contents = () =>
+  kept().trips.map(({ days, places }) => [
+    days.map((day) => day.map(({ id }) => id)),
+    places.map(({ id }) => id),
+  ]);
+const rows = () =>
+  within(screen.getByRole('main'))
+    .getAllByRole('listitem')
+    .map((row) => row.querySelector('b')?.textContent);
+
+describe('the way to the list and back', () => {
+  it('is a step of its own that leads back to the trip', async () => {
+    keepTrips(osaka, paris);
+    const { user, url, back, steps } = renderApp('/city/오사카');
+    await user.click(await screen.findByRole('link', { name: '내 일정 2' }));
+    expect(await heading('오사카')).toBeVisible();
+    // The name is no button.
+    expect(screen.queryByRole('button', { name: '오사카' })).not.toBeInTheDocument();
+    expect(steps()).toEqual([2, 2]);
+
+    await press(user, '일정 목록');
+    expect(await heading('일정 목록')).toBeVisible();
+    expect(url()).toBe('/city/오사카/my-route');
+    expect(steps()).toEqual([3, 3]);
+    back();
+    expect(await heading('오사카')).toBeVisible();
+    back();
+    expect(await screen.findByText('수족관')).toBeVisible();
+    expect(url()).toBe('/city/오사카');
+  });
+
+  it('is taken back by choosing a trip: no step leads to the list again', async () => {
+    keepTrips(osaka, paris);
+    const { user, url, back, steps } = renderApp('/city/오사카');
+    await user.click(await screen.findByRole('link', { name: '내 일정 2' }));
+    await press(user, '일정 목록');
+    await press(user, /^파리 2099년 4월 3~4일/);
+    expect(await heading('파리')).toBeVisible();
+    await waitFor(() => {
+      expect(url()).toBe('/city/파리/my-route');
+    });
+    expect(steps()[1]).toBe(2);
+    back();
+    expect(await screen.findByText('수족관')).toBeVisible();
+    expect(url()).toBe('/city/오사카');
+    expect(kept().currentId).toBe('t2');
+  });
+
+  it('is the same with the open trip, the menu and a new trip', async () => {
+    keepTrips(osaka, paris);
+    const { user, steps } = renderApp('/city/오사카/my-route');
+    await press(user, '일정 목록');
+    await press(user, /^오사카 날짜 미정/);
+    expect(await heading('오사카')).toBeVisible();
+    expect(steps()[1]).toBe(1);
+    await press(user, '일정 목록');
+    await heading('일정 목록');
+    await user.click(screen.getByRole('link', { name: '내 일정 2' }));
+    expect(await heading('오사카')).toBeVisible();
+    expect(steps()[1]).toBe(1);
+    await press(user, '일정 목록');
+    await press(user, '새 일정 만들기');
+    expect(await heading('새 일정')).toBeVisible();
+    expect(steps()[1]).toBe(1);
+    expect(kept()).toMatchObject({ currentId: '', trips: [{}, {}] });
+  });
+
+  it('ends when one trip is left, also on the way forward', async () => {
+    keepTrips(osaka, paris);
+    const { user, forward, steps } = renderApp('/city/오사카/my-route');
+    await press(user, '일정 목록');
+    await press(user, '파리 일정, 이름 바꾸기나 삭제 등', '일정 삭제');
+    expect(await heading('내 일정')).toBeVisible();
+    expect(steps()[1]).toBe(1);
+    expect(screen.queryByRole('button', { name: '일정 목록' })).not.toBeInTheDocument();
+    forward();
+    await waitFor(() => {
+      expect(steps()[1]).toBe(1);
+    });
+    expect(await heading('내 일정')).toBeVisible();
+    await press(user, '되돌리기');
+    expect(await button('일정 목록')).toBeVisible();
+  });
+
+  it('leads from a place to the trip that it was opened from', async () => {
+    keepTrips(paris, osaka);
+    const { user, url, steps } = renderApp('/city/파리/my-route');
+    await user.click(await screen.findByRole('link', { name: '미술관' }));
+    expect(await heading('미술관')).toBeVisible();
+    await press(user, '내 일정');
+    expect(await heading('파리')).toBeVisible();
+    expect(url()).toBe('/city/파리/my-route');
+    expect(steps()[1]).toBe(1);
+  });
+});
+
+it('lists the next trips first, and folds those that are over', async () => {
+  keepTrips(osaka, over, { name: '봄에' }, paris);
+  const { user } = renderApp('/city/오사카/my-route');
+  await press(user, '일정 목록');
+  await heading('일정 목록');
+  expect(rows()).toEqual(['파리', '오사카', '봄에']);
+  expect(await button('파리 2099년 4월 3~4일 2일, 3곳')).not.toHaveAttribute('aria-current');
+  expect(await button('오사카 날짜 미정 1일, 2곳 담을 일정')).toHaveAttribute('aria-current');
+  expect(await button('봄에 날짜 미정 아직 담은 곳이 없어요')).toBeVisible();
+  await press(user, '지난 일정 1개');
+  expect(rows()).toEqual(['파리', '오사카', '봄에', '여름휴가']);
+});
+
+describe('a trip as a whole', () => {
+  const menu = '오사카 일정, 이름 바꾸기나 삭제 등';
+
+  it('gets a name and a date, each with a way back', async () => {
+    keepTrips(osaka, paris);
+    const { user } = renderApp('/city/오사카/my-route');
+    await press(user, menu, '이름 바꾸기');
+    await user.type(screen.getByRole('textbox', { name: '일정 이름' }), '신혼여행{Enter}');
+    expect(await heading('신혼여행')).toBeVisible();
+    await press(user, '되돌리기');
+    expect(await heading('오사카')).toBeVisible();
+
+    await press(user, menu, '출발일 정하기');
+    await user.type(screen.getByLabelText('출발일'), '2099-01-16');
+    await press(user, '저장');
+    expect(screen.getByText('2099년 1월 16일 · 1일, 2곳')).toBeVisible();
+    await press(user, menu, '출발일 바꾸기');
+    await press(user, '출발일 지우기');
+    expect(keptTrip()?.date).toBe('');
+  });
+
+  it('is copied with everything but its date', async () => {
+    keepTrips({ ...paris, notes: { 3: '무료' } }, osaka);
+    const { user } = renderApp('/city/파리/my-route');
+    await press(user, '파리 일정, 이름 바꾸기나 삭제 등', '일정 복사하기');
+    expect(await heading('파리 복사본')).toBeVisible();
+    expect(kept().trips).toHaveLength(3);
+    expect(keptTrip()).toMatchObject({ days: paris.days, places: paris.places, date: '' });
+    expect(keptTrip()?.notes).toEqual({ 3: '무료' });
+    // In the list it is one more row, and the open trip stays.
+    await press(user, '일정 목록');
+    await press(user, menu, '일정 복사하기');
+    expect(rows()).toContain('오사카 복사본');
+    expect(keptTrip()?.name).toBe('파리 복사본');
+  });
+
+  it('comes back after it was deleted', async () => {
+    keepTrips(osaka, over, paris);
+    const before = kept();
+    const { user } = renderApp('/city/오사카/my-route');
+    await press(user, menu, '일정 삭제');
+    expect(screen.getByText("'오사카' 일정을 삭제했어요")).toBeVisible();
+    // Not one that is over
+    expect(await heading('파리')).toBeVisible();
+    await press(user, '되돌리기');
+    expect(await heading('오사카')).toBeVisible();
+    expect(kept()).toEqual(before);
+  });
+});
+
+describe('where places go', () => {
+  it('stays the open trip in another city, until the user changes it', async () => {
+    keepTrips(osaka, paris);
+    const { user } = renderApp('/city/파리');
+    expect(await button('담을 일정 오사카, 바꾸기')).toBeVisible();
+    await press(user, '거리 일정에 담기');
+    expect(screen.getByText("'오사카, 파리' 일정에 담았어요")).toBeVisible();
+    expect(contents()).toEqual([
+      [[[1, 2]], [7]],
+      [[[3], [4]], [5]],
+    ]);
+    await press(user, '되돌리기');
+    await press(user, '담을 일정 오사카, 바꾸기', /^파리/);
+    expect(screen.getByText("이제부터 '파리' 일정에 담겨요")).toBeVisible();
+    await press(user, '거리 일정에 담기');
+    expect(contents()[1]).toEqual([
+      [[3], [4]],
+      [5, 7],
+    ]);
+    await press(user, '담을 일정 파리, 바꾸기', '새 일정');
+    expect(await button('담을 일정 새 일정, 바꾸기')).toBeVisible();
+    expect(kept().trips).toHaveLength(2);
+  });
+
+  it('can be another trip for one place, right after it was added', async () => {
+    keepTrips(osaka, over, paris);
+    const { user } = renderApp('/city/파리');
+    await press(user, '거리 일정에 담기');
+    await press(user, '다른 일정으로 옮기기');
+    const dialog = within(screen.getByRole('dialog', { name: '거리' }));
+    expect(dialog.queryByRole('button', { name: /여름휴가|오사카/ })).not.toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: /^파리/ }));
+    expect(screen.getByText("'파리' 일정으로 옮겼어요")).toBeVisible();
+    expect(kept().currentId).toBe('t1');
+    expect(contents()).toEqual([
+      [[[1, 2]], []],
+      [[], []],
+      [
+        [[3], [4]],
+        [5, 7],
+      ],
+    ]);
+    expect(await button('거리 일정에 담기')).toBeVisible();
+  });
+
+  it('is not asked with one trip', async () => {
+    keepTrips(osaka);
+    const { user } = renderApp('/city/오사카');
+    await press(user, '수족관 일정에 담기');
+    expect(screen.getByText(/^내 일정에 담았어요/)).toBeVisible();
+    expect(screen.queryByText(/담을 일정/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /다른 일정/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('from one trip to another', () => {
+  const place1 = '성, 날짜 바꾸기나 빼기';
+
+  it('moves a place with its note, without a day there', async () => {
+    keepTrips(osaka, paris);
+    const { user } = renderApp('/city/오사카/my-route');
+    await press(user, place1, '다른 일정으로 옮기기');
+    await pick(user, /^파리/);
+    expect(screen.getByText("'파리, 오사카' 일정으로 옮겼어요")).toBeVisible();
+    expect(contents()).toEqual([
+      [[[2]], []],
+      [
+        [[3], [4]],
+        [5, 1],
+      ],
+    ]);
+    expect(kept().trips[1]?.places[1]?.note).toBe('9시부터');
+    expect(kept().trips[0]?.notes).toEqual({});
+    await press(user, '되돌리기');
+    expect(contents()[0]).toEqual([[[1, 2]], []]);
+  });
+
+  it('copies a place, also into a new trip', async () => {
+    keepTrips(osaka, paris);
+    const { user } = renderApp('/city/오사카/my-route');
+    await press(user, place1, '다른 일정에도 담기');
+    await press(user, '새 일정');
+    expect(contents()).toEqual([
+      [[[1, 2]], []],
+      [[[3], [4]], [5]],
+      [[], [1]],
+    ]);
+    expect(kept().currentId).toBe('t1');
+  });
+
+  it('moves a day behind the last one, without what has a day there', async () => {
+    const both = { ...paris, days: [[stop(2, '시장', { city: '오사카' })]] };
+    keepTrips(osaka, { ...both, places: [undated(1, '성', { note: '예약함' })] });
+    const { user } = renderApp('/city/오사카/my-route');
+    await press(user, '1일차, 다른 일정으로 옮기거나 복사하기', '다른 일정으로 옮기기');
+    await pick(user, /^오사카/);
+    expect(
+      screen.getByText(/2일차로 옮겼어요. 그 일정에 이미 날짜가 있는 1곳은 다시 담지 않았어요\./),
+    ).toBeVisible();
+    // The trip that lost its last place stays while it is open.
+    expect(contents()).toEqual([
+      [[], []],
+      [[[2], [1]], []],
+    ]);
+    expect(kept().trips[1]?.notes).toEqual({ 1: '예약함\n9시부터' });
+    await press(user, '되돌리기');
+    expect(contents()[0]).toEqual([[[1, 2]], []]);
+  });
+
+  it('copies a day, and says when all of it is there', async () => {
+    keepTrips(osaka, paris);
+    const { user } = renderApp('/city/오사카/my-route');
+    const copy = async () => {
+      await press(user, '1일차, 다른 일정으로 옮기거나 복사하기', '다른 일정에 복사하기');
+      await pick(user, /^파리/);
+    };
+    await copy();
+    expect(screen.getByText("'파리, 오사카' 일정 3일차로 복사했어요")).toBeVisible();
+    expect(contents()).toEqual([
+      [[[1, 2]], []],
+      [[[3], [4], [1, 2]], [5]],
+    ]);
+    await copy();
+    expect(screen.getByText("'파리, 오사카' 일정에 이미 모두 있어요")).toBeVisible();
+    expect(contents()[1]).toEqual([[[3], [4], [1, 2]], [5]]);
+  });
+
+  it('moves a course that waits for its days', async () => {
+    keepTrips(osaka, paris);
+    const { user } = renderApp('/city/오사카/routes');
+    await press(user, '내 일정에 담기');
+    expect(screen.getByText("여행 코스를 '오사카' 일정에 담았어요")).toBeVisible();
+    await press(user, /담았어요. 날짜 정하기$/, '다른 일정으로 옮기기');
+    await pick(user, /^파리/);
+    expect(kept().trips.map(({ routes }) => routes.length)).toEqual([0, 1]);
+  });
+});
+
+it('has the list in the card on a wide map, without a step in the history', async () => {
+  keepTrips(osaka, paris);
+  const { user, url, steps } = renderApp('/city/오사카');
+  await press(user, /^내 일정 1일/);
+  const card = within(screen.getByRole('complementary'));
+  expect(card.getByRole('heading', { name: '오사카' })).toBeVisible();
+  await user.click(card.getByRole('button', { name: '일정 목록' }));
+  expect(card.getByRole('heading', { name: '일정 목록' })).toHaveFocus();
+  expect(steps()).toEqual([1, 1]);
+  await user.keyboard('{Escape}');
+  expect(card.getByRole('heading', { name: '오사카' })).toHaveFocus();
+  await user.click(card.getByRole('button', { name: '일정 목록' }));
+  await user.click(card.getByRole('button', { name: /^파리 2099/ }));
+  expect(card.getByRole('heading', { name: '파리' })).toHaveFocus();
+  await waitFor(() => {
+    expect(url()).toBe('/city/파리');
+  });
+  // It opens with the trip again, not with the list.
+  await user.click(card.getByRole('button', { name: '일정 목록' }));
+  await press(user, '내 일정 접기');
+  await press(user, /^내 일정 2일/);
+  expect(screen.getByRole('heading', { name: '파리' })).toBeVisible();
+});
+
+it('says once where the places went that all trips had', async () => {
+  const version2 = () => {
+    keepVersion2({
+      trips: [
+        { ...osaka, id: 'o' },
+        { ...paris, id: 'p' },
+      ] as Trip[],
+      currentId: 'o',
+      places: [undated(5, '언덕', { city: '파리' }), undated(8, '섬', { city: '세부' })],
+    });
+  };
+  version2();
+  const { user } = renderApp('/city/오사카');
+  expect(
+    await screen.findByText("'날짜 미정'인 곳을 '파리', '세부' 일정에 나눠 담았어요."),
+  ).toBeVisible();
+  await press(user, '확인');
+  localStorage.removeItem('aurora-trips-v3');
+  version2();
+  renderApp('/city/오사카');
+  await screen.findAllByText('수족관');
+  expect(screen.queryByText(/나눠 담았어요/)).not.toBeInTheDocument();
+});

@@ -2,7 +2,16 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import type { CityRoute } from '../../lib/api/types';
 import { mockApi } from '../../test/api';
-import { city, cityRoute, keepOld, keepVersion2, kept, picks, pin } from '../../test/fixtures';
+import {
+  city,
+  cityRoute,
+  keepOld,
+  keepVersion2,
+  kept,
+  keptTrip,
+  picks,
+  pin,
+} from '../../test/fixtures';
 import { renderApp } from '../../test/renderApp';
 
 const [tower, park, market] = [pin(1, '탑'), pin(2, '공원'), pin(3, '시장')];
@@ -82,10 +91,9 @@ it('makes a course the trip at once while no place has a day', async () => {
   await user.click(await screen.findByRole('button', { name: '내 일정으로 가져오기' }));
   expect(url()).toBe('/city/가상시/my-route');
   expect(kept().trips).toMatchObject([{ days: [[{ id: 1 }, { id: 2 }]], notes: { 2: '무료' } }]);
-  expect(kept().places).toEqual([]);
+  expect(keptTrip()?.places).toEqual([]);
   await user.click(screen.getByRole('button', { name: '되돌리기' }));
-  expect(kept().trips).toEqual([]);
-  expect(kept().places).toHaveLength(1);
+  expect(keptTrip()).toMatchObject({ days: [], places: [{ id: 2, note: '무료' }] });
 });
 
 it('keeps a course first when there are days, and adds it as one later', async () => {
@@ -103,7 +111,7 @@ it('keeps a course first when there are days, and adds it as one later', async (
     await user.click(await screen.findByRole('button', { name }));
   };
   await press('내 일정에 담기');
-  expect(kept().routes).toHaveLength(1);
+  expect(keptTrip()?.routes).toHaveLength(1);
   expect(kept().trips[0]?.days).toHaveLength(1);
   await press('탑에서 절까지, 담았어요. 날짜 정하기');
   expect(screen.getByText(/이미 날짜를 정한 1곳을 빼고 담아요/)).toBeVisible();
@@ -123,7 +131,7 @@ it('keeps a course first when there are days, and adds it as one later', async (
   const card = within(screen.getByRole('complementary'));
   await user.click(card.getByRole('button', { name: '탑에서 절까지, 날짜 정하기' }));
   await press('여행 코스 빼기');
-  expect(kept().routes).toEqual([]);
+  expect(keptTrip()?.routes).toEqual([]);
   expect(kept().trips[0]?.days).toHaveLength(2);
 });
 
@@ -136,7 +144,7 @@ it('makes another trip of a kept course, with a way back', async () => {
   };
   await press('내 일정에 담기');
   await press(/담았어요. 날짜 정하기$/);
-  await press('새 일정에 담기 2곳');
+  await press('새 일정으로 만들기 2곳');
   expect(kept().trips.map(({ days }) => days.flat().map(({ id }) => id))).toEqual([[3], [1, 2]]);
   await press('되돌리기');
   expect(kept().trips).toHaveLength(1);

@@ -3,7 +3,6 @@ import { stop } from '../../test/fixtures';
 import {
   addPlace,
   dayKm,
-  isFarFrom,
   joinNextDay,
   nextPosition,
   putPlace,
@@ -131,12 +130,5 @@ describe('a day through several cities', () => {
       ['오사카', '교토'],
       ['오사카'],
     ]);
-  });
-
-  it('is far only when no place of the trip is near', () => {
-    expect(isFarFrom([[osaka(1)]], kyoto(2))).toBe(false);
-    expect(isFarFrom([[osaka(1)]], tokyo)).toBe(true);
-    expect(isFarFrom([[osaka(1)], [tokyo]], tokyo)).toBe(false);
-    expect(isFarFrom([], tokyo)).toBe(false);
   });
 });

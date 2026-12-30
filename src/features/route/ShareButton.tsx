@@ -5,9 +5,9 @@ import { Icon } from '../../components/Icon';
 import { isTouch } from '../../components/screen';
 import { showToast } from '../../components/toast';
 import { Button, field } from '../../components/ui';
-import { cityList } from '../../lib/trip/cities';
+import { cityList, tripName } from '../../lib/trip/cities';
 import { MAX_PLACES, encodeTrip } from '../../lib/trip/link';
-import { undatedOf } from '../../lib/trip/kept';
+import { hasSeveral } from '../../lib/trip/kept';
 import { currentTrip, useTrips } from '../../lib/trip/store';
 import { UNDATED } from '../../lib/words';
 import styles from './route.module.css';
@@ -25,7 +25,7 @@ export function ShareButton() {
   /** For copying by hand, when the browser does not do it */
   const [link, setLink] = useState('');
   const noteCount = Object.keys(trip.notes).length;
-  const undatedCount = undatedOf(data).length;
+  const undatedCount = trip.places.length;
 
   const share = async (notes: boolean) => {
     const result = encodeTrip(trip, notes);
@@ -74,7 +74,7 @@ export function ShareButton() {
       </button>
       {isAsking && (
         <Dialog
-          title="내 일정 공유"
+          title={`${hasSeveral(data) ? tripName(trip, data.trips) : '내'} 일정 공유`}
           onClose={() => {
             setIsAsking(false);
           }}

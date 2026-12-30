@@ -2,9 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
+import { BackToTrip } from '../../components/BackToTrip';
 import { Icon } from '../../components/Icon';
 import { PlaceRow } from '../../components/PlaceRow';
+import { TargetTrip } from '../../components/TargetTrip';
 import { KeepButton } from '../../components/routeButtons';
+import { useIsFromTrip } from '../../components/tripSteps';
 import { NO_PLACES, useMapList } from '../../components/area';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
@@ -37,7 +40,8 @@ import { bySeason, seasonKey, seasonName, seasonNote } from '../../lib/seasons';
 import type { ListSearch } from '../../lib/search';
 import { writtenLine } from '../../lib/search';
 import { toPin } from '../../lib/trip/days';
-import { currentTrip, useTrips } from '../../lib/trip/store';
+import { isInTrip } from '../../lib/trip/move';
+import { useTrip } from '../../lib/trip/store';
 import { WITH, companionOf, dayTripBy, dayTripLabel, line, placeMeta } from '../../lib/words';
 import { Facts, StateNotice } from './Facts';
 import { Report } from './Report';
@@ -51,6 +55,7 @@ const NEARBY_KM = 10;
 
 export function PlacePage(): ReactNode {
   const city = useCity();
+  const isFromTrip = useIsFromTrip();
   const { placeId } = useParams({ from: '/city/$city/place/$placeId' });
   const search = useSearch({ from: '__root__' });
   const { view = 'top' } = search;
@@ -82,10 +87,14 @@ export function PlacePage(): ReactNode {
   const back = isRegion && mapView ? { ...search, at: formatView(mapView) } : search;
   return (
     <>
-      <Link className={backLink} to="/city/$city" params={{ city }} search={back}>
-        <Icon name="back" />
-        목록
-      </Link>
+      {isFromTrip ? (
+        <BackToTrip city={city} search={search} />
+      ) : (
+        <Link className={backLink} to="/city/$city" params={{ city }} search={back}>
+          <Icon name="back" />
+          목록
+        </Link>
+      )}
       {missing ? (
         <Notice alert title="없는 장소예요">
           주소가 바뀌었거나 지워졌을 수 있어요. 목록에서 다시 찾아보세요.
@@ -146,10 +155,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
   const facts = place.facts ?? [];
   const state = stateOf(facts);
   const isClosed = state?.kind === 'closed';
-  const data = useTrips();
-  const isKept = [...data.places, ...currentTrip(data).days.flat()].some(
-    ({ id }) => id === place.id,
-  );
+  const isKept = isInTrip(useTrip(), place.id);
   const nearby = <Nearby place={place} city={city} search={search} around={around} />;
   const findMore = (
     <ButtonLink href={`https://search.naver.com/search.naver?${naver}`}>
@@ -199,6 +205,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
         {state && <StateNotice placeId={place.id} state={state} />}
         {leadText && <p className={styles.lead}>{line(leadText)}</p>}
         {lead && <SourceLink reason={lead} wanted={companion} />}
+        {!isClosed && <TargetTrip />}
         <div className={styles.action}>
           {isClosed && !isKept ? (
             findMore

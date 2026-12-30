@@ -217,7 +217,7 @@ it('puts the written line first, without a review as its source', async () => {
   expect(await screen.findByText('분수를 보며 쉬기 좋음')).toBeVisible();
 
   await user.click(screen.getByRole('button', { name: '일정에 담기' }));
-  expect(localStorage.getItem('aurora-trips-v2')).toContain('"reason":"언덕에서 바다를 보기 좋음"');
+  expect(localStorage.getItem('aurora-trips-v3')).toContain('"reason":"언덕에서 바다를 보기 좋음"');
 });
 
 it.each(['theme=night', 'view=parents', 'season=봄 벚꽃'])(

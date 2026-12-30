@@ -15,16 +15,20 @@ import {
   splitRoute,
 } from '../../components/routeActions';
 import { showToast } from '../../components/toast';
+import { chooseDayWay } from '../../components/tripActions';
+
 import { hidden } from '../../components/ui';
 import { statusLine } from '../../lib/facts';
 import { distanceKm, distanceLabel } from '../../lib/geo';
 import type { ListSearch } from '../../lib/search';
 import { cityList, citiesOf } from '../../lib/trip/cities';
 import { dayKm, nextPosition, splitHint } from '../../lib/trip/days';
+import { hasSeveral } from '../../lib/trip/kept';
 import { useTrips, currentTrip } from '../../lib/trip/store';
 import type { TripPlace } from '../../lib/trip/types';
 import { DragHint, rememberDrag } from './DragHint';
 import { Note } from './Note';
+import { useFromTrip } from './fromTrip';
 import { Undated } from './Undated';
 import { createDrag } from './drag';
 import { isClosedNow, usePlaceNow } from './placeNow';
@@ -47,6 +51,7 @@ const STEPS: Partial<Record<string, -1 | 1>> = {
 export function RouteDays({ city, search }: RouteDaysProps) {
   const data = useTrips();
   const { days, notes } = currentTrip(data);
+  const hasOthers = hasSeveral(data);
   const client = useQueryClient();
   const [, setHovered] = useHoveredPlace();
   const { showDay } = use(MapStageContext);
@@ -155,6 +160,23 @@ export function RouteDays({ city, search }: RouteDaysProps) {
                 )}
                 {!isOneCity && <b>{cityList(day)}</b>}
                 <span>{day.length > 1 ? `직선거리 ${distanceLabel(dayKm(day))}` : '한 곳'}</span>
+                {hasOthers && (
+                  <button
+                    type="button"
+                    className={styles.dots}
+                    aria-label={`${dayIndex + 1}일차, 다른 일정으로 옮기거나 복사하기`}
+                    aria-haspopup="dialog"
+                    onClick={(event) => {
+                      chooseDayWay(
+                        dayIndex,
+                        `${cityList(day)} ${day.length}곳`,
+                        event.currentTarget,
+                      );
+                    }}
+                  >
+                    <Icon name="more" />
+                  </button>
+                )}
               </h3>
               <SplitHint day={day} />
               <ol>
@@ -290,6 +312,7 @@ function StopLink({ place: { id, name, city }, namesCity, search }: StopLinkProp
       to="/city/$city/place/$placeId"
       params={{ city, placeId: String(id) }}
       search={search}
+      state={useFromTrip()}
       draggable={false}
     >
       {name}

@@ -2,13 +2,15 @@ import { Link } from '@tanstack/react-router';
 import { primaryButton, secondaryButton } from '../../components/ui';
 import type { ListSearch } from '../../lib/search';
 import { toRoutesSearch } from '../../lib/search';
-import { placeCount } from '../../lib/trip/kept';
-import { useTrips } from '../../lib/trip/store';
+import { hasSeveral, isEmpty, placeCount } from '../../lib/trip/kept';
+import { currentTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CHECK_TITLE } from '../../lib/words';
 import { KeptRoutes } from './KeptRoutes';
 import { RouteDays } from './RouteDays';
-import { TripHead, TripsButton } from './TripList';
+import { OtherTrip } from './TripHead';
+import { TripMenu } from './TripMenu';
+import { useFromTrip } from './fromTrip';
 import styles from './route.module.css';
 
 interface TripBodyProps {
@@ -17,17 +19,18 @@ interface TripBodyProps {
   onOpen?: (trip: Trip) => void;
 }
 
-/** All that is kept, the same in the panel and in the card on the map */
+/** All that is in the open trip, the same in the panel and in the card on the map */
 export function TripBody({ city, search, onOpen }: TripBodyProps) {
   const data = useTrips();
-  const hasPlaces = placeCount(data) > 0;
+  const trip = currentTrip(data);
+  const isOnly = trip.id !== '' && !hasSeveral(data);
   return (
     <>
-      <TripHead city={city} onOpen={onOpen} />
-      {hasPlaces && <RouteDays city={city} search={search} />}
-      {hasPlaces && <TripsButton onOpen={onOpen} />}
+      {isOnly && trip.name && <p className={styles.tripName}>{trip.name}</p>}
+      <OtherTrip city={city} onOpen={onOpen} />
+      {placeCount(trip) > 0 && <RouteDays key={trip.id} city={city} search={search} />}
       <KeptRoutes />
-      {!hasPlaces && data.routes.length === 0 && (
+      {isEmpty(trip) && (
         <>
           <p className={styles.summary}>마음에 드는 장소나 다른 여행자의 코스를 담아 보세요.</p>
           <div className={styles.links}>
@@ -45,6 +48,7 @@ export function TripBody({ city, search, onOpen }: TripBodyProps) {
           </div>
         </>
       )}
+      {isOnly && (!isEmpty(trip) || trip.name) && <TripMenu trip={trip} label="일정 관리" />}
     </>
   );
 }
@@ -52,7 +56,13 @@ export function TripBody({ city, search, onOpen }: TripBodyProps) {
 /** Only what is on a day can be checked. */
 export function CheckLink({ city, search }: Pick<TripBodyProps, 'city' | 'search'>) {
   return (
-    <Link className={primaryButton} to="/city/$city/check" params={{ city }} search={search}>
+    <Link
+      className={primaryButton}
+      to="/city/$city/check"
+      params={{ city }}
+      search={search}
+      state={useFromTrip()}
+    >
       {CHECK_TITLE}
     </Link>
   );

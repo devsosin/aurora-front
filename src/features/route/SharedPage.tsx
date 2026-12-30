@@ -6,7 +6,7 @@ import { colorVar, dayColor } from '../../components/dayColor';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { PanelContext, usePanelPage } from '../../components/panel';
-import { importRoute, openTrip } from '../../components/routeActions';
+import { importTrip, openTrip } from '../../components/tripActions';
 import { hasRouteCard } from '../../components/screen';
 import { Button, LoadError, LoadingRows, Notice, primaryButton } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
@@ -194,7 +194,8 @@ function ImportBar({ city, shared, missing }: { city: string; shared: Shared; mi
   const panel = use(PanelContext);
   const bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => (bar.current ? panel.keep(bar.current) : undefined), [panel]);
-  const own = useTrips().trips.find((trip) => hasAll(trip, shared));
+  const { trips } = useTrips();
+  const own = trips.find((trip) => hasAll(trip, shared));
 
   return (
     <div ref={bar} className={styles.bar}>
@@ -202,7 +203,7 @@ function ImportBar({ city, shared, missing }: { city: string; shared: Shared; mi
         primary
         onClick={() => {
           if (own) openTrip(own.id);
-          else importRoute(shared);
+          else importTrip(shared, `공유받은 ${cityList(shared.days.flat())}`);
           void navigate({
             // Whoever asked to see it is led there. Otherwise the map shows it.
             to: !own && hasRouteCard() ? '/city/$city' : '/city/$city/my-route',
@@ -216,6 +217,9 @@ function ImportBar({ city, shared, missing }: { city: string; shared: Shared; mi
             ? `${missing}곳 빼고 내 일정으로 가져오기`
             : '내 일정으로 가져오기'}
       </Button>
+      {!own && trips.length > 0 && (
+        <p className={styles.fixed}>새 일정으로 추가돼요. 지금 있는 일정은 바뀌지 않아요.</p>
+      )}
     </div>
   );
 }

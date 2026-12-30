@@ -3,6 +3,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useEffect, useMemo } from 'react';
 import { NO_PLACES, useMapList } from '../../components/area';
+import { TargetTrip } from '../../components/TargetTrip';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { PanelContext, usePanelPage } from '../../components/panel';
@@ -102,6 +103,7 @@ function PlacesPage(): ReactNode {
           {title && <span className={hidden}>{title} </span>}
           <span aria-live="polite">{line || '\u00a0'}</span>
         </h1>
+        <TargetTrip />
         <ThemePicker
           chosen={themes}
           onChange={(theme) => {

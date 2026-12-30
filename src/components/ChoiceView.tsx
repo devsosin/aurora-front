@@ -14,10 +14,10 @@ export function ChoiceView() {
   };
   return (
     <Dialog title={choice.title} at={choice.at} onClose={close}>
-      <p>{choice.text}</p>
+      {choice.text && <p>{choice.text}</p>}
       <div className={styles.options}>
-        {choice.options.map(({ label, detail, icon, day, isChosen, isApart, run }) => (
-          <Fragment key={label}>
+        {choice.options.map(({ label, detail, icon, photo, day, isChosen, isApart, run }, i) => (
+          <Fragment key={i}>
             {isApart && <hr />}
             <button
               type="button"
@@ -27,7 +27,9 @@ export function ChoiceView() {
                 run();
               }}
             >
-              {day === undefined ? (
+              {photo ? (
+                <img src={photo} alt="" />
+              ) : day === undefined ? (
                 <span className={styles.icon}>{icon && <Icon name={icon} />}</span>
               ) : (
                 <span className={styles.day} style={colorVar(dayColor(day))} aria-hidden="true">

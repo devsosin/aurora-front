@@ -32,3 +32,16 @@
 .toast button:focus-visible {
   outline-color: currentColor;
 }
+
+/* Two buttons leave too little room for the text on a phone. */
+@media (max-width: 600px) {
+  .toast:has(button + button) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 8px;
+  }
+  .toast:has(button + button) span {
+    flex: 1 1 100%;
+    padding: 12px 10px 0 0;
+  }
+}
