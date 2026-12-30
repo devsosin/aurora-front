@@ -1,0 +1,29 @@
+{
+  "id": "/",
+  "name": "오로라",
+  "short_name": "오로라",
+  "description": "하고 싶은 것을 고르면 어디가 왜 좋은지 실제 여행 후기로 보여 드려요.",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f6",
+  "theme_color": "#f4f6f6",
+  "categories": ["travel"],
+  "icons": [
+    { "src": "/icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icons/maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -38,6 +38,9 @@ export function hideToast() {
   if (toast) set(null);
 }
 
+/** Something is said that can still be undone or read */
+export const hasToast = () => toast !== null;
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);

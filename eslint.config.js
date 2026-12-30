@@ -7,6 +7,17 @@ export default tseslint.config(
   { ignores: ['dist', 'coverage', '.pnpm-store', '*.local', 'docs/refs'] },
   js.configs.recommended,
   {
+    files: ['public/*.js'],
+    languageOptions: {
+      globals: Object.fromEntries(
+        ['self', 'caches', 'fetch', 'Response', 'URL', 'setTimeout'].map((name) => [
+          name,
+          'readonly',
+        ]),
+      ),
+    },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     extends: [
       ...tseslint.configs.strictTypeChecked,

@@ -52,7 +52,7 @@
 }
 .card {
   width: 328px;
-  max-height: calc(100% - 32px);
+  max-height: calc(100% - 32px - env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   border-radius: 16px;
@@ -764,7 +764,9 @@
   position: sticky;
   bottom: 0;
   z-index: 1;
-  padding: 12px 24px 16px;
+  /* Down to the edge of the phone, below which `.page` in `AppShell.module.css` ends */
+  margin-bottom: calc(-1 * env(safe-area-inset-bottom));
+  padding: 12px 24px calc(16px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
   background: var(--bg);
 }

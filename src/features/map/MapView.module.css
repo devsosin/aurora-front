@@ -257,6 +257,9 @@
 .reached svg {
   display: none;
 }
+.map :global(.maplibregl-ctrl-bottom-left) {
+  bottom: env(safe-area-inset-bottom);
+}
 @media (max-width: 899px) {
   .map :global(.maplibregl-ctrl-top-left) {
     display: none;
