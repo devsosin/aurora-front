@@ -1,4 +1,5 @@
 import { showNews } from '../components/toast';
+import { isFirst } from '../lib/once';
 import { tripName } from '../lib/trip/cities';
 import type { Moved } from '../lib/trip/version2';
 import { takeMoved } from '../lib/trip/storage';
@@ -8,17 +9,6 @@ const KEY = 'aurora-knows-kept';
 const KEY_OWN = 'aurora-knows-own';
 /** More names than this would make the message too long. */
 const NAMED = 3;
-
-/** True the first time only. Not when it cannot be kept: it would be said each time. */
-function isFirst(key: string) {
-  try {
-    if (localStorage.getItem(key) !== null) return false;
-    localStorage.setItem(key, '1');
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /**
  * One message at most: where the places without a day went when they became those of one trip each, or

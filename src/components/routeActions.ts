@@ -26,7 +26,7 @@ import {
 import { currentTrip, getTrips, updateTrip } from '../lib/trip/store';
 import type { SavedPlace, TravellerRoute, Trip, TripPlace } from '../lib/trip/types';
 import { EMPTY_TRIP } from '../lib/trip/types';
-import { UNDATED } from '../lib/words';
+import { UNDATED, keptIn } from '../lib/words';
 import type { Option } from './choice';
 import { ask } from './choice';
 import { longerText, nameOfOpen, tell } from './tell';
@@ -96,7 +96,7 @@ function keepIn(to: Trip | null, open: Trip, place: SavedPlace, at: Element) {
   hasLearned = true;
   tell(
     () => updateTrip(putIn(trip, place), trip),
-    () => `${nameOfOpen()}에 담았어요${how}`,
+    () => `${keptIn(nameOfOpen())}${how}`,
     isOneOfSeveral
       ? {
           label: OTHER_TRIP,

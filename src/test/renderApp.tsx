@@ -3,10 +3,16 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createQueryClient } from '../app/queryClient';
+import { GUIDE_KEY } from '../components/guide/visit';
 import { createAppRouter } from '../app/router';
 
-/** The whole app at a URL. */
-export function renderApp(url: string) {
+/** The whole app at a URL. Its guide shows only when a test asks for a first visit. */
+export function renderApp(url: string, { isFirstVisit = false } = {}) {
+  try {
+    if (!isFirstVisit) localStorage.setItem(GUIDE_KEY, 'shown');
+  } catch {
+    // The test is about a storage that keeps nothing: there is no guide either.
+  }
   const router = createAppRouter(createMemoryHistory({ initialEntries: [url] }));
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retry: false } });

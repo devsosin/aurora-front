@@ -3,6 +3,7 @@ import { isPlanned } from '../lib/trip/marks';
 import { useTrip } from '../lib/trip/store';
 import type { SavedPlace } from '../lib/trip/types';
 import { EMPTY_TRIP } from '../lib/trip/types';
+import { GIVE_DAY, KEEP, KEPT } from '../lib/words';
 import { Icon } from './Icon';
 import { colorVar, dayColor } from './dayColor';
 import { choosePlaceDay, keepPlace } from './routeActions';
@@ -32,8 +33,8 @@ export function KeepButton({ place, mark, isClosed = false, isWide = false }: Ke
   const isKept = isDated || places.some(({ id }) => id === place.id);
   if (isClosed && !isKept) return null;
 
-  const next = isClosed ? '빼기' : isDated ? '날짜 바꾸기' : '날짜 정하기';
-  const now = isDated ? `${day + 1}일차에 담았어요` : '담았어요';
+  const next = isClosed ? '빼기' : isDated ? '날짜 바꾸기' : GIVE_DAY;
+  const now = isDated ? `${day + 1}일차에 ${KEPT}` : KEPT;
   const classes = isWide
     ? [isKept ? secondaryButton : primaryButton, isKept && styles.kept]
     : [styles.icon, isKept && styles.kept];
@@ -47,7 +48,7 @@ export function KeepButton({ place, mark, isClosed = false, isWide = false }: Ke
           ? `${place.name}, ${now}. ${next}`
           : isWide
             ? undefined
-            : `${place.name}${mark ? `, ${mark}.` : ''} 일정에 담기`
+            : `${place.name}${mark ? `, ${mark}.` : ''} ${KEEP}`
       }
       aria-haspopup={isKept ? 'dialog' : undefined}
       onClick={(event) => {
@@ -58,7 +59,7 @@ export function KeepButton({ place, mark, isClosed = false, isWide = false }: Ke
       {isDated ? !isWide && <span>{day + 1}일차</span> : <Icon name={isKept ? 'check' : 'plus'} />}
       {isWide && (
         <>
-          {!isKept ? '일정에 담기' : isDated ? now : `${now} · ${next}`}
+          {!isKept ? KEEP : isDated ? now : `${now} · ${next}`}
           {isKept && <Icon name="down" />}
         </>
       )}

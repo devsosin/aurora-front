@@ -17,7 +17,14 @@ import { buildQuestion, readAnswer } from '../../lib/trip/question';
 import { updateTrip, useTrip } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CHECK_ITEMS } from '../../lib/trip/types';
-import { CHECK_TITLE, WITH, isCompanion } from '../../lib/words';
+import {
+  CHECK_TITLE,
+  COPY_QUESTION,
+  QUESTION,
+  QUESTION_COPIED,
+  WITH,
+  isCompanion,
+} from '../../lib/words';
 import styles from './check.module.css';
 
 const CHATS = [
@@ -52,7 +59,7 @@ export function CheckPage(): ReactNode {
     try {
       await navigator.clipboard.writeText(text);
       rememberNumbers();
-      showToast('질문을 복사했어요');
+      showToast(QUESTION_COPIED);
     } catch {
       // Not allowed, or no secure page. Copying by hand is noticed by `onCopy`.
       if (question.current) getSelection()?.selectAllChildren(question.current);
@@ -145,7 +152,7 @@ export function CheckPage(): ReactNode {
             </fieldset>
           </div>
           <section className={styles.section}>
-            <h2 id="question">질문</h2>
+            <h2 id="question">{QUESTION}</h2>
             <pre
               ref={question}
               // Scrolls, so the keyboard must reach it.
@@ -159,7 +166,7 @@ export function CheckPage(): ReactNode {
               {text}
             </pre>
             <Button primary onClick={() => void copy()}>
-              질문 복사하기
+              {COPY_QUESTION}
             </Button>
             <div className={styles.chats}>
               {CHATS.map(([name, url]) => (

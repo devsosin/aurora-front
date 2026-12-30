@@ -78,3 +78,22 @@ export const UNDATED = '날짜 미정';
 
 /** The page with the question for an AI, and the button that leads there */
 export const CHECK_TITLE = 'AI로 일정 & 코스 점검하기';
+
+// ── Also in the guide of a first visit, which shows them as they are on the pages ──
+
+export const ASK_CITY = '어디로 가세요?';
+export const CITY_SEARCH = '도시나 나라 이름';
+export const KEEP = '일정에 담기';
+export const KEPT = '담았어요';
+export const GIVE_DAY = '날짜 정하기';
+export const TAKE_TRIP = '내 일정으로 가져오기';
+export const TRIP_TAKEN = '내 일정으로 가져왔어요';
+export const QUESTION = '질문';
+export const COPY_QUESTION = '질문 복사하기';
+export const QUESTION_COPIED = '질문을 복사했어요';
+
+/** `trip`: "내 일정", or which one when there are several */
+export const keptIn = (trip: string) => `${trip}에 ${KEPT}`;
+
+/** `cities`: as `cityList` has them */
+export const sharedTitle = (cities: string) => `공유받은 ${cities} 일정`;
