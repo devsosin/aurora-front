@@ -117,7 +117,7 @@
 .other {
   position: absolute;
   right: -7px;
-  bottom: -7px;
+  bottom: 2px; /* Clear of the name below */
   width: 20px;
   height: 20px;
   display: grid;
