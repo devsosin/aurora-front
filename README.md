@@ -151,7 +151,14 @@
 
 ## 앱으로 설치 (PWA)
 
-`public/manifest.json`, `public/sw.js`(service worker), `src/app/release.ts` 세 곳입니다. 라이브러리는 쓰지 않습니다. 설치를 권하는 화면은 아직 없습니다.
+`public/manifest.json`, `public/sw.js`(service worker), `src/app/release.ts` 세 곳입니다. 라이브러리는 쓰지 않습니다.
+
+설치를 권하는 화면은 `src/components/install/` 입니다. 첫 접속 안내의 마지막 장면 다음에 한 번, 그 뒤로는 일정 목록 맨 아래에서 엽니다.
+
+- 브라우저마다 다른 장면은 `way.ts` 가 고릅니다. Android 와 컴퓨터는 브라우저가 `beforeinstallprompt` 를 준 때만 나옵니다. Android 에서 안내가 끝날 때까지 받지 못하면 첫 일정의 날짜를 정한 뒤에 한 번 묻습니다.
+- localStorage 의 `aurora-install` 이 `after-dates` 면 물을 차례가 남은 것이고, `done` 이면 저절로는 다시 나오지 않습니다.
+- **iPhone 과 iPad 에는 지금 아무것도 나오지 않습니다.** 로그인이 생기면 `login.ts` 의 스위치를 켭니다. 잇는 방법은 그 파일의 주석에 있습니다.
+- 장면의 화면 사진은 `pictures/` 에 있고 장면이 뜰 때만 받습니다.
 
 | 요청                     | service worker 가 하는 일                                                                 |
 | ------------------------ | ----------------------------------------------------------------------------------------- |

@@ -15,6 +15,7 @@ import { PREVIEW_COLOR, dayColor } from '../components/dayColor';
 import { cityLink, lastCity, rememberCity, useCity } from '../components/destination';
 import { MapListContext } from '../components/area';
 import { isFirstVisit } from '../components/guide/visit';
+import { InstallView } from '../components/install/InstallView';
 import { MapLoading } from '../components/MapMessage';
 import type { MapPlace } from '../components/mapStage';
 import { EMPTY_STAGE, MapStageContext } from '../components/mapStage';
@@ -381,6 +382,7 @@ export function AppShell(): ReactNode {
         <ToastView />
         <ChoiceView />
         <DatesView />
+        <InstallView />
       </div>
     </MapStageContext>
   );
