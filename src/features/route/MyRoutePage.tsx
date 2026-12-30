@@ -7,13 +7,13 @@ import { usePanelPage } from '../../components/panel';
 import { useIsTripList } from '../../components/tripSteps';
 import { usePageTitle } from '../../components/usePageTitle';
 import { citiesOfTrip } from '../../lib/trip/cities';
-import { datedCount, hasSeveral, keptLabel } from '../../lib/trip/kept';
+import { datedCount, keptLabel } from '../../lib/trip/kept';
 import { whenLabel } from '../../lib/trip/dates';
 import { useTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CheckLink, TripBody } from './TripBody';
 import { BackToList, TripAbout, TripButtons, TripTitle, useTripTitle } from './TripHead';
-import { TripList } from './TripList';
+import { NewTripButton, TripList } from './TripList';
 import { FromTripContext } from './fromTrip';
 import styles from './route.module.css';
 
@@ -82,7 +82,7 @@ function ListPage() {
   const city = useCity();
   const navigate = useNavigate();
   const router = useRouter();
-  const isNeeded = hasSeveral(useTrips());
+  const isNeeded = useTrips().trips.length > 0;
   usePanelPage('my-trips', { title: LIST_TITLE });
 
   // Once: another step back would leave the trip.
@@ -98,7 +98,7 @@ function ListPage() {
     }
     router.history.back();
   };
-  // One trip is left, or this was opened again with the way forward.
+  // No trip is left, or this was opened again with the way forward.
   useEffect(() => {
     if (isNeeded || isLeaving.current) return;
     isLeaving.current = true;
@@ -107,7 +107,14 @@ function ListPage() {
 
   return (
     <div className={styles.page}>
-      <h1 tabIndex={-1}>{LIST_TITLE}</h1>
+      <div className={styles.listHead}>
+        <h1 tabIndex={-1}>{LIST_TITLE}</h1>
+        <NewTripButton
+          onStart={() => {
+            leave();
+          }}
+        />
+      </div>
       <TripList
         onOpen={(trip) => {
           leave(cityOf(trip, city));

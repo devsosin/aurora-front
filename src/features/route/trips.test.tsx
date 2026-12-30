@@ -132,9 +132,10 @@ describe('the way to the list and back', () => {
     expect(kept()).toMatchObject({ currentId: '', trips: [{}, {}] });
   });
 
-  it('ends when one trip is left, also on the way forward', async () => {
-    keepTrips(osaka, paris);
-    const { user, forward, steps } = renderApp('/city/오사카/my-route');
+  it('is there with one trip, and ends when none is left, also on the way forward', async () => {
+    keepTrips(paris);
+    const { user, forward, steps } = renderApp('/city/파리/my-route');
+    expect(await heading('파리')).toBeVisible();
     await press(user, '일정 목록');
     await press(user, '파리 일정, 이름 바꾸기나 삭제 등', '일정 삭제');
     expect(await heading('내 일정')).toBeVisible();
@@ -147,6 +148,28 @@ describe('the way to the list and back', () => {
     expect(await heading('내 일정')).toBeVisible();
     await press(user, '되돌리기');
     expect(await button('일정 목록')).toBeVisible();
+  });
+
+  it('has the button for a new trip beside its title, before all trips', async () => {
+    keepTrips(osaka, paris);
+    const { user } = renderApp('/city/오사카/my-route');
+    await press(user, '일정 목록');
+    const title = await heading('일정 목록');
+    const start = await button('새 일정 만들기');
+    expect(title.parentElement).toContainElement(start);
+    const [row] = screen.getAllByRole('listitem');
+    expect(start.compareDocumentPosition(row as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('is not there without a trip: one can be made', async () => {
+    setToday('2026-12-30');
+    const { user } = renderApp('/city/오사카/my-route');
+    expect(await heading('내 일정')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '일정 목록' })).not.toBeInTheDocument();
+    await press(user, '새 일정 만들기');
+    await chooseDates(user, '2027-01-16', '2027-01-17');
+    expect(await button('일정 목록')).toBeVisible();
+    expect(keptTrip()?.days).toEqual([[], []]);
   });
 
   it('leads from a place to the trip that it was opened from', async () => {

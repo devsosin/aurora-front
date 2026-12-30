@@ -13,7 +13,7 @@ import { TripMenu } from './TripMenu';
 import styles from './route.module.css';
 
 interface TripListProps {
-  /** One was chosen, the open one too, or null for a new one. It is open by now. */
+  /** One was chosen, the open one too, or null for the new one. It is open by now. */
   onOpen: (trip: Trip | null) => void;
 }
 
@@ -25,11 +25,6 @@ export function TripList({ onOpen }: TripListProps) {
   const open = (trip: Trip) => {
     if (trip.id !== currentId) openTrip(trip.id);
     onOpen(trip);
-  };
-  const start = () => {
-    if (currentId) startTrip();
-    onOpen(null);
-    askDates({ tripId: '', isOffer: true });
   };
   const rows = (some: Trip[]) =>
     some.map((trip) => (
@@ -46,7 +41,14 @@ export function TripList({ onOpen }: TripListProps) {
       <ul className={styles.trips}>
         {currentId === '' && (
           <li>
-            <button type="button" className={styles.trip} aria-current="true" onClick={start}>
+            <button
+              type="button"
+              className={styles.trip}
+              aria-current="true"
+              onClick={() => {
+                onOpen(null);
+              }}
+            >
               <span className={styles.cover}>
                 <Icon name="plus" />
               </span>
@@ -75,10 +77,27 @@ export function TripList({ onOpen }: TripListProps) {
         </button>
       )}
       {showsPast && past.length > 0 && <ul className={styles.trips}>{rows(past)}</ul>}
-      <button type="button" className={`${secondaryButton} ${styles.newTrip}`} onClick={start}>
-        <Icon name="plus" />새 일정 만들기
-      </button>
     </>
+  );
+}
+
+/**
+ * Beside the title of the list, and where there is no trip yet. The dates are offered at once. The
+ * trip is kept from its dates or its first place on.
+ */
+export function NewTripButton({ onStart }: { onStart?: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`${secondaryButton} ${styles.newTrip}`}
+      onClick={() => {
+        startTrip();
+        onStart?.();
+        askDates({ tripId: '', isOffer: true });
+      }}
+    >
+      <Icon name="plus" />새 일정 만들기
+    </button>
   );
 }
 

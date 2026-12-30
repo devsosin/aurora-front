@@ -4,16 +4,16 @@ import { TripDates } from '../../components/TripDates';
 import { openTrip } from '../../components/tripActions';
 import { citiesOfTrip, tripName } from '../../lib/trip/cities';
 import { isPast } from '../../lib/trip/dates';
-import { datedCount, hasSeveral, keptLabel, placeCount } from '../../lib/trip/kept';
-import { currentTrip, useTrips } from '../../lib/trip/store';
+import { datedCount, keptLabel, placeCount } from '../../lib/trip/kept';
+import { currentTrip, useTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { ShareButton } from './ShareButton';
 import { TripMenu } from './TripMenu';
 import styles from './route.module.css';
 
-/** The way back to all trips. It is there only when there are several. */
+/** The way back to all trips, where another one is made: there is one from the first trip on. */
 export function BackToList({ onOpen }: { onOpen: () => void }) {
-  if (!hasSeveral(useTrips())) return null;
+  if (useTrips().trips.length === 0) return null;
   return (
     <button type="button" className={styles.toList} onClick={onOpen}>
       <Icon name="back" />
@@ -22,14 +22,13 @@ export function BackToList({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** What can be done with the open trip. The only one has its menu at the end of the list. */
+/** What can be done with the open trip */
 export function TripButtons() {
-  const data = useTrips();
-  const trip = currentTrip(data);
+  const trip = useTrip();
   return (
     <>
       {datedCount(trip) > 0 && <ShareButton />}
-      {hasSeveral(data) && trip.id && <TripMenu trip={trip} />}
+      {trip.id && <TripMenu trip={trip} />}
     </>
   );
 }
@@ -50,10 +49,10 @@ export function TripAbout() {
   );
 }
 
-/** Of several trips it is the name of the open one. */
+/** The name of the open trip, as in the list of all */
 export function useTripTitle() {
   const data = useTrips();
-  return hasSeveral(data) ? tripName(currentTrip(data), data.trips) : '내 일정';
+  return data.trips.length > 0 ? tripName(currentTrip(data), data.trips) : '내 일정';
 }
 
 /** Tells of a trip to the city that one looks at. Nothing changes before the button is pressed. */

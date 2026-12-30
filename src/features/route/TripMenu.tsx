@@ -5,7 +5,7 @@ import { Icon } from '../../components/Icon';
 import type { Option } from '../../components/choice';
 import { ask } from '../../components/choice';
 import { askDates } from '../../components/dateChoice';
-import { copyTrip, deleteTrip, renameTrip, startTrip } from '../../components/tripActions';
+import { copyTrip, deleteTrip, renameTrip } from '../../components/tripActions';
 import { Button, field, primaryButton } from '../../components/ui';
 import { MAX_NAME, namedByCities, tripName } from '../../lib/trip/cities';
 import { useTrips } from '../../lib/trip/store';
@@ -16,12 +16,10 @@ interface TripMenuProps {
   trip: Trip;
   /** In the list of all trips: a copy is another row there, and does not open. */
   isInList?: boolean;
-  /** For the only trip: words instead of the dots. A second trip starts from here too. */
-  label?: string;
 }
 
 /** What can be done with a trip as a whole */
-export function TripMenu({ trip, isInList = false, label }: TripMenuProps) {
+export function TripMenu({ trip, isInList = false }: TripMenuProps) {
   const { trips } = useTrips();
   const [renamesAt, setRenamesAt] = useState<Element | null>(null);
   const name = tripName(trip, trips);
@@ -29,7 +27,7 @@ export function TripMenu({ trip, isInList = false, label }: TripMenuProps) {
     setRenamesAt(null);
   };
   const open = (at: Element) => {
-    const more: Option[] = [
+    const options: Option[] = [
       {
         label: '이름 바꾸기',
         icon: 'pen',
@@ -63,21 +61,21 @@ export function TripMenu({ trip, isInList = false, label }: TripMenuProps) {
     ask({
       title: name,
       at,
-      options: label ? [{ label: '새 일정 만들기', icon: 'plus', run: startTrip }, ...more] : more,
+      options,
     });
   };
   return (
     <>
       <button
         type="button"
-        className={label ? styles.more : styles.dots}
-        aria-label={label ? undefined : `${name} 일정, 이름 바꾸기나 삭제 등`}
+        className={styles.dots}
+        aria-label={`${name} 일정, 이름 바꾸기나 삭제 등`}
         aria-haspopup="dialog"
         onClick={(event) => {
           open(event.currentTarget);
         }}
       >
-        {label ?? <Icon name="more" />}
+        <Icon name="more" />
       </button>
       {renamesAt && <NameForm trip={trip} at={renamesAt} onClose={close} />}
     </>

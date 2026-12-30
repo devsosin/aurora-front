@@ -75,12 +75,6 @@
 .cardHead h2 {
   font-size: 18px;
 }
-.cardHead span {
-  margin-left: auto;
-  color: var(--ink3);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
 .cardBody > .links,
 .cardBody > .courses {
   margin-right: 12px;
@@ -92,7 +86,7 @@
   position: relative;
   padding: 0 8px 8px 20px;
 }
-/* With several trips: first the way to all of them, then the name of this one */
+/* First the way to all of them, then the name of this one */
 .steps {
   justify-content: flex-end;
   min-height: 0;
@@ -184,11 +178,6 @@
   font-size: 13px;
   font-weight: 400;
 }
-/* The name of the only trip */
-.tripName {
-  min-height: 32px;
-  font-weight: 600;
-}
 .other {
   color: var(--ink2);
   font-size: 14px;
@@ -279,8 +268,31 @@
 .trips .dots {
   flex: none;
 }
-.newTrip {
-  margin-top: 16px;
+/* The title and the button for a new trip stay in sight however many trips there are. */
+.listHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -12px -24px 0;
+  padding: 12px 24px 8px;
+  background: var(--bg);
+}
+:is(.listHead, .cardHead) .newTrip {
+  width: auto;
+  min-height: 40px;
+  padding: 0 14px 0 10px;
+  gap: 4px;
+  font-size: 14px;
+}
+.cardHead .newTrip {
+  margin-left: auto;
+}
+.links + .newTrip {
+  margin-top: 8px;
 }
 .oneField {
   margin-top: 12px;
@@ -592,15 +604,6 @@
 .line[data-open] svg {
   color: var(--accent);
 }
-.more {
-  min-height: 32px;
-  color: var(--ink3);
-  font-size: 13px;
-}
-.more:hover {
-  color: var(--ink);
-  text-decoration: underline;
-}
 .dragHint {
   padding: 4px 12px 4px 0;
   color: var(--ink2);
@@ -791,6 +794,9 @@
   .days {
     --row: 48px;
   }
+  :is(.listHead, .cardHead) .newTrip {
+    min-height: 44px;
+  }
   .dots {
     width: 44px;
     height: 44px;
@@ -800,7 +806,6 @@
     min-height: 44px;
   }
   .line,
-  .more,
   .noteActions button {
     min-height: 44px;
   }
@@ -811,6 +816,12 @@
   /* Smaller text makes phones zoom in. */
   .note textarea {
     font-size: 16px;
+  }
+}
+@media (max-width: 899px) {
+  /* Below the handle of the sheet, which stays at the top too */
+  .listHead {
+    top: 16px;
   }
 }
 /* No pointing there: a sign says that something can be done. */
