@@ -9,7 +9,7 @@ import { datedCount, keptLabel } from '../../lib/trip/kept';
 import { currentTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CheckLink, TripBody } from './TripBody';
-import { BackToList, TripAbout, TripButtons, TripTitle, useTripTitle } from './TripHead';
+import { BackToList, TripName, TripTitle, useTripTitle } from './TripHead';
 import { NewTripButton, TripList } from './TripList';
 import styles from './route.module.css';
 
@@ -131,14 +131,10 @@ export function TripOnMap({ city, search, isOpen, onToggle, onGo }: TripOnMapPro
                 setAsksForList(true);
               }}
             />
-            <TripButtons />
             {fold}
           </div>
           <div className={styles.cardTitle}>
-            <TripTitle ref={heading} as="h2">
-              {title}
-            </TripTitle>
-            <TripAbout />
+            <TripName ref={heading} as="h2" />
           </div>
           <div key={trip.id} className={styles.cardBody}>
             <TripBody city={city} search={search} onOpen={goTo} />

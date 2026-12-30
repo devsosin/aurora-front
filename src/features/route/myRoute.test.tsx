@@ -213,7 +213,7 @@ it('moves places across days with the arrow keys, and stays on the place', async
   const { user } = renderApp('/city/가상시');
   await openCard(user);
   await user.click(await press('탑에서 다음 장소까지 100m, 여기서 날짜 나누기'));
-  expect(card().getByText('2일, 3곳')).toBeVisible();
+  expect(card().getAllByRole('heading', { name: /일차/ })).toHaveLength(2);
 
   const order = () => screen.getByRole('slider', { name: '공원 순서' });
   expect(order()).toHaveAttribute('aria-valuetext', '2일차 1번');
@@ -265,13 +265,13 @@ it('shows a finger what the line does before it does it', async () => {
   expect(screen.getByText('한 번 더 누르면 날짜를 나눠요')).toBeInTheDocument();
   // Another line is another question.
   await tap(second);
-  expect(card().getByText('1일, 3곳')).toBeVisible();
+  expect(card().getAllByRole('heading', { name: /일차/ })).toHaveLength(1);
   await tap(second);
-  expect(card().getByText('2일, 3곳')).toBeVisible();
+  expect(card().getAllByRole('heading', { name: /일차/ })).toHaveLength(2);
   await tap('1일차를 다음 날과 합치기');
   await user.pointer({ keys: '[TouchA]', target: screen.getByRole('main') });
   await tap('1일차를 다음 날과 합치기');
-  expect(card().getByText('2일, 3곳')).toBeVisible();
+  expect(card().getAllByRole('heading', { name: /일차/ })).toHaveLength(2);
 });
 
 it('has one button below the days, and leads on from none', async () => {
@@ -388,7 +388,7 @@ it('lets someone with one trip name it, and start another one', async () => {
   expect(screen.queryByRole('button', { name: /다른 일정/ })).not.toBeInTheDocument();
   await user.click(await press('닫기'));
 
-  await choose(user, '오사카 일정, 이름 바꾸기나 삭제 등', '이름 바꾸기');
+  await choose(user, '오사카 일정, 공유나 이름 바꾸기 등', '이름 바꾸기');
   await user.type(screen.getByRole('textbox', { name: '일정 이름' }), '신혼여행{Enter}');
   expect(main.getByRole('heading', { name: '신혼여행' })).toBeVisible();
   await user.click(await press('일정 목록'));

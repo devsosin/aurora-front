@@ -489,22 +489,27 @@
 .courses li > button[aria-pressed='true'] b {
   color: var(--accent);
 }
-/* Under the name of a trip: its dates, and how much is in it */
-.about {
+/* The name gives way: the buttons keep their size and their line. */
+.nameRow {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  margin-top: 8px;
-  color: var(--ink2);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+  gap: 8px;
+  min-height: 44px;
 }
-.about button {
-  color: var(--ink);
+.nameRow .title {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
-.cardTitle .about {
-  margin-top: 4px;
+.nameRow > button {
+  flex: none;
+}
+.nameRow .dots {
+  /* The dots, not the square around them, end where the text below does. */
+  margin: 0 -10px 0 -6px;
 }
 /* A day without a place, which can take one */
 .emptyDay {
@@ -722,34 +727,6 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.pageHead {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.pageHead h1 {
-  flex: 1;
-}
-.pageHead .share {
-  flex: none;
-}
-.share {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  background: var(--up);
-  font-size: 14px;
-  font-weight: 600;
-}
-.share:hover {
-  background: var(--line);
-}
-.cardHead .share {
-  margin: 0 4px 0 12px;
-}
 .choice {
   display: flex;
   align-items: center;
@@ -816,9 +793,6 @@
   }
 }
 @media (max-width: 899px), (hover: none) {
-  .share {
-    min-height: 44px;
-  }
   .days {
     --row: 48px;
   }
@@ -856,5 +830,10 @@
 @media (hover: none) {
   .line svg {
     display: block;
+  }
+}
+@media (max-width: 379px) {
+  .nameRow h1 {
+    font-size: 20px;
   }
 }

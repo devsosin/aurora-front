@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { stop, undated } from '../../test/fixtures';
 import { tripName } from './cities';
-import { inOrder, isPast, rangeLabel, whenLabel } from './dates';
+import { inOrder, isPast, rangeLabel, shortRange, whenLabel } from './dates';
 import { hasKept, hasSeveral, keptLabel } from './kept';
 import type { Trip } from './types';
 import { EMPTY_DATA, EMPTY_TRIP } from './types';
@@ -36,6 +36,7 @@ it('says when a trip is', () => {
   expect(range('2027-01-16', '2027-01-18')).toBe('1월 16일~18일 · 3일');
   expect(range('2026-12-31', '2027-01-01')).toBe('12월 31일~1월 1일 · 2일');
   expect(range('2027-01-16', '2027-01-16')).toBe('1월 16일 · 1일');
+  expect(shortRange('2028-12-31', '2029-01-02')).toBe('12월 31일~1월 2일');
   // Not the next January, or over
   expect(range('2028-01-16', '2028-02-01')).toBe('2028년 1월 16일~2월 1일 · 17일');
   expect(range('2026-04-10', '2026-04-12')).toBe('2026년 4월 10일~12일 · 3일');

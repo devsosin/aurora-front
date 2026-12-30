@@ -198,7 +198,7 @@ it('lists the next trips first, and folds those that are over', async () => {
 });
 
 describe('a trip as a whole', () => {
-  const menu = '오사카 일정, 이름 바꾸기나 삭제 등';
+  const menu = '오사카 일정, 공유나 이름 바꾸기 등';
 
   it('gets a name and dates, each with a way back', async () => {
     setToday('2026-12-30');
@@ -212,24 +212,35 @@ describe('a trip as a whole', () => {
 
     await press(user, menu, '여행 날짜 정하기');
     await chooseDates(user, '2027-01-16', '2027-01-18');
-    expect(await button('여행 날짜 1월 16일~18일 · 3일, 바꾸기')).toBeVisible();
+    expect(await button('여행 날짜 1월 16일~18일, 바꾸기')).toBeVisible();
     expect(contents()[0]).toEqual([[[1, 2], [], []], []]);
     await press(user, menu, '여행 날짜 바꾸기');
     await press(user, '날짜 지우기');
     expect(keptTrip()).toMatchObject({ date: '', days: [[{}, {}]] });
   });
 
+  it('is shared only when a place has a day', async () => {
+    keepTrips({ name: '다음에', places: [undated(1, '성')] }, osaka);
+    const { user } = renderApp('/city/오사카/my-route');
+    await press(user, '다음에 일정, 이름 바꾸기나 삭제 등');
+    expect(screen.queryByRole('button', { name: '공유' })).not.toBeInTheDocument();
+    await press(user, '닫기');
+    await press(user, '일정 목록');
+    await press(user, '오사카 일정, 이름 바꾸기나 삭제 등');
+    expect(screen.queryByRole('button', { name: '공유' })).not.toBeInTheDocument();
+  });
+
   it('is copied with everything but its date', async () => {
     keepTrips({ ...paris, notes: { 3: '무료' } }, osaka);
     const { user } = renderApp('/city/파리/my-route');
-    await press(user, '파리 일정, 이름 바꾸기나 삭제 등', '일정 복사하기');
+    await press(user, '파리 일정, 공유나 이름 바꾸기 등', '일정 복사하기');
     expect(await heading('파리 복사본')).toBeVisible();
     expect(kept().trips).toHaveLength(3);
     expect(keptTrip()).toMatchObject({ days: paris.days, places: paris.places, date: '' });
     expect(keptTrip()?.notes).toEqual({ 3: '무료' });
     // In the list it is one more row, and the open trip stays.
     await press(user, '일정 목록');
-    await press(user, menu, '일정 복사하기');
+    await press(user, '오사카 일정, 이름 바꾸기나 삭제 등', '일정 복사하기');
     expect(rows()).toContain('오사카 복사본');
     expect(keptTrip()?.name).toBe('파리 복사본');
   });
@@ -259,10 +270,25 @@ describe('the dates of a trip', () => {
     setToday('2026-12-30');
   });
 
+  it('stand beside its name, alone', async () => {
+    keepTrips({ ...plan, name: '겨울', date: '2028-12-31' });
+    const { user } = renderApp('/city/가상시/my-route');
+    // Only those who listen get the year here.
+    const when = await dates('2028년 12월 31일~2029년 1월 2일');
+    expect(when).toHaveTextContent(/^12월 31일~1월 2일$/);
+    expect(when.parentElement).toContainElement(await heading('겨울'));
+    expect(when.nextElementSibling).toBe(await button('겨울 일정, 공유나 이름 바꾸기 등'));
+    expect(when.parentElement).toHaveTextContent(/^겨울12월 31일~1월 2일$/);
+    await user.click(when);
+    expect(screen.getByText('2028년 12월 31일~2029년 1월 2일 · 3일')).toBeVisible();
+    await press(user, '닫기');
+    expect(when).toHaveFocus();
+  });
+
   it('show every day, also those without a place', async () => {
     keepTrips(plan);
     const { user } = renderApp('/city/가상시/my-route');
-    expect(await dates('1월 16일~18일 · 3일')).toBeVisible();
+    expect(await dates('1월 16일~18일')).toBeVisible();
     expect(await screen.findByRole('heading', { name: '2일차1월 17일 (일)' })).toBeVisible();
     expect(screen.getByText('아직 장소가 없어요')).toBeVisible();
     // There is nothing to join or to show on the map.
@@ -273,19 +299,19 @@ describe('the dates of a trip', () => {
     expect(contents()).toEqual([[[[1], [3], [2]], []]]);
     await press(user, '성, 날짜 바꾸기나 빼기', '일정에서 빼기');
     expect(contents()).toEqual([[[[], [3], [2]], []]]);
-    expect(await dates('1월 16일~18일 · 3일')).toBeVisible();
+    expect(await dates('1월 16일~18일')).toBeVisible();
   });
 
   it('get shorter without losing a place, and come back', async () => {
     keepTrips(plan);
     const { user } = renderApp('/city/가상시/my-route');
-    await user.click(await dates('1월 16일~18일 · 3일'));
+    await user.click(await dates('1월 16일~18일'));
     await pressDay(user, '2027-01-20');
     expect(await button('이 날짜로 정하기')).toBeDisabled();
     await pressDay(user, '2027-01-21');
     expect(screen.getByText(/3일차부터 담아 둔 2곳은 '날짜 미정'으로 옮겨져요/)).toBeVisible();
     await press(user, '이 날짜로 정하기');
-    expect(await dates('1월 20일~21일 · 2일')).toBeVisible();
+    expect(await dates('1월 20일~21일')).toBeVisible();
     expect(contents()).toEqual([
       [
         [[1], []],
@@ -295,7 +321,7 @@ describe('the dates of a trip', () => {
     expect(keptTrip()?.places[1]?.note).toBe('예약함');
     expect(screen.getByText("여행 날짜를 정했어요. 2곳은 '날짜 미정'으로 옮겼어요.")).toBeVisible();
     await press(user, '되돌리기');
-    expect(await dates('1월 16일~18일 · 3일')).toBeVisible();
+    expect(await dates('1월 16일~18일')).toBeVisible();
     expect(keptTrip()).toMatchObject({ ...dated, places: [], notes: { 3: '예약함' } });
   });
 
@@ -304,7 +330,7 @@ describe('the dates of a trip', () => {
     const { user } = renderApp('/city/가상시/my-route');
     await press(user, '시장, 날짜 바꾸기나 빼기', '4일차 만들기 1월 19일 (화)');
     expect(screen.getByText('4일차에 담았어요. 마지막 날은 1월 19일로 바뀌었어요.')).toBeVisible();
-    expect(await dates('1월 16일~19일 · 4일')).toBeVisible();
+    expect(await dates('1월 16일~19일')).toBeVisible();
     expect(contents()).toEqual([[[[1], [], [3], [2]], []]]);
   });
 
@@ -315,7 +341,7 @@ describe('the dates of a trip', () => {
     expect(contents()).toEqual([[[[1], [2], [3]], []]]);
     await press(user, '2일차를 다음 날과 합치기');
     expect(contents()).toEqual([[[[1], [2, 3], []], []]]);
-    expect(await dates('1월 16일~18일 · 3일')).toBeVisible();
+    expect(await dates('1월 16일~18일')).toBeVisible();
   });
 
   it('are offered with a new trip, and can wait', async () => {
@@ -332,7 +358,7 @@ describe('the dates of a trip', () => {
     expect(kept()).toMatchObject({ currentId: '', trips: [{}, {}] });
     await start();
     await chooseDates(user, '2027-02-01', '2027-02-03');
-    expect(await dates('2월 1일~3일 · 3일')).toBeVisible();
+    expect(await dates('2월 1일~3일')).toBeVisible();
     expect(screen.getAllByText('아직 장소가 없어요')).toHaveLength(3);
     expect(kept().trips).toHaveLength(3);
     expect(keptTrip()).toMatchObject({ date: '2027-02-01', days: [[], [], []], places: [] });
@@ -341,7 +367,7 @@ describe('the dates of a trip', () => {
   it('are chosen with the keyboard', async () => {
     keepTrips(plan);
     const { user } = renderApp('/city/가상시/my-route');
-    await user.click(await dates('1월 16일~18일 · 3일'));
+    await user.click(await dates('1월 16일~18일'));
     const focused = () => document.activeElement?.getAttribute('aria-label');
     expect(focused()).toBe('2027년 1월 16일 토요일, 출발일');
     await user.keyboard('{ArrowDown}{ArrowDown}{Enter}{ArrowRight}{ArrowDown}{Enter}');

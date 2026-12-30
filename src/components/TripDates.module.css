@@ -18,9 +18,17 @@
   flex: none;
   color: var(--ink2);
 }
+.short svg,
 .dates svg:last-child {
   width: 16px;
   height: 16px;
+}
+/* Beside a name, which needs the room */
+.short {
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 14px;
+  white-space: nowrap;
 }
 @media (max-width: 899px), (hover: none) {
   .dates {

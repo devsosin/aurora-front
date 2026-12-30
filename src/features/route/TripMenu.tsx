@@ -16,10 +16,12 @@ interface TripMenuProps {
   trip: Trip;
   /** In the list of all trips: a copy is another row there, and does not open. */
   isInList?: boolean;
+  /** Only for the open trip, when it has something to share */
+  onShare?: () => void;
 }
 
 /** What can be done with a trip as a whole */
-export function TripMenu({ trip, isInList = false }: TripMenuProps) {
+export function TripMenu({ trip, isInList = false, onShare }: TripMenuProps) {
   const { trips } = useTrips();
   const [renamesAt, setRenamesAt] = useState<Element | null>(null);
   const name = tripName(trip, trips);
@@ -28,6 +30,7 @@ export function TripMenu({ trip, isInList = false }: TripMenuProps) {
   };
   const open = (at: Element) => {
     const options: Option[] = [
+      ...(onShare ? [{ label: '공유', icon: 'share' as const, run: onShare }] : []),
       {
         label: '이름 바꾸기',
         icon: 'pen',
@@ -69,7 +72,7 @@ export function TripMenu({ trip, isInList = false }: TripMenuProps) {
       <button
         type="button"
         className={styles.dots}
-        aria-label={`${name} 일정, 이름 바꾸기나 삭제 등`}
+        aria-label={`${name} 일정, ${onShare ? '공유나 이름 바꾸기' : '이름 바꾸기나 삭제'} 등`}
         aria-haspopup="dialog"
         onClick={(event) => {
           open(event.currentTarget);

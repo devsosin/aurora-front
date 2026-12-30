@@ -12,7 +12,7 @@ import { whenLabel } from '../../lib/trip/dates';
 import { useTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CheckLink, TripBody } from './TripBody';
-import { BackToList, TripAbout, TripButtons, TripTitle, useTripTitle } from './TripHead';
+import { BackToList, TripName, useTripTitle } from './TripHead';
 import { NewTripButton, TripList } from './TripList';
 import { FromTripContext } from './fromTrip';
 import styles from './route.module.css';
@@ -62,11 +62,7 @@ function TripPage() {
         }}
       />
       <div className={styles.page}>
-        <div className={styles.pageHead}>
-          <TripTitle as="h1">{title}</TripTitle>
-          <TripButtons />
-        </div>
-        <TripAbout />
+        <TripName as="h1" />
         <TripBody city={city} search={search} />
         {datedCount(trip) > 0 && (
           <div className={styles.check}>

@@ -2,10 +2,11 @@ import { Link } from '@tanstack/react-router';
 import { primaryButton, secondaryButton } from '../../components/ui';
 import type { ListSearch } from '../../lib/search';
 import { toRoutesSearch } from '../../lib/search';
-import { isEmpty, placeCount } from '../../lib/trip/kept';
+import { datedCount, isEmpty, placeCount } from '../../lib/trip/kept';
 import { currentTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CHECK_TITLE } from '../../lib/words';
+import { DragHint } from './DragHint';
 import { KeptRoutes } from './KeptRoutes';
 import { PickFromTrip } from './PickFromTrip';
 import { RouteDays } from './RouteDays';
@@ -26,6 +27,7 @@ export function TripBody({ city, search, onOpen }: TripBodyProps) {
   const trip = currentTrip(data);
   return (
     <>
+      {datedCount(trip) > 1 && <DragHint key={`hint-${trip.id}`} />}
       <OtherTrip city={city} onOpen={onOpen} />
       {(placeCount(trip) > 0 || trip.days.length > 0) && (
         <RouteDays key={trip.id} city={city} search={search} />

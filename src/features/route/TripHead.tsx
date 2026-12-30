@@ -4,11 +4,11 @@ import { TripDates } from '../../components/TripDates';
 import { openTrip } from '../../components/tripActions';
 import { citiesOfTrip, tripName } from '../../lib/trip/cities';
 import { isPast } from '../../lib/trip/dates';
-import { datedCount, keptLabel, placeCount } from '../../lib/trip/kept';
+import { datedCount } from '../../lib/trip/kept';
 import { currentTrip, useTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
-import { ShareButton } from './ShareButton';
 import { TripMenu } from './TripMenu';
+import { useShare } from './share';
 import styles from './route.module.css';
 
 /** The way back to all trips, where another one is made: there is one from the first trip on. */
@@ -22,37 +22,34 @@ export function BackToList({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** What can be done with the open trip */
-export function TripButtons() {
-  const trip = useTrip();
-  return (
-    <>
-      {datedCount(trip) > 0 && <ShareButton />}
-      {trip.id && <TripMenu trip={trip} />}
-    </>
-  );
-}
-
-/** Under its name: when the trip is, and how much is in it. The dates say how many days it has. */
-export function TripAbout() {
-  const data = useTrips();
-  const trip = currentTrip(data);
-  const count = trip.date ? placeCount(trip) : 0;
-  const about = count > 0 ? `${count}곳` : keptLabel(trip);
-  // Before the first trip there is nothing to give dates to.
-  if (data.trips.length === 0) return null;
-  return (
-    <div className={styles.about}>
-      <TripDates trip={trip} />
-      {about && <span>{about}</span>}
-    </div>
-  );
-}
-
 /** The name of the open trip, as in the list of all */
 export function useTripTitle() {
   const data = useTrips();
   return data.trips.length > 0 ? tripName(currentTrip(data), data.trips) : '내 일정';
+}
+
+interface TripNameProps {
+  ref?: Ref<HTMLHeadingElement>;
+  as: 'h1' | 'h2';
+}
+
+/** The name of the open trip, when it is, and what can be done with it, all in one row */
+export function TripName({ ref, as }: TripNameProps) {
+  const title = useTripTitle();
+  const hasTrips = useTrips().trips.length > 0;
+  const trip = useTrip();
+  const { start, dialogs } = useShare();
+  return (
+    <div className={styles.nameRow}>
+      <TripTitle ref={ref} as={as}>
+        {title}
+      </TripTitle>
+      {/* Before the first trip there is nothing to give dates to. */}
+      {hasTrips && <TripDates trip={trip} isShort />}
+      {trip.id && <TripMenu trip={trip} onShare={datedCount(trip) > 0 ? start : undefined} />}
+      {dialogs}
+    </div>
+  );
 }
 
 /** Tells of a trip to the city that one looks at. Nothing changes before the button is pressed. */
@@ -78,9 +75,7 @@ export function OtherTrip({ city, onOpen }: { city: string; onOpen?: (trip: Trip
   );
 }
 
-interface TripTitleProps {
-  ref?: Ref<HTMLHeadingElement>;
-  as: 'h1' | 'h2';
+interface TripTitleProps extends TripNameProps {
   children: ReactNode;
 }
 

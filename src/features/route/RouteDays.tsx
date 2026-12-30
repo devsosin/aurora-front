@@ -27,7 +27,7 @@ import { dayKm, nextPosition, splitHint } from '../../lib/trip/days';
 import { hasSeveral } from '../../lib/trip/kept';
 import { useTrips, currentTrip } from '../../lib/trip/store';
 import type { TripPlace } from '../../lib/trip/types';
-import { DragHint, rememberDrag } from './DragHint';
+import { rememberDrag } from './DragHint';
 import { Note } from './Note';
 import { useFromTrip } from './fromTrip';
 import { Undated } from './Undated';
@@ -137,7 +137,6 @@ export function RouteDays({ city, search }: RouteDaysProps) {
 
   return (
     <>
-      {placeCount > 1 && <DragHint />}
       <div ref={list} className={styles.days} tabIndex={-1}>
         <Undated city={city} search={search} onLeave={onLeave} />
         {days.map((day, dayIndex) => {

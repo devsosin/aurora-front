@@ -85,12 +85,19 @@ function rangeText(first: string, last: string, hasYear: boolean) {
 export const whenLabel = (trip: Dated) =>
   trip.date ? rangeText(trip.date, lastDate(trip), true) : UNDATED;
 
-/** "1월 16일~18일 · 3일". With the year where it is not the next time that this day comes */
-export function rangeLabel(first: string, last: string, now = today()) {
+/** "1월 16일~18일", without the year however far it is */
+export const shortRange = (first: string, last: string) => rangeText(first, last, false);
+
+/** "1월 16일~18일". With the year where it is not the next time that this day comes */
+export function whenNext(first: string, last: string, now = today()) {
   const { year } = partsOf(now);
   const isNear = last >= now && first < `${year + 1}${now.slice(4)}`;
-  return `${rangeText(first, last, !isNear)} · ${countDays(first, last)}일`;
+  return rangeText(first, last, !isNear);
 }
+
+/** "1월 16일~18일 · 3일" */
+export const rangeLabel = (first: string, last: string, now?: string) =>
+  `${whenNext(first, last, now)} · ${countDays(first, last)}일`;
 
 /** Those that are next first, then those without a date, the one that was open last before others */
 export function inOrder<T extends Pick<Trip, 'date' | 'days' | 'opened'>>(
