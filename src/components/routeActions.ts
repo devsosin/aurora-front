@@ -1,11 +1,21 @@
 import type { Companion, PlacePin } from '../lib/api/types';
 import type { CityCentre } from '../lib/trip/cities';
 import { cityAt, cityList } from '../lib/trip/cities';
+import { addDays, shortDay } from '../lib/trip/dates';
 import type { Position } from '../lib/trip/days';
-import { hasPlace, joinNextDay, positionOf, putPlace, splitDay } from '../lib/trip/days';
+import {
+  freeDay,
+  hasPlace,
+  joinNextDay,
+  positionOf,
+  putDay,
+  putPlace,
+  splitDay,
+} from '../lib/trip/days';
 import { hasSeveral } from '../lib/trip/kept';
 import {
   findPlace,
+  isInTrip,
   putIn,
   putRouteIn,
   takeOut,
@@ -19,8 +29,15 @@ import { EMPTY_TRIP } from '../lib/trip/types';
 import { UNDATED } from '../lib/words';
 import type { Option } from './choice';
 import { ask } from './choice';
-import { nameOfOpen, tell } from './tell';
-import { keepElsewhere, sendPlace, sendRoute } from './tripActions';
+import { longerText, nameOfOpen, tell } from './tell';
+import {
+  chooseBeforeAdding,
+  goOn,
+  keepElsewhere,
+  offerDates,
+  sendPlace,
+  sendRoute,
+} from './tripActions';
 
 const changeTrip = (change: Partial<Trip>, text: string) => {
   tell(() => updateTrip(change), text);
@@ -28,11 +45,23 @@ const changeTrip = (change: Partial<Trip>, text: string) => {
 
 const current = () => currentTrip(getTrips());
 
+/** Changes the days of the open trip, and says so when it has one more by now. */
+function changeDays(trip: Trip, days: TripPlace[][], text: string | (() => string)) {
+  tell(
+    () => updateTrip(withDays(trip, days), trip),
+    () => `${typeof text === 'string' ? text : text()}${longerText(trip, current())}`,
+  );
+}
+
 /** "2일차에 담았어요", and into which trip, when there are several */
-function addedText(day: number) {
+function addedText(id: number) {
+  const day = positionOf(current().days, id)?.day ?? 0;
   const text = `${day + 1}일차에 담았어요`;
   return hasSeveral(getTrips()) ? `${nameOfOpen()} ${text}` : text;
 }
+
+/** "3월 2일 (월)", so many days after the first. Undefined without dates */
+const dateOf = ({ date }: Trip, day: number) => (date ? shortDay(addDays(date, day)) : undefined);
 
 const OTHER_TRIP = '다른 일정으로 옮기기';
 
@@ -40,7 +69,28 @@ let hasLearned = false;
 
 /** The first press on a place, from the button `at`: it waits for its day in the open trip. */
 export function keepPlace(place: SavedPlace, at: Element) {
-  const trip = current();
+  const open = current();
+  const isThere = isInTrip(open, place.id);
+  chooseBeforeAdding(at, isThere, (to) => {
+    if (to && isThere && to.id === open.id) {
+      // The trip is over, and has it: going on with it, there is only its day to choose.
+      updateTrip(goOn(to), to);
+      choosePlaceDay(place, false, at);
+    } else keepIn(to, open, place, at);
+  });
+}
+
+function keepIn(to: Trip | null, open: Trip, place: SavedPlace, at: Element) {
+  if (to?.id !== open.id) {
+    const trip = to ?? EMPTY_TRIP;
+    tell(
+      () => updateTrip(putIn(trip, place), trip),
+      () => (to ? `이제부터 ${nameOfOpen()}에 담겨요` : '새 일정을 만들어 담았어요'),
+      to ? undefined : offerDates(),
+    );
+    return;
+  }
+  const trip = goOn(to);
   const isOneOfSeveral = hasSeveral(getTrips());
   const how = hasLearned || isOneOfSeveral ? '' : '. 버튼을 한 번 더 누르면 날짜를 정할 수 있어요.';
   hasLearned = true;
@@ -63,13 +113,12 @@ export function choosePlaceDay(place: PlacePin & { city: string }, isClosed: boo
   const trip = current();
   const { days } = trip;
   const now = positionOf(days, place.id)?.day ?? null;
-  const isAlone = now === days.length - 1 && days[now]?.length === 1;
+  // Between two dates it would leave an empty day behind. Without them nothing would change.
+  const isAlone = !trip.date && now === days.length - 1 && days[now]?.length === 1;
   const goTo = (day: number) => {
     const last = days[day]?.length ?? 0;
-    tell(
-      () =>
-        updateTrip(withDays(trip, putPlace(days, toTripPlace(place), { day, index: last })), trip),
-      () => addedText(positionOf(current().days, place.id)?.day ?? day),
+    changeDays(trip, putPlace(days, toTripPlace(place), { day, index: last }), () =>
+      addedText(place.id),
     );
   };
   const choices: Option[] = [
@@ -82,7 +131,9 @@ export function choosePlaceDay(place: PlacePin & { city: string }, isClosed: boo
     },
     ...days.map((day, i) => ({
       label: `${i + 1}일차`,
-      detail: `${cityList(day)} ${day.length}곳`,
+      detail: trip.date
+        ? [dateOf(trip, i), day.length > 0 && `${day.length}곳`].filter(Boolean).join(', ')
+        : `${cityList(day)} ${day.length}곳`,
       day: i,
       isChosen: i === now,
       run: () => {
@@ -94,6 +145,7 @@ export function choosePlaceDay(place: PlacePin & { city: string }, isClosed: boo
       : [
           {
             label: `${days.length + 1}일차 만들기`,
+            detail: dateOf(trip, days.length),
             icon: 'plus' as const,
             run: () => {
               goTo(days.length);
@@ -156,25 +208,26 @@ export function moveInRoute(id: number, to: Position | null) {
     tell(() => updateTrip(putIn(takeOut(trip, id), place), trip), `'${UNDATED}'으로 옮겼어요`);
     return;
   }
-  const next = putPlace(days, toTripPlace(place), to);
+  const next = withDays(trip, putPlace(days, toTripPlace(place), to)).days;
   const now = positionOf(next, id);
   if (!now || (from && next.length === days.length && isSamePosition(from, now))) return;
-  const isEmptied = from !== null && days[from.day]?.length === 1;
+  const isEmptied = !trip.date && from !== null && days[from.day]?.length === 1;
   const where = `${now.day + 1}일차 ${now.index + 1}번으로 옮겼어요`;
-  tell(
-    () => updateTrip(withDays(trip, next), trip),
-    () => (!from ? addedText(now.day) : isEmptied ? `${where}. 장소가 없는 날은 뺐어요.` : where),
+  changeDays(trip, next, () =>
+    !from ? addedText(id) : isEmptied ? `${where}. 장소가 없는 날은 뺐어요.` : where,
   );
 }
 
 const isSamePosition = (a: Position, b: Position) => a.day === b.day && a.index === b.index;
 
 export function splitRoute(day: number, last: number) {
-  changeTrip({ days: splitDay(current().days, day, last) }, '날짜를 나눴어요');
+  const trip = current();
+  changeDays(trip, splitDay(trip.days, day, last), '날짜를 나눴어요');
 }
 
 export function joinRoute(day: number) {
-  changeTrip({ days: joinNextDay(current().days, day) }, '다음 날과 합쳤어요');
+  const trip = current();
+  changeDays(trip, joinNextDay(trip.days, day), '다음 날과 합쳤어요');
 }
 
 /** `centres` tell in which city a stop is. */
@@ -194,7 +247,11 @@ export function startFrom(
   const who = companion ?? route.companions[0] ?? trip.companion;
   const isNew = trip === EMPTY_TRIP && getTrips().trips.length > 0;
   tell(
-    () => updateTrip({ ...withDays(trip, [stopsIn(route, centres)]), companion: who }, trip),
+    () =>
+      updateTrip(
+        { ...withDays(trip, putDay(trip.days, stopsIn(route, centres))), companion: who },
+        trip,
+      ),
     () =>
       isNew
         ? '여행 코스로 새 일정을 만들었어요'
@@ -205,8 +262,27 @@ export function startFrom(
 }
 
 /** With places on days already, a course waits for its own days. */
-export function keepRoute(route: TravellerRoute, at: Element) {
-  const trip = current();
+export function keepRoute(
+  route: TravellerRoute,
+  centres: readonly CityCentre[],
+  companion: Companion | undefined,
+  at: Element,
+) {
+  const open = current();
+  chooseBeforeAdding(at, false, (to) => {
+    if (to?.id === open.id) keepRouteIn(to, route, at);
+    else if (!to) startFrom(route, centres, companion, EMPTY_TRIP);
+    else {
+      tell(
+        () => updateTrip(putRouteIn(to, route), to),
+        () => `이제부터 ${nameOfOpen()}에 담겨요`,
+      );
+    }
+  });
+}
+
+function keepRouteIn(to: Trip, route: TravellerRoute, at: Element) {
+  const trip = goOn(to);
   const isOneOfSeveral = hasSeveral(getTrips());
   const how = isOneOfSeveral ? '' : '. 버튼을 한 번 더 누르면 날짜를 정할 수 있어요.';
   tell(
@@ -223,7 +299,7 @@ export function keepRoute(route: TravellerRoute, at: Element) {
   );
 }
 
-/** As its last day, or as another trip */
+/** On its first free day, or as its last one, or as another trip */
 export function chooseRouteDay(
   route: TravellerRoute,
   centres: readonly CityCentre[],
@@ -232,26 +308,23 @@ export function chooseRouteDay(
 ) {
   const trip = current();
   const { days } = trip;
+  const hasPlaces = days.some((day) => day.length > 0);
+  const free = freeDay(days);
   const others = stopsIn(route, centres).filter((stop) => !hasPlace(days, stop.id));
   const had = route.stops.length - others.length;
   const options: Option[] = [];
   if (others.length > 0) {
     options.push({
-      label: `${days.length + 1}일차에 담기`,
-      detail: `${others.length}곳`,
+      label: `${free + 1}일차에 담기`,
+      detail: [dateOf(trip, free), `${others.length}곳`].filter(Boolean).join(', '),
       icon: 'plus',
       run: () => {
-        if (days.length === 0) startFrom(route, centres, companion);
-        else {
-          tell(
-            () => updateTrip(withDays(trip, [...days, others]), trip),
-            () => addedText(days.length),
-          );
-        }
+        if (!hasPlaces) startFrom(route, centres, companion);
+        else changeDays(trip, putDay(days, others), () => addedText(others[0]?.id ?? 0));
       },
     });
   }
-  if (days.length > 0) {
+  if (hasPlaces) {
     options.push({
       label: '새 일정으로 만들기',
       detail: `${route.stops.length}곳`,

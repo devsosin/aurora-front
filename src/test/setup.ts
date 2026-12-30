@@ -42,6 +42,7 @@ vi.mock('../features/map/MapView', () => ({ default: () => null }));
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.useRealTimers();
   localStorage.clear();
   window.dispatchEvent(new StorageEvent('storage')); // As another tab would: the store is empty again.
 });

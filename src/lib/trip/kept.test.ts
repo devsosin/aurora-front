@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { stop, undated } from '../../test/fixtures';
 import { tripName } from './cities';
-import { inOrder, isPast, whenLabel } from './dates';
+import { inOrder, isPast, rangeLabel, shortRange, whenLabel } from './dates';
 import { hasKept, hasSeveral, keptLabel } from './kept';
 import type { Trip } from './types';
 import { EMPTY_DATA, EMPTY_TRIP } from './types';
@@ -29,9 +29,17 @@ it('says when a trip is', () => {
   const when = (date: string, count: number) => whenLabel(trip({ date, days: days(count) }));
   expect(when('', 3)).toBe('날짜 미정');
   expect(when('2027-01-16', 0)).toBe('2027년 1월 16일');
-  expect(when('2027-01-16', 3)).toBe('2027년 1월 16~18일');
+  expect(when('2027-01-16', 3)).toBe('2027년 1월 16일~18일');
   expect(when('2027-01-31', 2)).toBe('2027년 1월 31일~2월 1일');
   expect(when('2026-12-31', 2)).toBe('2026년 12월 31일~2027년 1월 1일');
+  const range = (first: string, last: string) => rangeLabel(first, last, '2026-12-30');
+  expect(range('2027-01-16', '2027-01-18')).toBe('1월 16일~18일 · 3일');
+  expect(range('2026-12-31', '2027-01-01')).toBe('12월 31일~1월 1일 · 2일');
+  expect(range('2027-01-16', '2027-01-16')).toBe('1월 16일 · 1일');
+  expect(shortRange('2028-12-31', '2029-01-02')).toBe('12월 31일~1월 2일');
+  // Not the next January, or over
+  expect(range('2028-01-16', '2028-02-01')).toBe('2028년 1월 16일~2월 1일 · 17일');
+  expect(range('2026-04-10', '2026-04-12')).toBe('2026년 4월 10일~12일 · 3일');
 });
 
 it('has the next trips first, then those without a date, and those that are over apart', () => {

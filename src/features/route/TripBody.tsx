@@ -2,14 +2,16 @@ import { Link } from '@tanstack/react-router';
 import { primaryButton, secondaryButton } from '../../components/ui';
 import type { ListSearch } from '../../lib/search';
 import { toRoutesSearch } from '../../lib/search';
-import { hasSeveral, isEmpty, placeCount } from '../../lib/trip/kept';
+import { datedCount, isEmpty, placeCount } from '../../lib/trip/kept';
 import { currentTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CHECK_TITLE } from '../../lib/words';
+import { DragHint } from './DragHint';
 import { KeptRoutes } from './KeptRoutes';
+import { PickFromTrip } from './PickFromTrip';
 import { RouteDays } from './RouteDays';
 import { OtherTrip } from './TripHead';
-import { TripMenu } from './TripMenu';
+import { NewTripButton } from './TripList';
 import { useFromTrip } from './fromTrip';
 import styles from './route.module.css';
 
@@ -23,12 +25,13 @@ interface TripBodyProps {
 export function TripBody({ city, search, onOpen }: TripBodyProps) {
   const data = useTrips();
   const trip = currentTrip(data);
-  const isOnly = trip.id !== '' && !hasSeveral(data);
   return (
     <>
-      {isOnly && trip.name && <p className={styles.tripName}>{trip.name}</p>}
+      {datedCount(trip) > 1 && <DragHint key={`hint-${trip.id}`} />}
       <OtherTrip city={city} onOpen={onOpen} />
-      {placeCount(trip) > 0 && <RouteDays key={trip.id} city={city} search={search} />}
+      {(placeCount(trip) > 0 || trip.days.length > 0) && (
+        <RouteDays key={trip.id} city={city} search={search} />
+      )}
       <KeptRoutes />
       {isEmpty(trip) && (
         <>
@@ -46,9 +49,10 @@ export function TripBody({ city, search, onOpen }: TripBodyProps) {
               여행 코스 보기
             </Link>
           </div>
+          {data.trips.length === 0 && <NewTripButton />}
+          {trip.days.length === 0 && <PickFromTrip />}
         </>
       )}
-      {isOnly && (!isEmpty(trip) || trip.name) && <TripMenu trip={trip} label="일정 관리" />}
     </>
   );
 }

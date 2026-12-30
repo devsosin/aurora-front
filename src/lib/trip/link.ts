@@ -1,17 +1,21 @@
 // A trip as the end of a link: `1.20261230.21-2s_1f.0.k3x9a`. That is the version, the first day,
 // the place IDs (days are parted by `_`), the notes, and a check over all of it. All its places are
 // in the city of the address. A trip through several cities is version 2, which says before the
-// check where the places are: `2.20261230.21-2s_1f.0.W1si…XQ.k3x9a`. Only characters that messengers
-// keep in a link, and never one at the end that they take for punctuation.
+// check where the places are: `2.20261230.21-2s_1f.0.W1si…XQ.k3x9a`. Version 3 is the same with days
+// that have no place yet, each as `0`: `3.20261230.21_0_1f.0.W1si…XQ.k3x9a`. Only trips that need a
+// later version get it, so that the others also open in an older app. Only characters that
+// messengers keep in a link, and never one at the end that they take for punctuation.
 //
 // Whoever opens it did not write it: everything is read as untrusted. Names and reasons come from
 // the API, never from the link.
 import { citiesOf } from './cities';
+import { isDate } from './dates';
 import type { Trip } from './types';
 
 const ONE_CITY = '1';
 const SEVERAL_CITIES = '2';
-/** Stands for no date and for no notes */
+const EMPTY_DAYS = '3';
+/** Stands for no date, for no notes and for no place on a day */
 const NONE = '0';
 
 /** Few enough to look up one by one: the server takes 100 requests a minute. */
@@ -52,11 +56,12 @@ export function encodeTrip(
   const texts = withNotes ? places.map((place) => notes[place.id] ?? '') : [];
   const cities = citiesOf(places);
   const [city = ''] = cities;
-  const isOneCity = cities.length < 2;
+  const hasEmpty = days.some((day) => day.length === 0);
+  const isOneCity = cities.length < 2 && !hasEmpty;
   const body = [
-    isOneCity ? ONE_CITY : SEVERAL_CITIES,
+    hasEmpty ? EMPTY_DAYS : isOneCity ? ONE_CITY : SEVERAL_CITIES,
     date.replaceAll('-', '') || NONE,
-    days.map((day) => day.map((place) => place.id.toString(36)).join('-')).join('_'),
+    days.map((day) => day.map((place) => place.id.toString(36)).join('-') || NONE).join('_'),
     texts.some(Boolean) ? toBase64(JSON.stringify(texts)) : NONE,
     ...(isOneCity ? [] : [toBase64(JSON.stringify(runsOf(places.map((place) => place.city))))]),
   ].join('.');
@@ -67,7 +72,7 @@ export function encodeTrip(
 export function decodeTrip(city: string, code: string): SharedTrip | LinkProblem {
   const version = /^([1-9]\d{0,3})\./.exec(code)?.[1];
   if (!version) return 'broken';
-  if (version !== ONE_CITY && version !== SEVERAL_CITIES) return 'newer';
+  if (![ONE_CITY, SEVERAL_CITIES, EMPTY_DAYS].includes(version)) return 'newer';
   const parts = code.split('.');
   const sum = parts.pop();
   const [, date = '', places = '', notes = '', where = ''] = parts;
@@ -77,13 +82,17 @@ export function decodeTrip(city: string, code: string): SharedTrip | LinkProblem
   }
 
   // The check finds accidents. Someone can still make a link by hand that passes it.
-  const days = places.split('_').map((day) => day.split('-').map(readId));
+  const days = places
+    .split('_')
+    .map((day) => (version === EMPTY_DAYS && day === NONE ? [] : day.split('-').map(readId)));
   const ids = days.flat();
   const isValid = ids.length <= MAX_PLACES && new Set(ids).size === ids.length && !ids.includes(0);
   const day = date === NONE ? '' : readDate(date);
   const texts = notes === NONE ? [] : readNotes(notes);
   const cities = version === ONE_CITY ? ids.map(() => city) : readCities(where, ids.length);
-  if (!isValid || day === null || !texts || !cities) return 'broken';
+  // Only dates give a day without a place its meaning.
+  const isKnown = version !== EMPTY_DAYS || (day !== '' && ids.length > 0);
+  if (!isValid || !isKnown || day === null || !texts || !cities) return 'broken';
   const cityOf = new Map(ids.map((id, i) => [id, cities[i] ?? city]));
   return {
     days: days.map((dayIds) => dayIds.map((id) => ({ id, city: cityOf.get(id) ?? city }))),
@@ -130,9 +139,7 @@ function readId(text: string) {
 function readDate(text: string) {
   if (!/^\d{8}$/.test(text)) return null;
   const date = `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6)}`;
-  const time = new Date(`${date}T00:00:00Z`);
-  // February 30 would become a day in March.
-  return !Number.isNaN(time.getTime()) && time.toISOString().startsWith(date) ? date : null;
+  return isDate(date) ? date : null;
 }
 
 /** What nobody sees, and what turns the direction of the text to disguise an address */

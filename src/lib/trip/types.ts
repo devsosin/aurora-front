@@ -36,13 +36,18 @@ export interface TravellerRoute {
   stops: PlacePin[];
 }
 
+export type AfterEnd = '' | 'asked' | 'goes on';
+
 /** A trip that the user plans. A place is in it at most once, on a day or without one. */
 export interface Trip {
   /** Made in the browser and never changed. Empty only in `EMPTY_TRIP` */
   id: string;
   /** Given by the user. Empty: the trip goes by its cities */
   name: string;
-  /** No day is empty */
+  /**
+   * With a first day these are all days up to the last one, at least one, also those without a place.
+   * Without it no day is empty.
+   */
   days: TripPlace[][];
   /** Without a day */
   places: SavedPlace[];
@@ -50,8 +55,10 @@ export interface Trip {
   routes: TravellerRoute[];
   /** By place ID, only of places in `days` */
   notes: Record<string, string>;
-  /** First day, `YYYY-MM-DD`, or empty */
+  /** First day, `YYYY-MM-DD`, or empty. The last one follows from the number of days: `lastDate` */
   date: string;
+  /** After its last day: whether + has asked where new places go, and whether the user goes on with it */
+  afterEnd: AfterEnd;
   companion: Companion | null;
   items: CheckItem[];
   /** The pasted answer of the AI */
@@ -77,6 +84,7 @@ export const EMPTY_TRIP: Trip = {
   routes: [],
   notes: {},
   date: '',
+  afterEnd: '',
   companion: null,
   items: ['hours', 'book', 'way', 'closed'],
   answer: '',

@@ -75,12 +75,6 @@
 .cardHead h2 {
   font-size: 18px;
 }
-.cardHead span {
-  margin-left: auto;
-  color: var(--ink3);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
 .cardBody > .links,
 .cardBody > .courses {
   margin-right: 12px;
@@ -92,7 +86,7 @@
   position: relative;
   padding: 0 8px 8px 20px;
 }
-/* With several trips: first the way to all of them, then the name of this one */
+/* First the way to all of them, then the name of this one */
 .steps {
   justify-content: flex-end;
   min-height: 0;
@@ -171,16 +165,18 @@
   margin-left: auto;
   white-space: nowrap;
 }
+.day time {
+  margin-right: auto;
+  color: var(--ink2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .stop small {
   margin-left: 6px;
   color: var(--ink3);
   font-size: 13px;
   font-weight: 400;
-}
-/* The name of the only trip */
-.tripName {
-  min-height: 32px;
-  font-weight: 600;
 }
 .other {
   color: var(--ink2);
@@ -272,8 +268,31 @@
 .trips .dots {
   flex: none;
 }
-.newTrip {
-  margin-top: 16px;
+/* The title and the button for a new trip stay in sight however many trips there are. */
+.listHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -12px -24px 0;
+  padding: 12px 24px 8px;
+  background: var(--bg);
+}
+:is(.listHead, .cardHead) .newTrip {
+  width: auto;
+  min-height: 40px;
+  padding: 0 14px 0 10px;
+  gap: 4px;
+  font-size: 14px;
+}
+.cardHead .newTrip {
+  margin-left: auto;
+}
+.links + .newTrip {
+  margin-top: 8px;
 }
 .oneField {
   margin-top: 12px;
@@ -470,6 +489,77 @@
 .courses li > button[aria-pressed='true'] b {
   color: var(--accent);
 }
+/* The name gives way: the buttons keep their size and their line. */
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.nameRow .title {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.nameRow > button {
+  flex: none;
+}
+.nameRow .dots {
+  /* The dots, not the square around them, end where the text below does. */
+  margin: 0 -10px 0 -6px;
+}
+/* A day without a place, which can take one */
+.emptyDay {
+  margin: 0 12px 0 0;
+  padding: 9px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--ink3);
+  font-size: 14px;
+}
+.days[data-dragging] .emptyDay {
+  border-color: var(--ink3);
+}
+.emptyDay[data-over] {
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.sharedEmpty {
+  padding: 0 24px 8px;
+  color: var(--ink3);
+  font-size: 14px;
+}
+.pickFrom {
+  margin: 8px 0 4px;
+}
+/* Places of another trip can be many: the title and the buttons stay. */
+.picks {
+  position: relative;
+  max-height: 44dvh;
+  margin-top: 12px;
+  overflow: auto;
+}
+.picks label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.picks .thumb {
+  flex: none;
+}
+.picks input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+  accent-color: var(--accent);
+}
 /* Takes a place that is dragged there. */
 .newDay {
   display: none;
@@ -546,15 +636,6 @@
 }
 .line[data-open] svg {
   color: var(--accent);
-}
-.more {
-  min-height: 32px;
-  color: var(--ink3);
-  font-size: 13px;
-}
-.more:hover {
-  color: var(--ink);
-  text-decoration: underline;
 }
 .dragHint {
   padding: 4px 12px 4px 0;
@@ -646,34 +727,6 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.pageHead {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.pageHead h1 {
-  flex: 1;
-}
-.pageHead .share {
-  flex: none;
-}
-.share {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  background: var(--up);
-  font-size: 14px;
-  font-weight: 600;
-}
-.share:hover {
-  background: var(--line);
-}
-.cardHead .share {
-  margin: 0 4px 0 12px;
-}
 .choice {
   display: flex;
   align-items: center;
@@ -740,11 +793,11 @@
   }
 }
 @media (max-width: 899px), (hover: none) {
-  .share {
-    min-height: 44px;
-  }
   .days {
     --row: 48px;
+  }
+  :is(.listHead, .cardHead) .newTrip {
+    min-height: 44px;
   }
   .dots {
     width: 44px;
@@ -755,7 +808,6 @@
     min-height: 44px;
   }
   .line,
-  .more,
   .noteActions button {
     min-height: 44px;
   }
@@ -768,9 +820,20 @@
     font-size: 16px;
   }
 }
+@media (max-width: 899px) {
+  /* Below the handle of the sheet, which stays at the top too */
+  .listHead {
+    top: 16px;
+  }
+}
 /* No pointing there: a sign says that something can be done. */
 @media (hover: none) {
   .line svg {
     display: block;
+  }
+}
+@media (max-width: 379px) {
+  .nameRow h1 {
+    font-size: 20px;
   }
 }

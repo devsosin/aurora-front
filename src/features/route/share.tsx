@@ -1,7 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Dialog, dialogActions } from '../../components/Dialog';
-import { Icon } from '../../components/Icon';
 import { isTouch } from '../../components/screen';
 import { showToast } from '../../components/toast';
 import { Button, field } from '../../components/ui';
@@ -13,10 +12,10 @@ import { UNDATED } from '../../lib/words';
 import styles from './route.module.css';
 
 /**
- * Makes a link that has all days in it. Notes are private: they go along only when ticked. Places
- * without a day stay here, and it says so.
+ * Makes a link that has all days of the open trip in it. Notes are private: they go along only when
+ * ticked. Places without a day stay here, and it says so. `dialogs` has to be in the page.
  */
-export function ShareButton() {
+export function useShare() {
   const router = useRouter();
   const data = useTrips();
   const trip = currentTrip(data);
@@ -58,20 +57,13 @@ export function ShareButton() {
     }
   };
 
-  return (
+  const start = () => {
+    setWithNotes(false);
+    if (noteCount + undatedCount > 0) setIsAsking(true);
+    else void share(false);
+  };
+  const dialogs = (
     <>
-      <button
-        type="button"
-        className={styles.share}
-        onClick={() => {
-          setWithNotes(false);
-          if (noteCount + undatedCount > 0) setIsAsking(true);
-          else void share(false);
-        }}
-      >
-        <Icon name="share" />
-        공유
-      </button>
       {isAsking && (
         <Dialog
           title={`${hasSeveral(data) ? tripName(trip, data.trips) : '내'} 일정 공유`}
@@ -143,6 +135,7 @@ export function ShareButton() {
       )}
     </>
   );
+  return { start, dialogs };
 }
 
 const isTooLong = (result: ReturnType<typeof encodeTrip>) =>

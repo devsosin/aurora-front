@@ -22,6 +22,15 @@ it('asks about the numbered places of all days', () => {
 const OSAKA = { city: '오사카', lat: 34.669, lng: 135.503 };
 const KYOTO = { city: '교토', lat: 35.004, lng: 135.767 };
 
+it('leaves a day without a place in its order', () => {
+  const [first = [], second = []] = days;
+  const all = [first, [], second];
+  const question = buildQuestion({ ...EMPTY_TRIP, days: all, date: '2027-02-28' });
+  expect(question).toContain('2월 28일부터 3일 동안 가상시에서 여행해요.');
+  expect(question).toContain('2일차 (3월 1일 월요일)\n아직 장소를 정하지 않았어요.\n\n3일차');
+  expect(question).toContain('3일차 (3월 2일 화요일)\n[3] 시장');
+});
+
 it('says the city only of a place where nothing else does', () => {
   const dayTrip = [
     [stop(11, '오사카성', OSAKA), stop(12, '시장', KYOTO), stop(13, '교토 타워', KYOTO)],

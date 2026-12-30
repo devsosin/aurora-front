@@ -14,7 +14,7 @@ import type { PlacePin } from '../../lib/api/types';
 import { citiesOf, cityList } from '../../lib/trip/cities';
 import type { LinkProblem, SharedTrip } from '../../lib/trip/link';
 import { decodeTrip } from '../../lib/trip/link';
-import { dayLabel } from '../../lib/trip/question';
+import { dayLabel } from '../../lib/trip/dates';
 import { useTrips } from '../../lib/trip/store';
 import type { Trip, TripPlace } from '../../lib/trip/types';
 import { countLabel, placeMeta } from '../../lib/words';
@@ -135,9 +135,10 @@ function SharedRouteView({ city, code, title, trip }: SharedRouteViewProps) {
             >
               <h2 className={styles.day}>
                 {dayIndex + 1}일차
-                {!isOneCity && <b>{cityList(day.map((place) => place.pin))}</b>}
+                {!isOneCity && day.length > 0 && <b>{cityList(day.map((place) => place.pin))}</b>}
                 {trip.date && <span>{dayLabel(trip.date, dayIndex)}</span>}
               </h2>
+              {day.length === 0 && <p className={styles.sharedEmpty}>아직 장소가 없어요</p>}
               <ol>
                 {day.map(({ pin, authorCount, reason }, i) => (
                   <PlaceRow
@@ -159,7 +160,7 @@ function SharedRouteView({ city, code, title, trip }: SharedRouteViewProps) {
               </ol>
             </section>
           ))}
-          {days.length > 0 ? (
+          {places.length > 0 ? (
             <ImportBar
               city={city}
               shared={{ days: pins, notes, date: trip.date }}

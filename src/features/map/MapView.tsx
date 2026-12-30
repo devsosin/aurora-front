@@ -76,6 +76,8 @@ interface MapViewProps {
   lines: DayLine[];
   /** Kept for the trip, without a day */
   undated: MapPlace[];
+  /** That a place is in another trip, by its ID */
+  others: ReadonlyMap<number, string>;
   /** What of the user's trip lies on a wide map */
   trip: 'nothing' | 'button' | 'card';
   /** The day that was asked for, a new array each time */
@@ -150,6 +152,7 @@ export default function MapView({
   stage,
   lines,
   undated,
+  others,
   trip,
   day,
   hovered,
@@ -365,7 +368,7 @@ export default function MapView({
   }, [map, panel, places, lead, isChoice, hasSigns, preview, whole, selectedId, frame, view]);
 
   useEffect(() => {
-    if (!map || !day) return;
+    if (!map || !day?.length) return;
     const bounds = new LngLatBounds();
     day.forEach(({ lng, lat }) => bounds.extend([lng, lat]));
     map.fitBounds(bounds, {
@@ -521,6 +524,7 @@ export default function MapView({
             look={looks.get(place.id) ?? DOT}
             order={order.get(place.id)}
             isKept={marked.has(place.id)}
+            mark={others.get(place.id)}
             active={place.id === hovered || place.id === selectedId}
             isHere={place.opens !== undefined && place.opens.city === city}
             // Numbers lie over photos and those over dots, the more important ones on top.
@@ -563,6 +567,8 @@ interface PinProps {
   order?: Order;
   /** For the trip, on a day or not */
   isKept: boolean;
+  /** That it is in another trip */
+  mark?: string;
   active: boolean;
   /** The city that is open */
   isHere: boolean;
@@ -579,6 +585,7 @@ function Pin({
   look,
   order,
   isKept,
+  mark,
   active,
   isHere,
   depth,
@@ -623,9 +630,9 @@ function Pin({
     <a
       className={className}
       href={href}
-      aria-label={
-        order ? `${place.name}, ${order.label}` : isKept ? `${place.name}, 담았어요` : place.name
-      }
+      aria-label={[place.name, order ? order.label : isKept ? '담았어요' : mark]
+        .filter(Boolean)
+        .join(', ')}
       aria-current={isHere || undefined}
       onPointerDown={() => {
         wasDot.current = kind === 'dot';
@@ -657,6 +664,11 @@ function Pin({
         {order && (
           <span className={styles.order} style={colorVar(order.color)}>
             {order.number}
+          </span>
+        )}
+        {!order && !isKept && mark && (
+          <span className={styles.other}>
+            <Icon name="bag" />
           </span>
         )}
         {!order && isKept && (

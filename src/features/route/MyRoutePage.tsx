@@ -7,12 +7,13 @@ import { usePanelPage } from '../../components/panel';
 import { useIsTripList } from '../../components/tripSteps';
 import { usePageTitle } from '../../components/usePageTitle';
 import { citiesOfTrip } from '../../lib/trip/cities';
-import { hasSeveral } from '../../lib/trip/kept';
+import { datedCount, keptLabel } from '../../lib/trip/kept';
+import { whenLabel } from '../../lib/trip/dates';
 import { useTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CheckLink, TripBody } from './TripBody';
-import { BackToList, TripButtons, TripTitle, useAbout, useTripTitle } from './TripHead';
-import { TripList } from './TripList';
+import { BackToList, TripName, useTripTitle } from './TripHead';
+import { NewTripButton, TripList } from './TripList';
 import { FromTripContext } from './fromTrip';
 import styles from './route.module.css';
 
@@ -40,10 +41,14 @@ function TripPage() {
   const city = useCity();
   const navigate = useNavigate();
   const search = useSearch({ from: '__root__' });
-  const { id, days } = useTrip();
+  const trip = useTrip();
+  const { id } = trip;
   const title = useTripTitle();
-  const about = useAbout();
-  usePanelPage(`my-route|${id}`, { title, note: about || undefined, restores: true });
+  usePanelPage(`my-route|${id}`, {
+    title,
+    note: [trip.date && whenLabel(trip), keptLabel(trip)].filter(Boolean).join(' · ') || undefined,
+    restores: true,
+  });
   return (
     <FromTripContext value={true}>
       <BackToList
@@ -57,13 +62,9 @@ function TripPage() {
         }}
       />
       <div className={styles.page}>
-        <div className={styles.pageHead}>
-          <TripTitle as="h1">{title}</TripTitle>
-          <TripButtons />
-        </div>
-        {about && <p className={styles.summary}>{about}</p>}
+        <TripName as="h1" />
         <TripBody city={city} search={search} />
-        {days.length > 0 && (
+        {datedCount(trip) > 0 && (
           <div className={styles.check}>
             <CheckLink city={city} search={search} />
           </div>
@@ -77,7 +78,7 @@ function ListPage() {
   const city = useCity();
   const navigate = useNavigate();
   const router = useRouter();
-  const isNeeded = hasSeveral(useTrips());
+  const isNeeded = useTrips().trips.length > 0;
   usePanelPage('my-trips', { title: LIST_TITLE });
 
   // Once: another step back would leave the trip.
@@ -93,7 +94,7 @@ function ListPage() {
     }
     router.history.back();
   };
-  // One trip is left, or this was opened again with the way forward.
+  // No trip is left, or this was opened again with the way forward.
   useEffect(() => {
     if (isNeeded || isLeaving.current) return;
     isLeaving.current = true;
@@ -102,7 +103,14 @@ function ListPage() {
 
   return (
     <div className={styles.page}>
-      <h1 tabIndex={-1}>{LIST_TITLE}</h1>
+      <div className={styles.listHead}>
+        <h1 tabIndex={-1}>{LIST_TITLE}</h1>
+        <NewTripButton
+          onStart={() => {
+            leave();
+          }}
+        />
+      </div>
       <TripList
         onOpen={(trip) => {
           leave(cityOf(trip, city));

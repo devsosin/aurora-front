@@ -1,7 +1,8 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { mockApi } from '../../test/api';
 import { keepOld, pin } from '../../test/fixtures';
+import { chooseDates, setToday } from '../../test/dates';
 import { renderApp } from '../../test/renderApp';
 
 const [tower, park] = [pin(1, '탑'), pin(2, '공원')];
@@ -18,14 +19,14 @@ beforeEach(() => {
 const question = () => screen.findByRole('region', { name: '질문' });
 
 it('builds the question from what is chosen, and copies it', async () => {
+  setToday('2026-12-30');
   const { user } = renderApp('/city/가상시/check');
-  fireEvent.change(await screen.findByLabelText('여행 시작일'), {
-    target: { value: '2027-03-01' },
-  });
+  await user.click(await screen.findByRole('button', { name: '여행 날짜 정하기' }));
+  await chooseDates(user, '2027-03-01', '2027-03-02');
   await user.selectOptions(screen.getByLabelText('동행'), '혼자');
   await user.click(screen.getByRole('checkbox', { name: '비가 올 때 대신 갈 곳' }));
   const text = (await question()).textContent;
-  expect(text).toContain('2027년 3월 1일부터 1일 동안 가상시에서 여행해요. 혼자 가요.');
+  expect(text).toContain('2027년 3월 1일부터 2일 동안 가상시에서 여행해요. 혼자 가요.');
   expect(text).toContain('- 비가 올 때 대신 갈 곳');
 
   await user.click(screen.getByRole('button', { name: '질문 복사하기' }));

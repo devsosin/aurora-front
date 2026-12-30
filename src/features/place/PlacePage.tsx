@@ -39,9 +39,12 @@ import { distanceKm, distanceLabel } from '../../lib/geo';
 import { bySeason, seasonKey, seasonName, seasonNote } from '../../lib/seasons';
 import type { ListSearch } from '../../lib/search';
 import { writtenLine } from '../../lib/search';
-import { toPin } from '../../lib/trip/days';
+import { positionOf, toPin } from '../../lib/trip/days';
+import { tripName } from '../../lib/trip/cities';
+import { isPast } from '../../lib/trip/dates';
+import { isPlanned, othersWith } from '../../lib/trip/marks';
 import { isInTrip } from '../../lib/trip/move';
-import { useTrip } from '../../lib/trip/store';
+import { useTrip, useTrips } from '../../lib/trip/store';
 import { WITH, companionOf, dayTripBy, dayTripLabel, line, placeMeta } from '../../lib/words';
 import { Facts, StateNotice } from './Facts';
 import { Report } from './Report';
@@ -155,7 +158,8 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
   const facts = place.facts ?? [];
   const state = stateOf(facts);
   const isClosed = state?.kind === 'closed';
-  const isKept = isInTrip(useTrip(), place.id);
+  const trip = useTrip();
+  const isKept = isPlanned(trip) && isInTrip(trip, place.id);
   const nearby = <Nearby place={place} city={city} search={search} around={around} />;
   const findMore = (
     <ButtonLink href={`https://search.naver.com/search.naver?${naver}`}>
@@ -222,6 +226,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
             />
           )}
         </div>
+        <OtherTrips placeId={place.id} />
         {(!isClosed || isKept) && <div className={styles.search}>{findMore}</div>}
       </div>
       {isClosed ? (
@@ -276,6 +281,31 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
       {place.facts?.length === 0 && <Report placeId={place.id} about="unknown" />}
       {!isClosed && nearby}
     </>
+  );
+}
+
+/** Where else the place is. More of them would push the reviews down. */
+const OTHERS = 2;
+
+function OtherTrips({ placeId }: { placeId: number }) {
+  const data = useTrips();
+  const others = othersWith(data, placeId).slice(0, OTHERS);
+  if (others.length === 0) return null;
+  return (
+    <ul className={styles.others}>
+      {others.map((trip) => {
+        const at = positionOf(trip.days, placeId);
+        return (
+          <li key={trip.id}>
+            <Icon name="bag" />
+            <span>
+              {isPast(trip) ? '지난' : '다른'} &apos;<b>{tripName(trip, data.trips)}</b>&apos; 일정
+              {at ? ` ${at.day + 1}일차에 담았어요` : '에 담았어요'}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

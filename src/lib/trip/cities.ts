@@ -1,5 +1,6 @@
 import type { PlacePin } from '../api/types';
 import { direction, distanceKm } from '../geo';
+import { monthLabel } from './dates';
 import type { Trip, TripPlace } from './types';
 
 export interface CityCentre {
@@ -23,16 +24,17 @@ export const citiesOf = (places: readonly Pick<TripPlace, 'city'>[]) => [
 
 export const cityList = (places: readonly Pick<TripPlace, 'city'>[]) => citiesOf(places).join(', ');
 
-type Named = Pick<Trip, 'id' | 'name' | 'days' | 'places' | 'routes'>;
+type Content = Pick<Trip, 'days' | 'places' | 'routes'>;
+type Named = Content & Pick<Trip, 'id' | 'name' | 'date'>;
 
 /** Of its places, or else of the courses in it */
-export const citiesOfTrip = ({ days, places, routes }: Omit<Named, 'id' | 'name'>) => {
+export const citiesOfTrip = ({ days, places, routes }: Content) => {
   const cities = citiesOf([...days.flat(), ...places]);
   return cities.length > 0 ? cities : citiesOf(routes);
 };
 
 /** What a trip without a name goes by. "새 일정" while nothing is in it */
-export function namedByCities(trip: Omit<Named, 'id' | 'name'>) {
+export function namedByCities(trip: Content) {
   const cities = citiesOfTrip(trip);
   if (cities.length === 0) return NEW_TRIP;
   return cities.length > NAMED
@@ -40,14 +42,20 @@ export function namedByCities(trip: Omit<Named, 'id' | 'name'>) {
     : cities.join(', ');
 }
 
-/** What the user called it, or its cities. The second one of `trips` through the same is "오사카 2". */
+/**
+ * What the user called it, or its cities. Of several through the same cities those with dates say
+ * when they start: "2026년 4월 오사카". The second one that is still the same is "오사카 2".
+ */
 export function tripName(trip: Named, trips: readonly Named[] = []) {
   if (trip.name) return trip.name;
-  const name = namedByCities(trip);
-  const at = trips.findIndex(({ id }) => id === trip.id);
-  const before = trips
-    .slice(0, Math.max(0, at))
-    .filter((other) => !other.name && namedByCities(other) === name).length;
+  const cities = namedByCities(trip);
+  const same = trips.filter((other) => !other.name && namedByCities(other) === cities);
+  const at = same.findIndex(({ id }) => id === trip.id);
+  if (same.length < 2 || at < 0) return cities;
+  const nameOf = ({ date }: Named) =>
+    date && cities !== NEW_TRIP ? `${monthLabel(date)} ${cities}` : cities;
+  const name = nameOf(trip);
+  const before = same.slice(0, at).filter((other) => nameOf(other) === name).length;
   return before > 0 ? `${name} ${before + 1}` : name;
 }
 

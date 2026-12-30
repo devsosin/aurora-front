@@ -4,8 +4,8 @@ import type { Companion, PlacePin } from '../api/types';
 import { isCompanion } from '../words';
 import type { SavedPlace, TravellerRoute, Trip, TripData, TripPlace } from './types';
 import { CHECK_ITEMS, EMPTY_DATA, EMPTY_TRIP } from './types';
-import { today } from './dates';
-import { hasPlace } from './days';
+import { isDate, today } from './dates';
+import { hasPlace, withoutEmpty } from './days';
 import { fromVersion1 } from './version1';
 import type { Moved, Version2 } from './version2';
 import { fromVersion2 } from './version2';
@@ -145,14 +145,15 @@ const readCompanions = (value: unknown): Companion[] => list(value).filter(isCom
 function readTrip(value: unknown): Trip | null {
   if (!isFields(value)) return null;
   const seen = new Set<number>();
-  const days = list(value.days)
-    .map((day) =>
-      list(day)
-        .map(readTripPlace)
-        .filter(isPresent)
-        .filter(({ id }) => !seen.has(id) && seen.add(id)),
-    )
-    .filter((day) => day.length > 0);
+  const all = list(value.days).map((day) =>
+    list(day)
+      .map(readTripPlace)
+      .filter(isPresent)
+      .filter(({ id }) => !seen.has(id) && seen.add(id)),
+  );
+  const date = isDate(text(value.date)) ? text(value.date) : '';
+  // Between two dates a day can be empty. What had only a first day gets its last one from its days.
+  const days = !date ? withoutEmpty(all) : all.length > 0 ? all : [[]];
   const notes = Object.entries(isFields(value.notes) ? value.notes : {}).filter(
     (entry): entry is [string, string] =>
       seen.has(Number(entry[0])) && typeof entry[1] === 'string',
@@ -166,7 +167,8 @@ function readTrip(value: unknown): Trip | null {
     places: uniqueBy(waiting, (p) => p.id).filter(({ id }) => !hasPlace(days, id)),
     routes: uniqueBy(list(value.routes).map(readRoute).filter(isPresent), (r) => r.articleId),
     notes: Object.fromEntries(notes),
-    date: /^\d{4}-\d{2}-\d{2}$/.test(text(value.date)) ? text(value.date) : '',
+    date,
+    afterEnd: value.afterEnd === 'asked' || value.afterEnd === 'goes on' ? value.afterEnd : '',
     companion: isCompanion(value.companion) ? value.companion : null,
     items: Array.isArray(value.items)
       ? CHECK_ITEMS.map((item) => item.key).filter((key) => items.includes(key))

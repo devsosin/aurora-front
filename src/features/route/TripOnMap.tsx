@@ -5,12 +5,12 @@ import { MapStageContext } from '../../components/mapStage';
 import { citiesQuery } from '../../lib/api/queries';
 import type { ListSearch } from '../../lib/search';
 import { citiesOfTrip } from '../../lib/trip/cities';
-import { hasSeveral, keptLabel } from '../../lib/trip/kept';
+import { datedCount, keptLabel } from '../../lib/trip/kept';
 import { currentTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CheckLink, TripBody } from './TripBody';
-import { BackToList, TripButtons, TripTitle, useAbout, useTripTitle } from './TripHead';
-import { TripList } from './TripList';
+import { BackToList, TripName, TripTitle, useTripTitle } from './TripHead';
+import { NewTripButton, TripList } from './TripList';
 import styles from './route.module.css';
 
 interface TripOnMapProps {
@@ -27,8 +27,6 @@ export function TripOnMap({ city, search, isOpen, onToggle, onGo }: TripOnMapPro
   const data = useTrips();
   const trip = currentTrip(data);
   const title = useTripTitle();
-  const about = useAbout();
-  const hasOthers = hasSeveral(data);
   const { data: cities } = useQuery(citiesQuery);
   const { showDay } = use(MapStageContext);
   /** After another one was opened: to its places, and with the list to one of its cities */
@@ -51,8 +49,9 @@ export function TripOnMap({ city, search, isOpen, onToggle, onGo }: TripOnMapPro
 
   // It always opens with the trip. The list takes its place until one is chosen.
   const [asksForList, setAsksForList] = useState(false);
-  if (asksForList && !(isOpen && hasOthers)) setAsksForList(false);
-  const showsList = asksForList && isOpen && hasOthers;
+  const hasTrips = data.trips.length > 0;
+  if (asksForList && !(isOpen && hasTrips)) setAsksForList(false);
+  const showsList = asksForList && isOpen && hasTrips;
   const heading = useRef<HTMLHeadingElement>(null);
   const showedList = useRef(showsList);
   useEffect(() => {
@@ -75,7 +74,7 @@ export function TripOnMap({ city, search, isOpen, onToggle, onGo }: TripOnMapPro
       </button>
     );
   }
-  const hasDays = trip.days.length > 0;
+  const hasDays = datedCount(trip) > 0;
   const fold = (
     <button
       ref={button}
@@ -108,6 +107,11 @@ export function TripOnMap({ city, search, isOpen, onToggle, onGo }: TripOnMapPro
             <TripTitle ref={heading} as="h2">
               일정 목록
             </TripTitle>
+            <NewTripButton
+              onStart={() => {
+                setAsksForList(false);
+              }}
+            />
             {fold}
           </div>
           <div className={styles.cardBody}>
@@ -121,32 +125,17 @@ export function TripOnMap({ city, search, isOpen, onToggle, onGo }: TripOnMapPro
         </>
       ) : (
         <>
-          {hasOthers ? (
-            <>
-              <div className={`${styles.cardHead} ${styles.steps}`}>
-                <BackToList
-                  onOpen={() => {
-                    setAsksForList(true);
-                  }}
-                />
-                <TripButtons />
-                {fold}
-              </div>
-              <div className={styles.cardTitle}>
-                <TripTitle ref={heading} as="h2">
-                  {title}
-                </TripTitle>
-                {about && <p>{about}</p>}
-              </div>
-            </>
-          ) : (
-            <div className={styles.cardHead}>
-              <h2>{title}</h2>
-              <span>{keptLabel(trip)}</span>
-              <TripButtons />
-              {fold}
-            </div>
-          )}
+          <div className={`${styles.cardHead} ${styles.steps}`}>
+            <BackToList
+              onOpen={() => {
+                setAsksForList(true);
+              }}
+            />
+            {fold}
+          </div>
+          <div className={styles.cardTitle}>
+            <TripName ref={heading} as="h2" />
+          </div>
           <div key={trip.id} className={styles.cardBody}>
             <TripBody city={city} search={search} onOpen={goTo} />
           </div>

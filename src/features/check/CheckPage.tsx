@@ -5,6 +5,7 @@ import { useMemo, useRef } from 'react';
 import { BackToTrip } from '../../components/BackToTrip';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
+import { TripDates } from '../../components/TripDates';
 import { usePanelPage } from '../../components/panel';
 import { addNotes } from '../../components/routeActions';
 import { hasRouteCard } from '../../components/screen';
@@ -32,7 +33,7 @@ export function CheckPage(): ReactNode {
   const navigate = useNavigate();
   const trip = useTrip();
   const hasUndated = trip.places.length > 0;
-  const { days, date, companion, items, answer, asked } = trip;
+  const { days, companion, items, answer, asked } = trip;
   const question = useRef<HTMLPreElement>(null);
   const places = useMemo(() => days.flat(), [days]);
   useShowOnMap({ places, frame: `my-route|${trip.id}`, whole: true });
@@ -102,17 +103,10 @@ export function CheckPage(): ReactNode {
               아래 질문을 복사해 ChatGPT 같은 AI에 물어보세요. 답변을 붙여 넣으면 장소별 메모로
               저장돼요.
             </p>
-            <label className={styles.label}>
-              여행 시작일
-              <input
-                type="date"
-                className={field}
-                value={date}
-                onChange={(event) => {
-                  change({ date: event.target.value });
-                }}
-              />
-            </label>
+            <div className={styles.label}>
+              여행 날짜
+              <TripDates trip={trip} />
+            </div>
             <label className={styles.label}>
               동행
               <select

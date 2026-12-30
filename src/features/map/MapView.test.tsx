@@ -55,6 +55,7 @@ const props: ComponentProps<typeof MapView> = {
   stage: EMPTY_STAGE,
   lines: [],
   undated: [],
+  others: new Map(),
   trip: 'nothing',
   day: null,
   hovered: null,

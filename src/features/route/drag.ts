@@ -21,6 +21,8 @@ const ROW = '[data-row]';
 const PARTS = 'section > :not(ol), li, [data-new-day]';
 /** Above the days: the places without one, in no order */
 const UNDATED = '[data-undated]';
+/** Instead of the places of a day that has none */
+const EMPTY_DAY = '[data-empty-day]';
 /** Below them, only while something is dragged */
 const NEW_DAY = '[data-new-day]';
 
@@ -129,7 +131,7 @@ export function createDrag(list: HTMLElement, { mark, onMove, makeRoom }: DragOp
   };
 
   const markZone = (zone: HTMLElement | null) => {
-    for (const part of list.querySelectorAll<HTMLElement>(`${UNDATED}, ${NEW_DAY}`)) {
+    for (const part of list.querySelectorAll<HTMLElement>(`${UNDATED}, ${EMPTY_DAY}, ${NEW_DAY}`)) {
       part.toggleAttribute('data-over', part === zone);
     }
   };
@@ -189,7 +191,8 @@ export function createDrag(list: HTMLElement, { mark, onMove, makeRoom }: DragOp
       const { top, bottom } = part.getBoundingClientRect();
       return { top: top - listTop, bottom: bottom - listTop };
     };
-    const days = [...list.querySelectorAll(DAY)].map((day) => [...day.querySelectorAll(PLACE)]);
+    const sections = [...list.querySelectorAll(DAY)];
+    const days = sections.map((day) => [...day.querySelectorAll(PLACE)]);
     const place = of.row.closest<HTMLElement>(PLACE);
     const day = days.findIndex((places) => places.some((other) => other === place));
     const index = days[day]?.findIndex((other) => other === place) ?? -1;
@@ -200,7 +203,10 @@ export function createDrag(list: HTMLElement, { mark, onMove, makeRoom }: DragOp
     const slots = slotsOf(
       days.map((places) => places.map(boxOf)),
       { day, index },
-    );
+    ).map((slot) => {
+      const zone = sections[slot.day]?.querySelector<HTMLElement>(EMPTY_DAY);
+      return zone ? { ...slot, y: boxOf(zone).top, zone } : slot;
+    });
     const newDay = list.querySelector<HTMLElement>(NEW_DAY);
     if (newDay) {
       const box = boxOf(newDay);

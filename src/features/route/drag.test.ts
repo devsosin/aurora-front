@@ -188,6 +188,26 @@ describe('a place that is dragged', () => {
     expect(onMove).not.toHaveBeenCalled();
   });
 
+  it('goes to a day without a place as a whole', () => {
+    const { list, mark, onMove, part, mouse } = setUp();
+    const day = document.createElement('section');
+    day.innerHTML = '<h3>2일차</h3><p data-empty-day></p><ol></ol>';
+    list.append(day);
+    const zone = day.querySelector<HTMLElement>('p');
+    if (!zone) throw new Error('A part is missing');
+    zone.getBoundingClientRect = () => new DOMRect(0, 220, 300, 40);
+    mouse(part(1), 'pointerdown', 20);
+    mouse(list, 'pointermove', 260);
+    expect(zone).toHaveAttribute('data-over');
+    expect(mark.hidden).toBe(true);
+    mouse(list, 'pointerup', 260);
+    expect(onMove).toHaveBeenCalledExactlyOnceWith(
+      1,
+      expect.objectContaining({ day: 1, index: 0 }),
+    );
+    expect(zone).not.toHaveAttribute('data-over');
+  });
+
   it('is not taken by its button', () => {
     const { list, onMove, part, mouse } = setUp();
     mouse(part(1, 'button'), 'pointerdown', 20);

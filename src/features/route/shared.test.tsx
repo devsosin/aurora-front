@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { encodeTrip } from '../../lib/trip/link';
 import type { TripPlace } from '../../lib/trip/types';
@@ -35,6 +35,14 @@ const keep = (trip: object) => {
 const current = () => kept().trips.find((trip) => trip.id === kept().currentId);
 const keptIds = () => current()?.days.map((day) => day.map((p) => p.id));
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
+const MENU = /일정, 공유나 이름 바꾸기 등$/;
+/** The first thing in the menu of the trip */
+const share = async (user: ReturnType<typeof renderApp>['user']) => {
+  await user.click(await button(MENU));
+  const [first] = within(screen.getByRole('dialog')).getAllByRole('button');
+  expect(first).toHaveTextContent(/^공유$/);
+  await user.click(first as HTMLElement);
+};
 const touch = (isTouch: boolean) =>
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: isTouch && query.includes('coarse'),
@@ -88,6 +96,16 @@ it('makes another trip of it when there is one, with a way back', async () => {
   await user.click(await button('되돌리기'));
   expect(kept().trips).toHaveLength(1);
   expect(current()).toMatchObject(own);
+});
+
+it('shows days without a place, and takes them over', async () => {
+  mockApi(API);
+  const { user } = renderApp(linkOf([[tower], [], [park]], {}, '2099-12-30'));
+  expect(await screen.findByRole('heading', { name: '2일차12월 31일 목요일' })).toBeVisible();
+  expect(screen.getByText('아직 장소가 없어요')).toBeVisible();
+  expect(screen.getByText('3일, 2곳')).toBeVisible();
+  await user.click(await button('내 일정으로 가져오기'));
+  expect(keptIds()).toEqual([[1], [], [2]]);
 });
 
 it('is not mixed with what waits for a day in the open trip', async () => {
@@ -182,7 +200,7 @@ it('explains a link that it cannot read, without a request for places', async ()
 
 it('explains a link of a later version', async () => {
   mockApi(API);
-  renderApp('/city/가상시/shared#3.abc');
+  renderApp('/city/가상시/shared#4.abc');
   expect(await screen.findByRole('heading', { name: '새 버전에서 만든 링크예요' })).toBeVisible();
 });
 
@@ -190,7 +208,7 @@ it('copies a link that opens the same route', async () => {
   mockApi(API);
   keep({ days: [[tower], [park]] });
   const { user } = renderApp('/city/가상시/my-route');
-  await user.click((await screen.findAllByRole('button', { name: '공유' }))[0] as HTMLElement);
+  await share(user);
   expect(await screen.findByText('링크를 복사했어요')).toBeVisible();
   const url = await navigator.clipboard.readText();
   expect(url).toMatch(/^http:\/\/localhost:3000\/city\/%EA[%0-9A-F]+\/shared#1\.0\.1_2\.0\.\w+$/);
@@ -201,7 +219,7 @@ it('sends notes only when they are ticked', async () => {
   keep({ days: [[tower]], notes: { 1: '비밀' } });
   const { user } = renderApp('/city/가상시/my-route');
   const copied = async (ticks: boolean) => {
-    await user.click(await button('공유'));
+    await share(user);
     const choice = screen.getByRole('checkbox', { name: '메모 1개도 함께 보내기' });
     expect(choice).not.toBeChecked();
     expect(choice).toHaveAccessibleDescription(/링크가 있는 사람은 누구나 읽을 수 있어요/);
@@ -217,7 +235,7 @@ it('does not offer notes that are too long for a link', async () => {
   mockApi(API);
   keep({ days: [[tower]], notes: { 1: '가'.repeat(2000) } });
   const { user } = renderApp('/city/가상시/my-route');
-  await user.click(await button('공유'));
+  await share(user);
   expect(screen.getByRole('checkbox')).toBeDisabled();
   expect(screen.getByText(/메모가 길어서/)).toBeVisible();
 });
@@ -225,13 +243,13 @@ it('does not offer notes that are too long for a link', async () => {
 it('opens the share sheet of a phone, and is quiet when it is closed', async () => {
   mockApi(API);
   touch(true);
-  const share = vi.fn(() => Promise.reject(new DOMException('', 'AbortError')));
-  Object.assign(navigator, { share });
+  const sheet = vi.fn(() => Promise.reject(new DOMException('', 'AbortError')));
+  Object.assign(navigator, { share: sheet });
   keep({ days: [[tower]] });
   const { user } = renderApp('/city/가상시/my-route');
   const copy = vi.spyOn(navigator.clipboard, 'writeText');
-  await user.click(await button('공유'));
-  expect(share).toHaveBeenCalledWith({
+  await share(user);
+  expect(sheet).toHaveBeenCalledWith({
     title: '가상시 여행 일정',
     url: expect.stringContaining('/shared#1.0.1.0.') as string,
   });
@@ -244,7 +262,7 @@ it('shows the link when the browser does not copy', async () => {
   keep({ days: [[tower]] });
   const { user } = renderApp('/city/가상시/my-route');
   vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('blocked'));
-  await user.click(await button('공유'));
+  await share(user);
   await waitFor(() => {
     expect(screen.getByRole('textbox', { name: '공유 링크' })).toHaveDisplayValue(/shared#1/);
   });

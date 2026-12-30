@@ -1,6 +1,8 @@
 import { positionOf } from '../lib/trip/days';
+import { isPlanned } from '../lib/trip/marks';
 import { useTrip } from '../lib/trip/store';
 import type { SavedPlace } from '../lib/trip/types';
+import { EMPTY_TRIP } from '../lib/trip/types';
 import { Icon } from './Icon';
 import { colorVar, dayColor } from './dayColor';
 import { choosePlaceDay, keepPlace } from './routeActions';
@@ -9,6 +11,8 @@ import { primaryButton, secondaryButton } from './ui';
 
 interface KeepProps {
   place: SavedPlace;
+  /** That another trip has it */
+  mark?: string;
   /** Closed for good: it can only be taken out */
   isClosed?: boolean;
   /** As wide as the page, with words. Without it, for a row of a list */
@@ -19,8 +23,10 @@ interface KeepProps {
  * The one button of a place. The first press keeps it for the trip, the next ones open what can be
  * done with it then: another day, or out of the trip.
  */
-export function KeepButton({ place, isClosed = false, isWide = false }: KeepProps) {
-  const { days, places } = useTrip();
+export function KeepButton({ place, mark, isClosed = false, isWide = false }: KeepProps) {
+  const trip = useTrip();
+  // The places of a trip that is over can be added again.
+  const { days, places } = isPlanned(trip) ? trip : EMPTY_TRIP;
   const day = positionOf(days, place.id)?.day;
   const isDated = day !== undefined;
   const isKept = isDated || places.some(({ id }) => id === place.id);
@@ -37,7 +43,11 @@ export function KeepButton({ place, isClosed = false, isWide = false }: KeepProp
       className={[...classes, isDated && styles.dated].filter(Boolean).join(' ')}
       style={isDated ? colorVar(dayColor(day)) : undefined}
       aria-label={
-        isKept ? `${place.name}, ${now}. ${next}` : isWide ? undefined : `${place.name} 일정에 담기`
+        isKept
+          ? `${place.name}, ${now}. ${next}`
+          : isWide
+            ? undefined
+            : `${place.name}${mark ? `, ${mark}.` : ''} 일정에 담기`
       }
       aria-haspopup={isKept ? 'dialog' : undefined}
       onClick={(event) => {

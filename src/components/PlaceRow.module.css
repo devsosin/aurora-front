@@ -81,6 +81,20 @@
   font-size: 13px;
   margin-top: 4px;
 }
+/* In another trip: quiet, colours belong to the open one */
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  color: var(--ink3);
+  font-size: 13px;
+}
+.mark svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
 /* The number of a stop, on the corner of its photo as on the map */
 .link {
   position: relative;

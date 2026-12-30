@@ -4,6 +4,9 @@ import type { Trip, TripData } from './types';
 
 type Content = Pick<Trip, 'days' | 'places' | 'routes'>;
 
+/** Places that have a day. Days alone can be neither shared nor checked. */
+export const datedCount = ({ days }: Pick<Trip, 'days'>) => days.flat().length;
+
 export const placeCount = ({ days, places }: Content) => days.flat().length + places.length;
 
 export const isEmpty = (trip: Content) => placeCount(trip) + trip.routes.length === 0;
@@ -23,7 +26,6 @@ export const hasSeveral = ({ trips, currentId }: TripData) =>
 /** "3일, 14곳", "3곳" while no day is known, or the courses. Empty without any of them */
 export function keptLabel(trip: Content) {
   const count = placeCount(trip);
-  if (trip.days.length > 0) return countLabel(trip.days, count);
-  if (count > 0) return `${count}곳`;
+  if (count > 0) return trip.days.length > 0 ? countLabel(trip.days, count) : `${count}곳`;
   return trip.routes.length > 0 ? `여행 코스 ${trip.routes.length}개` : '';
 }

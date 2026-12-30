@@ -71,7 +71,7 @@ describe('the link of a route', () => {
   });
 
   it('tells a later format from a broken one', () => {
-    expect(decodeTrip(CITY, '3.whatever~comes')).toBe('newer');
+    expect(decodeTrip(CITY, '4.whatever~comes')).toBe('newer');
     expect(decodeTrip(CITY, '<script>')).toBe('broken');
   });
 
@@ -99,6 +99,22 @@ describe('the link of a route', () => {
     expect(decodeTrip(CITY, forge('0', '1-2-3', notes))).toMatchObject({ notes: { 1: 'ab' } });
     const turned = { ...trip, notes: { 73: 'x\u202egpj', 5: ' ' } };
     expect(decodeTrip(CITY, encode(turned, true))).toMatchObject({ notes: { 73: 'xgpj' } });
+  });
+
+  it('keeps the days that have no place yet, in a version of its own', () => {
+    const [first = [], second = []] = trip.days;
+    const code = encode({ ...trip, days: [[], first, [], second, []] }, true);
+    expect(code).toMatch(/^3\.20261230\.0_21-2t0_0_5_0\.[\w-]+\.[\w-]+\.[0-9a-z]+$/);
+    expect(decodeTrip(CITY, code)).toEqual({
+      days: at([[], [73, 3636], [], [5], []]),
+      date: '2026-12-30',
+      notes: trip.notes,
+    });
+    for (let end = 0; end < code.length; end++) {
+      expect(decodeTrip(CITY, code.slice(0, end))).toBe('broken');
+    }
+    // Neither in the versions before nor without a date
+    expect(decodeTrip(CITY, forge('20261230', '1_0_2'))).toBe('broken');
   });
 
   const several: Trip = {

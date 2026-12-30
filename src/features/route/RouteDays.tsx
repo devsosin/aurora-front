@@ -22,11 +22,12 @@ import { statusLine } from '../../lib/facts';
 import { distanceKm, distanceLabel } from '../../lib/geo';
 import type { ListSearch } from '../../lib/search';
 import { cityList, citiesOf } from '../../lib/trip/cities';
+import { addDays, shortDay } from '../../lib/trip/dates';
 import { dayKm, nextPosition, splitHint } from '../../lib/trip/days';
 import { hasSeveral } from '../../lib/trip/kept';
 import { useTrips, currentTrip } from '../../lib/trip/store';
 import type { TripPlace } from '../../lib/trip/types';
-import { DragHint, rememberDrag } from './DragHint';
+import { rememberDrag } from './DragHint';
 import { Note } from './Note';
 import { useFromTrip } from './fromTrip';
 import { Undated } from './Undated';
@@ -50,7 +51,7 @@ const STEPS: Partial<Record<string, -1 | 1>> = {
 /** The places without a day, and the days, with everything that changes them. */
 export function RouteDays({ city, search }: RouteDaysProps) {
   const data = useTrips();
-  const { days, notes } = currentTrip(data);
+  const { days, notes, date } = currentTrip(data);
   const hasOthers = hasSeveral(data);
   const client = useQueryClient();
   const [, setHovered] = useHoveredPlace();
@@ -136,7 +137,6 @@ export function RouteDays({ city, search }: RouteDaysProps) {
 
   return (
     <>
-      {placeCount > 1 && <DragHint />}
       <div ref={list} className={styles.days} tabIndex={-1}>
         <Undated city={city} search={search} onLeave={onLeave} />
         {days.map((day, dayIndex) => {
@@ -144,7 +144,7 @@ export function RouteDays({ city, search }: RouteDaysProps) {
           return (
             <section key={dayIndex} style={colorVar(dayColor(dayIndex))}>
               <h3 className={styles.day}>
-                {days.length > 1 ? (
+                {days.length > 1 && day.length > 0 ? (
                   <button
                     type="button"
                     title="지도에서 보기"
@@ -158,9 +158,16 @@ export function RouteDays({ city, search }: RouteDaysProps) {
                 ) : (
                   `${dayIndex + 1}일차`
                 )}
-                {!isOneCity && <b>{cityList(day)}</b>}
-                <span>{day.length > 1 ? `직선거리 ${distanceLabel(dayKm(day))}` : '한 곳'}</span>
-                {hasOthers && (
+                {date && (
+                  <time dateTime={addDays(date, dayIndex)}>
+                    {shortDay(addDays(date, dayIndex))}
+                  </time>
+                )}
+                {!isOneCity && day.length > 0 && <b>{cityList(day)}</b>}
+                {day.length > 0 && (
+                  <span>{day.length > 1 ? `직선거리 ${distanceLabel(dayKm(day))}` : '한 곳'}</span>
+                )}
+                {hasOthers && day.length > 0 && (
                   <button
                     type="button"
                     className={styles.dots}
@@ -179,6 +186,11 @@ export function RouteDays({ city, search }: RouteDaysProps) {
                 )}
               </h3>
               <SplitHint day={day} />
+              {day.length === 0 && (
+                <p className={styles.emptyDay} data-empty-day>
+                  아직 장소가 없어요
+                </p>
+              )}
               <ol>
                 {day.map((place, index) => {
                   const next = day[index + 1];
@@ -272,7 +284,7 @@ export function RouteDays({ city, search }: RouteDaysProps) {
                   );
                 })}
               </ol>
-              {dayIndex < days.length - 1 && lastPlace && (
+              {(days[dayIndex + 1]?.length ?? 0) > 0 && lastPlace && (
                 <DayCut
                   {...line(lastPlace.id, () => {
                     joinRoute(dayIndex);

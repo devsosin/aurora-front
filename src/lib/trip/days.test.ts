@@ -5,6 +5,7 @@ import {
   dayKm,
   joinNextDay,
   nextPosition,
+  putDay,
   putPlace,
   removePlace,
   splitDay,
@@ -21,8 +22,15 @@ describe('a route', () => {
     expect(ids(addPlace([[a], [b]], a))).toEqual([[1], [2]]);
   });
 
-  it('has no empty day after a removal', () => {
-    expect(ids(removePlace([[a], [b, c]], 1))).toEqual([[2, 3]]);
+  it('keeps a day that has lost its only place: the trip decides on it', () => {
+    expect(ids(removePlace([[a], [b, c]], 1))).toEqual([[], [2, 3]]);
+    expect(ids(putPlace([[a], [b]], a, { day: 1, index: 0 }))).toEqual([[], [1, 2]]);
+  });
+
+  it('gets places on its first free day, or on a new one', () => {
+    expect(ids(putDay([[a], [], [b], []], [c, d]))).toEqual([[1], [3, 4], [2], []]);
+    expect(ids(putDay([[a]], [c]))).toEqual([[1], [3]]);
+    expect(ids(putDay([], [c]))).toEqual([[3]]);
   });
 
   it.each([
@@ -72,16 +80,12 @@ describe('a route', () => {
     expect(ids(putPlace(days, place, to))).toEqual(expected);
   });
 
-  it('loses the day whose only place moves on', () => {
-    expect(ids(putPlace([[a], [b]], a, { day: 1, index: 0 }))).toEqual([[1, 2]]);
-  });
-
   it('takes a new place, also on the day after the last', () => {
     expect(ids(putPlace([[a, b]], c, { day: 0, index: 1 }))).toEqual([[1, 3, 2]]);
     expect(ids(putPlace([[a, b]], c, { day: 1, index: 0 }))).toEqual([[1, 2], [3]]);
     expect(ids(putPlace([], a, { day: 0, index: 0 }))).toEqual([[1]]);
-    // The only place of the last day is there already.
-    expect(ids(putPlace([[a], [b]], b, { day: 2, index: 0 }))).toEqual([[1], [2]]);
+    expect(ids(putPlace([[a], [b]], b, { day: 2, index: 0 }))).toEqual([[1], [], [2]]);
+    expect(ids(putPlace([[a], []], b, { day: 1, index: 0 }))).toEqual([[1], [2]]);
   });
 
   it('is gone through step by step, across its days', () => {
@@ -91,11 +95,15 @@ describe('a route', () => {
     expect(nextPosition(days, 3, -1)).toEqual({ day: 0, index: 2 });
     expect(nextPosition(days, 1, -1)).toBeNull();
     expect(nextPosition(days, 3, 1)).toBeNull();
+    // An empty day is a step too.
+    expect(nextPosition([[a], [], [b]], 1, 1)).toEqual({ day: 1, index: 0 });
+    expect(nextPosition([[a], [], [b]], 2, -1)).toEqual({ day: 1, index: 0 });
   });
 
   it('is split and joined between days', () => {
     expect(ids(splitDay([[a, b, c], [d]], 0, 0))).toEqual([[1], [2, 3], [4]]);
-    expect(ids(joinNextDay([[a], [b], [c]], 0))).toEqual([[1, 2], [3]]);
+    expect(ids(splitDay([[a, b, c], [], [d]], 0, 0))).toEqual([[1], [2, 3], [4]]);
+    expect(ids(joinNextDay([[a], [b], [c]], 0))).toEqual([[1, 2], [], [3]]);
   });
 
   it('says by its cause why a day should be split', () => {
