@@ -392,6 +392,7 @@ async function done(cities) {
 /**
  * choices.json: { "<place ID>": 3 } for the third candidate, or { "file": "File:….jpg", "crop":
  * [left, top, width, height] } with the crop in parts of 1. "file" can be the page of a Flickr photo. null keeps the icon. The licence is read again from Commons.
+ * "author" is the name to credit where Commons has none, or has something other than a name.
  */
 async function add() {
   const found = readJson(`${WORK}found.json`, {});
@@ -400,10 +401,10 @@ async function add() {
   const chosen = choices
     .filter(([, choice]) => choice !== null)
     .map(([id, choice]) => {
-      const { file = choice, crop } = typeof choice === 'object' ? choice : {};
+      const { file = choice, crop, author } = typeof choice === 'object' ? choice : {};
       const title = typeof file === 'number' ? found[id]?.files[file - 1]?.title : file;
       if (!title) throw new Error(`${id}: no candidate ${file}`);
-      return { id, title, crop };
+      return { id, title, crop, author };
     });
   // To change a crop, remove the file first.
   const todo = chosen.filter(
@@ -424,10 +425,11 @@ async function add() {
       files.push(...query.pages.filter((page) => page.imageinfo).map(toFile));
     }
     // While one photo is encoded, the next is on its way.
-    const save = async ({ id, title, crop }) => {
+    const save = async ({ id, title, crop, author }) => {
       const file = files.find(({ source }) => isFrom(source, title));
       if (!file) throw new Error(`${id}: not found: ${title}`);
-      if (!FREE.test(file.licence) || !file.author) {
+      const name = author ?? file.author;
+      if (!FREE.test(file.licence) || !name) {
         throw new Error(`${id}: ${file.licence} ${title}`);
       }
       const other = Object.keys(credits).find((k) => k !== id && credits[k].source === file.source);
@@ -437,7 +439,7 @@ async function add() {
       const response = await request(url, COMMONS.gapMs);
       await encode(id, await response.arrayBuffer(), crop);
       const changes = crop ? '잘라 냄, 크기 조정' : '크기 조정';
-      credits[id] = { author: file.author, licence: file.licence, source: file.source, changes };
+      credits[id] = { author: name, licence: file.licence, source: file.source, changes };
       writeJson(CREDITS, credits);
       writeJson(IDS, Object.keys(credits).map(Number));
       console.log(`${id} ${title}`);
