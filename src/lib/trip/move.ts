@@ -1,5 +1,5 @@
 // Between trips. Nothing here is kept: `store.ts` does that.
-import { hasPlace, positionOf, removePlace, toPin } from './days';
+import { hasPlace, positionOf, putDay, removePlace, toPin, withoutEmpty } from './days';
 import type { SavedPlace, TravellerRoute, Trip, TripPlace } from './types';
 
 export const withTrip = (trips: readonly Trip[], trip: Trip) =>
@@ -29,10 +29,14 @@ export function findPlace(trip: Trip, id: number): SavedPlace | undefined {
   return place ? { authorCount: 0, reason: null, ...place, ...(note && { note }) } : undefined;
 }
 
+/** Without dates a day is there only for its places. */
+const settle = ({ date }: Pick<Trip, 'date'>, days: TripPlace[][]) =>
+  date ? days : withoutEmpty(days);
+
 export function takeOut(trip: Trip, id: number): Trip {
   return {
     ...trip,
-    days: removePlace(trip.days, id),
+    days: settle(trip, removePlace(trip.days, id)),
     places: trip.places.filter((place) => place.id !== id),
     notes: withoutNote(trip.notes, id),
   };
@@ -65,7 +69,7 @@ export const takeRouteOut = (trip: Trip, { articleId }: TravellerRoute): Trip =>
 
 /**
  * Gives a trip these days. What is new on them no longer waits for a day, and its note goes along.
- * Notes of what is no longer on a day go.
+ * Notes of what is no longer on a day go. Empty days stay only between two dates.
  */
 export function withDays(trip: Trip, days: TripPlace[][]): Trip {
   const notes = new Map(Object.entries(trip.notes));
@@ -74,16 +78,35 @@ export function withDays(trip: Trip, days: TripPlace[][]): Trip {
   }
   return {
     ...trip,
-    days,
+    days: settle(trip, days),
     places: trip.places.filter(({ id }) => !hasPlace(days, id)),
     notes: Object.fromEntries([...notes].filter(([id]) => hasPlace(days, Number(id)))),
   };
 }
 
-/** As the last day of `to`, without the places that have a day there. Notes come along. */
+/**
+ * From the first day on, so many days, or without dates when `date` is empty. Days keep their
+ * number. The places of days that are no longer there wait for a day again.
+ */
+export function withDates(trip: Trip, date: string, count = 1): Trip {
+  if (!date) return { ...trip, date, days: withoutEmpty(trip.days) };
+  const days = Array.from({ length: count }, (_, i) => trip.days[i] ?? []);
+  return lostDays(trip, count).reduce<Trip>(
+    (next, { id }) => {
+      const place = findPlace(trip, id);
+      return place ? putIn({ ...next, notes: withoutNote(next.notes, id) }, place) : next;
+    },
+    { ...trip, date, days },
+  );
+}
+
+/** The places that so many days have no room for */
+export const lostDays = ({ days }: Pick<Trip, 'days'>, count: number) => days.slice(count).flat();
+
+/** On the first free day of `to`, or as its last one, without the places that have a day there. Notes come along. */
 export function putDayIn(to: Trip, from: Trip, day: readonly TripPlace[]) {
   const added = day.filter(({ id }) => !hasPlace(to.days, id));
-  const next = withDays(to, added.length > 0 ? [...to.days, added] : to.days);
+  const next = withDays(to, added.length > 0 ? putDay(to.days, added) : to.days);
   const notes = day.flatMap(({ id }) => {
     const note = joinNotes(next.notes[id], from.notes[id]);
     return note ? [[id, note] as const] : [];

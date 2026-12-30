@@ -35,6 +35,32 @@ it('reads what it wrote', () => {
   expect(loadTrips()).toEqual(data);
 });
 
+it('keeps empty days between two dates, and gives a first day alone its last one', () => {
+  const keep = (...trips: object[]) => {
+    localStorage.setItem(KEY, JSON.stringify({ version: 3, trips, currentId: 'a' }));
+  };
+  const date = '2027-01-16';
+  keep(
+    { id: 'a', date, days: [[], [stop(1, 'a')], []] },
+    // As they were kept before days could be empty
+    { id: 'b', date, days: [[stop(1, 'a')], [stop(2, 'b')]] },
+    { id: 'c', date, days: [] },
+    { id: 'd', days: [[], [stop(1, 'a')]] },
+    { id: 'e', date: '2027-02-30', days: [[]] },
+  );
+  const { trips } = loadTrips();
+  expect(trips.map((trip) => trip.days.map((day) => day.length))).toEqual([
+    [0, 1, 0],
+    [1, 1],
+    [0],
+    [1],
+    [],
+  ]);
+  expect(trips.map((trip) => trip.date)).toEqual([date, date, date, '', '']);
+  saveTrips({ trips, currentId: 'a' });
+  expect(loadTrips().trips).toEqual(trips);
+});
+
 it.each(['{not json', '[]', 'null', '{"version":99,"trips":[]}'])(
   'starts empty from %s and keeps a copy of it',
   (text) => {

@@ -7,11 +7,12 @@ import { usePanelPage } from '../../components/panel';
 import { useIsTripList } from '../../components/tripSteps';
 import { usePageTitle } from '../../components/usePageTitle';
 import { citiesOfTrip } from '../../lib/trip/cities';
-import { hasSeveral } from '../../lib/trip/kept';
+import { datedCount, hasSeveral, keptLabel } from '../../lib/trip/kept';
+import { whenLabel } from '../../lib/trip/dates';
 import { useTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CheckLink, TripBody } from './TripBody';
-import { BackToList, TripButtons, TripTitle, useAbout, useTripTitle } from './TripHead';
+import { BackToList, TripAbout, TripButtons, TripTitle, useTripTitle } from './TripHead';
 import { TripList } from './TripList';
 import { FromTripContext } from './fromTrip';
 import styles from './route.module.css';
@@ -40,10 +41,14 @@ function TripPage() {
   const city = useCity();
   const navigate = useNavigate();
   const search = useSearch({ from: '__root__' });
-  const { id, days } = useTrip();
+  const trip = useTrip();
+  const { id } = trip;
   const title = useTripTitle();
-  const about = useAbout();
-  usePanelPage(`my-route|${id}`, { title, note: about || undefined, restores: true });
+  usePanelPage(`my-route|${id}`, {
+    title,
+    note: [trip.date && whenLabel(trip), keptLabel(trip)].filter(Boolean).join(' · ') || undefined,
+    restores: true,
+  });
   return (
     <FromTripContext value={true}>
       <BackToList
@@ -61,9 +66,9 @@ function TripPage() {
           <TripTitle as="h1">{title}</TripTitle>
           <TripButtons />
         </div>
-        {about && <p className={styles.summary}>{about}</p>}
+        <TripAbout />
         <TripBody city={city} search={search} />
-        {days.length > 0 && (
+        {datedCount(trip) > 0 && (
           <div className={styles.check}>
             <CheckLink city={city} search={search} />
           </div>

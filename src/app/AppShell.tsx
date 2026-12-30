@@ -21,6 +21,7 @@ import type { PanelLine } from '../components/panel';
 import { PanelContext, createPanel } from '../components/panel';
 import type { PanelHeight } from '../components/panelStops';
 import { ChoiceView } from '../components/ChoiceView';
+import { DatesView } from '../components/DatesView';
 import { ToastView } from '../components/ToastView';
 import { TripOnMap } from '../features/route/TripOnMap';
 import { APP_NAME, TAGLINE } from '../components/usePageTitle';
@@ -366,6 +367,7 @@ export function AppShell(): ReactNode {
         </div>
         <ToastView />
         <ChoiceView />
+        <DatesView />
       </div>
     </MapStageContext>
   );

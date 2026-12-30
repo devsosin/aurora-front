@@ -2,22 +2,11 @@ import { direction, distanceKm, distanceLabel } from '../geo';
 import { WITH } from '../words';
 import type { CityCentre } from './cities';
 import { citiesOf, whereIs } from './cities';
+import { dayLabel, longDate } from './dates';
 import type { Trip, TripPlace } from './types';
 import { CHECK_ITEMS } from './types';
 
-/** "3월 2일 월요일", so many days after the first */
-export function dayLabel(first: string, days: number) {
-  const [year = 0, month = 1, day = 1] = first.split('-').map(Number);
-  const date = new Date(year, month - 1, day + days);
-  const weekday = '일월화수목금토'[date.getDay()] ?? '';
-  return `${date.getMonth() + 1}월 ${date.getDate()}일 ${weekday}요일`;
-}
-
-/** "2027년 3월 2일" */
-export const longDate = (date: string) => {
-  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
-  return `${year}년 ${month}월 ${day}일`;
-};
+const NOTHING_YET = '아직 장소를 정하지 않았어요.';
 
 /** What the user pastes into their own AI. Places are numbered through all days. */
 export function buildQuestion(trip: Trip, centres: readonly CityCentre[] = []) {
@@ -39,7 +28,7 @@ export function buildQuestion(trip: Trip, centres: readonly CityCentre[] = []) {
         ? [line, `↓ ${direction(place, next)}으로 ${distanceLabel(distanceKm(place, next))}`]
         : [line];
     });
-    return [title, ...places].join('\n');
+    return [title, ...(places.length > 0 ? places : [NOTHING_YET])].join('\n');
   });
   const items = CHECK_ITEMS.filter((item) => trip.items.includes(item.key));
   const intro = [

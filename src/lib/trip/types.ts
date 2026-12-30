@@ -42,7 +42,10 @@ export interface Trip {
   id: string;
   /** Given by the user. Empty: the trip goes by its cities */
   name: string;
-  /** No day is empty */
+  /**
+   * With a first day these are all days up to the last one, at least one, also those without a place.
+   * Without it no day is empty.
+   */
   days: TripPlace[][];
   /** Without a day */
   places: SavedPlace[];
@@ -50,7 +53,7 @@ export interface Trip {
   routes: TravellerRoute[];
   /** By place ID, only of places in `days` */
   notes: Record<string, string>;
-  /** First day, `YYYY-MM-DD`, or empty */
+  /** First day, `YYYY-MM-DD`, or empty. The last one follows from the number of days: `lastDate` */
   date: string;
   companion: Companion | null;
   items: CheckItem[];

@@ -28,7 +28,9 @@ export function TripBody({ city, search, onOpen }: TripBodyProps) {
     <>
       {isOnly && trip.name && <p className={styles.tripName}>{trip.name}</p>}
       <OtherTrip city={city} onOpen={onOpen} />
-      {placeCount(trip) > 0 && <RouteDays key={trip.id} city={city} search={search} />}
+      {(placeCount(trip) > 0 || trip.days.length > 0) && (
+        <RouteDays key={trip.id} city={city} search={search} />
+      )}
       <KeptRoutes />
       {isEmpty(trip) && (
         <>

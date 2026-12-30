@@ -1,36 +1,95 @@
 import { UNDATED } from '../words';
-import { longDate } from './question';
 import type { Trip } from './types';
 
 type Dated = Pick<Trip, 'date' | 'days'>;
+
+const DAY_MS = 86_400_000;
+/** So long a trip can be made with the calendar. */
+export const MAX_DAYS = 60;
 
 const isoDate = (date: Date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((part) => String(part).padStart(2, '0'))
     .join('-');
 
+function partsOf(date: string) {
+  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
+  return { year, month, day };
+}
+
 /** Where the user is, `YYYY-MM-DD` */
 export const today = () => isoDate(new Date());
 
-/** The day of the return. A trip without days is over after its first one. */
-function lastDate({ date, days }: Dated) {
-  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
-  return isoDate(new Date(year, month - 1, day + Math.max(0, days.length - 1)));
+export function addDays(date: string, count: number) {
+  const { year, month, day } = partsOf(date);
+  return isoDate(new Date(year, month - 1, day + count));
 }
+
+/** Not February 30, which would become a day in March */
+export const isDate = (text: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(text) && addDays(text, 0) === text;
+
+/** Both ends count. */
+export function countDays(first: string, last: string) {
+  const [from, to] = [first, last].map((date) => {
+    const { year, month, day } = partsOf(date);
+    return Date.UTC(year, month - 1, day);
+  });
+  return ((to ?? 0) - (from ?? 0)) / DAY_MS + 1;
+}
+
+/** The day of the return. A trip without days is over after its first one. */
+export const lastDate = ({ date, days }: Dated) => addDays(date, Math.max(0, days.length - 1));
 
 export const isPast = (trip: Dated, now = today()) => trip.date !== '' && lastDate(trip) < now;
 
-/** "2027년 1월 16~18일". What both ends share is said once. */
-export function whenLabel(trip: Dated) {
-  const { date } = trip;
-  if (!date) return UNDATED;
-  const last = lastDate(trip);
-  if (last === date) return longDate(date);
-  const [, month, day] = last.split('-').map(Number);
-  if (!last.startsWith(date.slice(0, 4))) return `${longDate(date)}~${longDate(last)}`;
-  return last.startsWith(date.slice(0, 7))
-    ? `${longDate(date).slice(0, -1)}~${day}일`
-    : `${longDate(date)}~${month}월 ${day}일`;
+const weekday = (date: string) => {
+  const { year, month, day } = partsOf(date);
+  return '일월화수목금토'[new Date(year, month - 1, day).getDay()] ?? '';
+};
+
+/** "3월 2일" */
+export const monthDay = (date: string) => {
+  const { month, day } = partsOf(date);
+  return `${month}월 ${day}일`;
+};
+
+/** "2027년 3월 2일" */
+export const longDate = (date: string) => `${partsOf(date).year}년 ${monthDay(date)}`;
+
+/** "3월 2일 (월)" */
+export const shortDay = (date: string) => `${monthDay(date)} (${weekday(date)})`;
+
+/** "3월 2일 월요일", so many days after the first */
+export const dayLabel = (first: string, days: number) => {
+  const date = addDays(first, days);
+  return `${monthDay(date)} ${weekday(date)}요일`;
+};
+
+/** "2027년 3월": when a trip starts */
+export const monthLabel = (date: string) => {
+  const { year, month } = partsOf(date);
+  return `${year}년 ${month}월`;
+};
+
+/** What both ends share is said once. */
+function rangeText(first: string, last: string, hasYear: boolean) {
+  const start = hasYear ? longDate(first) : monthDay(first);
+  if (first === last) return start;
+  const [from, to] = [partsOf(first), partsOf(last)];
+  if (from.year !== to.year) return `${start}~${hasYear ? longDate(last) : monthDay(last)}`;
+  return `${start}~${from.month === to.month ? `${to.day}일` : monthDay(last)}`;
+}
+
+/** "2027년 1월 16일~18일" */
+export const whenLabel = (trip: Dated) =>
+  trip.date ? rangeText(trip.date, lastDate(trip), true) : UNDATED;
+
+/** "1월 16일~18일 · 3일". With the year where it is not the next time that this day comes */
+export function rangeLabel(first: string, last: string, now = today()) {
+  const { year } = partsOf(now);
+  const isNear = last >= now && first < `${year + 1}${now.slice(4)}`;
+  return `${rangeText(first, last, !isNear)} · ${countDays(first, last)}일`;
 }
 
 /** Those that are next first, then those without a date, the one that was open last before others */

@@ -90,6 +90,16 @@ it('makes another trip of it when there is one, with a way back', async () => {
   expect(current()).toMatchObject(own);
 });
 
+it('shows days without a place, and takes them over', async () => {
+  mockApi(API);
+  const { user } = renderApp(linkOf([[tower], [], [park]], {}, '2099-12-30'));
+  expect(await screen.findByRole('heading', { name: '2일차12월 31일 목요일' })).toBeVisible();
+  expect(screen.getByText('아직 장소가 없어요')).toBeVisible();
+  expect(screen.getByText('3일, 2곳')).toBeVisible();
+  await user.click(await button('내 일정으로 가져오기'));
+  expect(keptIds()).toEqual([[1], [], [2]]);
+});
+
 it('is not mixed with what waits for a day in the open trip', async () => {
   mockApi(API);
   keepTrips({ name: '봄에', places: [undated(3, '시장')] });
@@ -182,7 +192,7 @@ it('explains a link that it cannot read, without a request for places', async ()
 
 it('explains a link of a later version', async () => {
   mockApi(API);
-  renderApp('/city/가상시/shared#3.abc');
+  renderApp('/city/가상시/shared#4.abc');
   expect(await screen.findByRole('heading', { name: '새 버전에서 만든 링크예요' })).toBeVisible();
 });
 

@@ -24,7 +24,23 @@ export const toPin = ({ id, name, category, lat, lng }: PlacePin): PlacePin => (
 export const hasPlace = (days: readonly PlacePin[][], id: number) =>
   days.some((day) => day.some((p) => p.id === id));
 
-const withoutEmpty = <P>(days: readonly P[][]) => days.filter((day) => day.length > 0);
+export const withoutEmpty = <P>(days: readonly P[][]) => days.filter((day) => day.length > 0);
+
+// What changes the days leaves empty ones in: `withDays` takes them out of a trip without dates.
+
+/** The first day without a place, or else a new one after the last */
+export function freeDay(days: readonly unknown[][]) {
+  const day = days.findIndex((places) => places.length === 0);
+  return day < 0 ? days.length : day;
+}
+
+/** All of them together on the free day */
+export function putDay<P>(days: readonly P[][], places: readonly P[]): P[][] {
+  const free = freeDay(days);
+  return [...days, ...(free === days.length ? [[]] : [])].map((day, i) =>
+    i === free ? [...places] : day,
+  );
+}
 
 /** At the end of the last day */
 export function addPlace<P extends PlacePin>(days: readonly P[][], place: P): P[][] {
@@ -33,7 +49,7 @@ export function addPlace<P extends PlacePin>(days: readonly P[][], place: P): P[
 }
 
 export const removePlace = <P extends PlacePin>(days: readonly P[][], id: number) =>
-  withoutEmpty(days.map((day) => day.filter((place) => place.id !== id)));
+  days.map((day) => day.filter((place) => place.id !== id));
 
 /** Where a place goes: the day, and how many places of it come first, without the place itself */
 export interface Position {
@@ -47,19 +63,17 @@ export function positionOf(days: readonly PlacePin[][], id: number): Position | 
   return index < 0 ? null : { day, index };
 }
 
-/**
- * Puts a place there, wherever it was. The day after the last one is a new one, and a day that loses
- * its only place goes.
- */
+/** Puts a place there, wherever it was. The day after the last one is a new one. */
 export function putPlace<P extends PlacePin>(
   days: readonly P[][],
   place: P,
   { day, index }: Position,
 ): P[][] {
   if (day > days.length) return [...days];
-  const others = [...days, []].map((places) => places.filter((other) => other.id !== place.id));
+  const all = day === days.length ? [...days, []] : days;
+  const others = all.map((places) => places.filter((other) => other.id !== place.id));
   others[day]?.splice(index, 0, place);
-  return withoutEmpty(others);
+  return others;
 }
 
 /** One step earlier (-1) or later (1). The first and last of a day go on to the next day. */
@@ -76,17 +90,25 @@ export function nextPosition(
   return other ? { day: day + step, index: step < 0 ? other.length : 0 } : null;
 }
 
-/** Ends the day after its place number `last`, counted from 0. */
-export const splitDay = <P>(days: readonly P[][], index: number, last: number) =>
-  withoutEmpty(
-    days.flatMap((day, i) => (i === index ? [day.slice(0, last + 1), day.slice(last + 1)] : [day])),
-  );
+/**
+ * Ends the day after its place number `last`, counted from 0. The rest goes to the next day when
+ * that is empty, or else to a new one between them.
+ */
+export function splitDay<P>(days: readonly P[][], index: number, last: number): P[][] {
+  const day = days[index] ?? [];
+  const isNextFree = days[index + 1]?.length === 0;
+  return [
+    ...days.slice(0, index),
+    day.slice(0, last + 1),
+    day.slice(last + 1),
+    ...days.slice(index + (isNextFree ? 2 : 1)),
+  ];
+}
 
+/** Leaves the next day empty. */
 export const joinNextDay = <P>(days: readonly P[][], index: number) =>
-  withoutEmpty(
-    days.map((day, i) =>
-      i === index ? [...day, ...(days[i + 1] ?? [])] : i === index + 1 ? [] : day,
-    ),
+  days.map((day, i) =>
+    i === index ? [...day, ...(days[i + 1] ?? [])] : i === index + 1 ? [] : day,
   );
 
 /** Straight from place to place */

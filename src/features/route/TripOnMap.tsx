@@ -5,11 +5,11 @@ import { MapStageContext } from '../../components/mapStage';
 import { citiesQuery } from '../../lib/api/queries';
 import type { ListSearch } from '../../lib/search';
 import { citiesOfTrip } from '../../lib/trip/cities';
-import { hasSeveral, keptLabel } from '../../lib/trip/kept';
+import { datedCount, hasSeveral, keptLabel } from '../../lib/trip/kept';
 import { currentTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CheckLink, TripBody } from './TripBody';
-import { BackToList, TripButtons, TripTitle, useAbout, useTripTitle } from './TripHead';
+import { BackToList, TripAbout, TripButtons, TripTitle, useTripTitle } from './TripHead';
 import { TripList } from './TripList';
 import styles from './route.module.css';
 
@@ -27,7 +27,6 @@ export function TripOnMap({ city, search, isOpen, onToggle, onGo }: TripOnMapPro
   const data = useTrips();
   const trip = currentTrip(data);
   const title = useTripTitle();
-  const about = useAbout();
   const hasOthers = hasSeveral(data);
   const { data: cities } = useQuery(citiesQuery);
   const { showDay } = use(MapStageContext);
@@ -75,7 +74,7 @@ export function TripOnMap({ city, search, isOpen, onToggle, onGo }: TripOnMapPro
       </button>
     );
   }
-  const hasDays = trip.days.length > 0;
+  const hasDays = datedCount(trip) > 0;
   const fold = (
     <button
       ref={button}
@@ -136,15 +135,19 @@ export function TripOnMap({ city, search, isOpen, onToggle, onGo }: TripOnMapPro
                 <TripTitle ref={heading} as="h2">
                   {title}
                 </TripTitle>
-                {about && <p>{about}</p>}
+                <TripAbout />
               </div>
             </>
           ) : (
             <div className={styles.cardHead}>
               <h2>{title}</h2>
-              <span>{keptLabel(trip)}</span>
               <TripButtons />
               {fold}
+            </div>
+          )}
+          {!hasOthers && (
+            <div className={styles.cardTitle}>
+              <TripAbout />
             </div>
           )}
           <div key={trip.id} className={styles.cardBody}>

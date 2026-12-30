@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { citiesQuery } from '../lib/api/queries';
 import type { Companion } from '../lib/api/types';
 import { hasPlace } from '../lib/trip/days';
+import { datedCount } from '../lib/trip/kept';
 import { currentTrip, useTrips } from '../lib/trip/store';
 import type { TravellerRoute } from '../lib/trip/types';
 import { WITH, durationLabel } from '../lib/words';
@@ -29,11 +30,12 @@ export function RouteStory({ route, wanted, shown, onShow }: RouteStoryProps) {
   const navigate = useNavigate();
   const cities = useQuery(citiesQuery);
   const data = useTrips();
-  const { days, routes } = currentTrip(data);
+  const trip = currentTrip(data);
+  const { days, routes } = trip;
   const { city, stops, companions, duration } = route;
   const title = routeTitle(route);
-  /** Without a day the course can be the trip at once. */
-  const isEmpty = days.length === 0;
+  /** Without a place on a day the course can be the trip at once. */
+  const isEmpty = datedCount(trip) === 0;
   const isKept =
     !isEmpty &&
     (routes.some((kept) => kept.articleId === route.articleId) ||

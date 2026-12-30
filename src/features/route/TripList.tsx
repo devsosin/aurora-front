@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../../components/Icon';
+import { askDates } from '../../components/dateChoice';
 import { coverOf, openTrip, startTrip } from '../../components/tripActions';
 import { secondaryButton } from '../../components/ui';
 import { NEW_TRIP, namedByCities, tripName } from '../../lib/trip/cities';
@@ -28,6 +29,7 @@ export function TripList({ onOpen }: TripListProps) {
   const start = () => {
     if (currentId) startTrip();
     onOpen(null);
+    askDates({ tripId: '', isOffer: true });
   };
   const rows = (some: Trip[]) =>
     some.map((trip) => (
@@ -51,7 +53,7 @@ export function TripList({ onOpen }: TripListProps) {
               <span>
                 <b>{NEW_TRIP}</b>
                 <small>{UNDATED}</small>
-                <small>장소를 담으면 만들어져요</small>
+                <small>장소를 담거나 날짜를 정하면 만들어져요</small>
                 <em>담을 일정</em>
               </span>
             </button>

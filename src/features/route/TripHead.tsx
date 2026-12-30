@@ -1,9 +1,10 @@
 import type { ReactNode, Ref } from 'react';
 import { Icon } from '../../components/Icon';
+import { TripDates } from '../../components/TripDates';
 import { openTrip } from '../../components/tripActions';
 import { citiesOfTrip, tripName } from '../../lib/trip/cities';
-import { isPast, whenLabel } from '../../lib/trip/dates';
-import { hasSeveral, keptLabel } from '../../lib/trip/kept';
+import { isPast } from '../../lib/trip/dates';
+import { datedCount, hasSeveral, keptLabel, placeCount } from '../../lib/trip/kept';
 import { currentTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { ShareButton } from './ShareButton';
@@ -27,16 +28,26 @@ export function TripButtons() {
   const trip = currentTrip(data);
   return (
     <>
-      {trip.days.length > 0 && <ShareButton />}
+      {datedCount(trip) > 0 && <ShareButton />}
       {hasSeveral(data) && trip.id && <TripMenu trip={trip} />}
     </>
   );
 }
 
-/** "2027년 1월 16~18일 · 3일, 10곳" */
-export function useAbout() {
-  const trip = currentTrip(useTrips());
-  return [trip.date && whenLabel(trip), keptLabel(trip)].filter(Boolean).join(' · ');
+/** Under its name: when the trip is, and how much is in it. The dates say how many days it has. */
+export function TripAbout() {
+  const data = useTrips();
+  const trip = currentTrip(data);
+  const count = trip.date ? placeCount(trip) : 0;
+  const about = count > 0 ? `${count}곳` : keptLabel(trip);
+  // Before the first trip there is nothing to give dates to.
+  if (data.trips.length === 0) return null;
+  return (
+    <div className={styles.about}>
+      <TripDates trip={trip} />
+      {about && <span>{about}</span>}
+    </div>
+  );
 }
 
 /** Of several trips it is the name of the open one. */

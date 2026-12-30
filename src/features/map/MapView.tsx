@@ -365,7 +365,7 @@ export default function MapView({
   }, [map, panel, places, lead, isChoice, hasSigns, preview, whole, selectedId, frame, view]);
 
   useEffect(() => {
-    if (!map || !day) return;
+    if (!map || !day?.length) return;
     const bounds = new LngLatBounds();
     day.forEach(({ lng, lat }) => bounds.extend([lng, lat]));
     map.fitBounds(bounds, {

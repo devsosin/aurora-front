@@ -2,7 +2,7 @@ import { useQueries } from '@tanstack/react-query';
 import { isNotFound } from '../../lib/api/client';
 import { placeQuery, popularQuery } from '../../lib/api/queries';
 import type { PickedPlace, PlaceDetail } from '../../lib/api/types';
-import { toPin } from '../../lib/trip/days';
+import { toPin, withoutEmpty } from '../../lib/trip/days';
 import { citiesOf } from '../../lib/trip/cities';
 import type { SharedStop, SharedTrip } from '../../lib/trip/link';
 import type { TripPlace } from '../../lib/trip/types';
@@ -18,7 +18,7 @@ export interface SharedPlace {
 type Found = SharedPlace | 'gone' | 'failed';
 
 export interface SharedRoute {
-  /** No day is empty. A place is in it once */
+  /** A day is empty only in a trip with dates. A place is in it once */
   days: SharedPlace[][];
   /** By the ID that the place has now */
   notes: Record<string, string>;
@@ -115,5 +115,6 @@ export function joinPlaces(trip: SharedTrip, find: (id: number) => Found): Share
       return [place];
     }),
   );
-  return { days: days.filter((day) => day.length > 0), notes, gone, failed };
+  // Dates belong to their days: one that has lost its places keeps the others on theirs.
+  return { days: trip.date ? days : withoutEmpty(days), notes, gone, failed };
 }

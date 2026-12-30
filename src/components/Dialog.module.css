@@ -35,6 +35,9 @@
       0 0 0 1px var(--line),
       var(--shadow);
   }
+  .wide {
+    width: 344px;
+  }
   .next::backdrop {
     background: none;
   }

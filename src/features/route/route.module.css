@@ -171,6 +171,13 @@
   margin-left: auto;
   white-space: nowrap;
 }
+.day time {
+  margin-right: auto;
+  color: var(--ink2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .stop small {
   margin-left: 6px;
   color: var(--ink3);
@@ -469,6 +476,44 @@
 }
 .courses li > button[aria-pressed='true'] b {
   color: var(--accent);
+}
+/* Under the name of a trip: its dates, and how much is in it */
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 8px;
+  color: var(--ink2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.about button {
+  color: var(--ink);
+}
+.cardTitle .about {
+  margin-top: 4px;
+}
+/* A day without a place, which can take one */
+.emptyDay {
+  margin: 0 12px 0 0;
+  padding: 9px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  color: var(--ink3);
+  font-size: 14px;
+}
+.days[data-dragging] .emptyDay {
+  border-color: var(--ink3);
+}
+.emptyDay[data-over] {
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.sharedEmpty {
+  padding: 0 24px 8px;
+  color: var(--ink3);
+  font-size: 14px;
 }
 /* Takes a place that is dragged there. */
 .newDay {

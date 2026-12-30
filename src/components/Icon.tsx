@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 const SHAPES = {
   back: <path d="m15 18-6-6 6-6" />,
+  next: <path d="m9 6 6 6-6 6" />,
   down: <path d="m6 9 6 6 6-6" />,
   up: <path d="m6 15 6-6 6 6" />,
   go: <path d="M5 12h14M13 6l6 6-6 6" />,
