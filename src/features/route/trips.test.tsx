@@ -235,7 +235,7 @@ describe('where places go', () => {
     ]);
     await press(user, '되돌리기');
     await press(user, '담을 일정 오사카, 바꾸기', /^파리/);
-    expect(screen.getByText("이제 '파리' 일정에 담아요")).toBeVisible();
+    expect(screen.getByText("이제부터 '파리' 일정에 담겨요")).toBeVisible();
     await press(user, '거리 일정에 담기');
     expect(contents()[1]).toEqual([
       [[3], [4]],
@@ -250,11 +250,11 @@ describe('where places go', () => {
     keepTrips(osaka, over, paris);
     const { user } = renderApp('/city/파리');
     await press(user, '거리 일정에 담기');
-    await press(user, '다른 일정에 담기');
+    await press(user, '다른 일정으로 옮기기');
     const dialog = within(screen.getByRole('dialog', { name: '거리' }));
     expect(dialog.queryByRole('button', { name: /여름휴가|오사카/ })).not.toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: /^파리/ }));
-    expect(screen.getByText("'파리' 일정에 담았어요")).toBeVisible();
+    expect(screen.getByText("'파리' 일정으로 옮겼어요")).toBeVisible();
     expect(kept().currentId).toBe('t1');
     expect(contents()).toEqual([
       [[[1, 2]], []],
@@ -319,7 +319,7 @@ describe('from one trip to another', () => {
     await press(user, '1일차, 다른 일정으로 옮기거나 복사하기', '다른 일정으로 옮기기');
     await pick(user, /^오사카/);
     expect(
-      screen.getByText(/2일차로 옮겼어요. 이미 날짜를 정한 1곳은 다시 담지 않았어요\./),
+      screen.getByText(/2일차로 옮겼어요. 그 일정에 이미 날짜가 있는 1곳은 다시 담지 않았어요\./),
     ).toBeVisible();
     // The trip that lost its last place stays while it is open.
     expect(contents()).toEqual([
@@ -353,7 +353,7 @@ describe('from one trip to another', () => {
     keepTrips(osaka, paris);
     const { user } = renderApp('/city/오사카/routes');
     await press(user, '내 일정에 담기');
-    expect(screen.getByText("코스를 '오사카' 일정에 담았어요")).toBeVisible();
+    expect(screen.getByText("여행 코스를 '오사카' 일정에 담았어요")).toBeVisible();
     await press(user, /담았어요. 날짜 정하기$/, '다른 일정으로 옮기기');
     await pick(user, /^파리/);
     expect(kept().trips.map(({ routes }) => routes.length)).toEqual([0, 1]);
@@ -398,12 +398,12 @@ it('says once where the places went that all trips had', async () => {
   version2();
   const { user } = renderApp('/city/오사카');
   expect(
-    await screen.findByText("'날짜 미정'인 곳은 이제 '파리', '세부' 일정에 있어요."),
+    await screen.findByText("'날짜 미정'인 곳을 '파리', '세부' 일정에 나눠 담았어요."),
   ).toBeVisible();
   await press(user, '확인');
   localStorage.removeItem('aurora-trips-v3');
   version2();
   renderApp('/city/오사카');
   await screen.findAllByText('수족관');
-  expect(screen.queryByText(/이제 '파리'/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/나눠 담았어요/)).not.toBeInTheDocument();
 });

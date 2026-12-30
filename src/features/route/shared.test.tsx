@@ -94,7 +94,7 @@ it('is not mixed with what waits for a day in the open trip', async () => {
   mockApi(API);
   keepTrips({ name: '봄에', places: [undated(3, '시장')] });
   const { user } = renderApp(linkOf([[tower]]));
-  expect(await screen.findByText(/지금 있는 일정은 그대로예요/)).toBeVisible();
+  expect(await screen.findByText(/지금 있는 일정은 바뀌지 않아요/)).toBeVisible();
   await user.click(await button('내 일정으로 가져오기'));
   expect(kept().trips).toMatchObject([
     { name: '봄에', days: [], places: [{ id: 3 }] },

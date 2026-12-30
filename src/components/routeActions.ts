@@ -34,7 +34,7 @@ function addedText(day: number) {
   return hasSeveral(getTrips()) ? `${nameOfOpen()} ${text}` : text;
 }
 
-const OTHER_TRIP = '다른 일정에 담기';
+const OTHER_TRIP = '다른 일정으로 옮기기';
 
 let hasLearned = false;
 
@@ -197,10 +197,10 @@ export function startFrom(
     () => updateTrip({ ...withDays(trip, [stopsIn(route, centres)]), companion: who }, trip),
     () =>
       isNew
-        ? '코스로 새 일정을 만들었어요'
+        ? '여행 코스로 새 일정을 만들었어요'
         : hasSeveral(getTrips())
-          ? `코스를 ${nameOfOpen()} 1일차에 담았어요`
-          : '코스를 내 일정으로 가져왔어요',
+          ? `여행 코스를 ${nameOfOpen()} 1일차에 담았어요`
+          : '여행 코스를 내 일정으로 가져왔어요',
   );
 }
 
@@ -211,7 +211,7 @@ export function keepRoute(route: TravellerRoute, at: Element) {
   const how = isOneOfSeveral ? '' : '. 버튼을 한 번 더 누르면 날짜를 정할 수 있어요.';
   tell(
     () => updateTrip(putRouteIn(trip, route), trip),
-    () => `코스를 ${nameOfOpen()}에 담았어요${how}`,
+    () => `여행 코스를 ${nameOfOpen()}에 담았어요${how}`,
     isOneOfSeveral
       ? {
           label: OTHER_TRIP,

@@ -138,7 +138,7 @@ export function chooseTarget(at: Element) {
       const id = trip?.id ?? '';
       if (id === currentId) return;
       openTrip(id);
-      showToast(`이제 ${nameOfOpen()}에 담아요`);
+      showToast(`이제부터 ${nameOfOpen()}에 담겨요`);
     },
   });
 }
@@ -178,7 +178,7 @@ export type Way = 'move' | 'copy';
 /** Without a day there: the days of the other trip are its own. */
 export function sendPlace(id: number, way: Way, at?: Element) {
   askForTrip({
-    title: way === 'move' ? '어느 일정으로 옮길까요?' : '어느 일정에 더 담을까요?',
+    title: way === 'move' ? '어느 일정으로 옮길까요?' : '또 어느 일정에 담을까요?',
     at,
     except: getTrips().currentId,
     onChoose: (trip) => {
@@ -204,7 +204,7 @@ export function keepElsewhere(id: number, name: string, at: Element) {
   const from = currentTrip(getTrips());
   askForTrip({
     title: name,
-    text: '어느 일정에 담을까요?',
+    text: '어느 일정으로 옮길까요?',
     at,
     except: from.id,
     onChoose: (trip) => {
@@ -213,7 +213,7 @@ export function keepElsewhere(id: number, name: string, at: Element) {
       send(
         trip,
         (own, to) => [takeOut(own, id), putIn(to, place)],
-        (to) => `${nameOf(to)}에 담았어요`,
+        (to) => `${nameOf(to)}으로 옮겼어요`,
       );
     },
   });
@@ -258,7 +258,9 @@ export function sendDay(index: number, way: Way, at?: Element) {
           const done = way === 'move' ? '옮겼어요' : '복사했어요';
           const had = day.length - added;
           const text = `${nameOf(to)} ${to.days.length}일차로 ${done}`;
-          return had > 0 ? `${text}. 이미 날짜를 정한 ${had}곳은 다시 담지 않았어요.` : text;
+          return had > 0
+            ? `${text}. 그 일정에 이미 날짜가 있는 ${had}곳은 다시 담지 않았어요.`
+            : text;
         },
       );
     },

@@ -40,14 +40,14 @@ export function tellWhereSavedIs() {
 function whereText({ hasPlaces, hasRoutes, tripIds }: Moved) {
   const { trips } = getTrips();
   const what = !hasRoutes
-    ? "'날짜 미정'인 곳은"
+    ? "'날짜 미정'인 곳을"
     : hasPlaces
-      ? "'날짜 미정'인 곳과 담아 둔 여행 코스는"
-      : '담아 둔 여행 코스는';
+      ? "'날짜 미정'인 곳과 담아 둔 여행 코스를"
+      : '담아 둔 여행 코스를';
   const names = trips
     .filter(({ id }) => tripIds.includes(id))
     .map((trip) => `'${tripName(trip, trips)}'`);
   const others = names.length - NAMED;
   const where = `${names.slice(0, NAMED).join(', ')}${others > 0 ? ` 외 ${others}개` : ''}`;
-  return `${what} 이제 ${where} 일정에 있어요.`;
+  return `${what} ${where} 일정에 ${names.length > 1 ? '나눠 ' : '옮겨 '}담았어요.`;
 }

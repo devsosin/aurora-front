@@ -218,7 +218,7 @@ function ImportBar({ city, shared, missing }: { city: string; shared: Shared; mi
             : '내 일정으로 가져오기'}
       </Button>
       {!own && trips.length > 0 && (
-        <p className={styles.fixed}>새 일정으로 들어와요. 지금 있는 일정은 그대로예요.</p>
+        <p className={styles.fixed}>새 일정으로 추가돼요. 지금 있는 일정은 바뀌지 않아요.</p>
       )}
     </div>
   );
