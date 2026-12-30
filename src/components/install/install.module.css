@@ -1,0 +1,537 @@
+/* The install scene: dark over the page as the guide, `guide.module.css`, with two buttons. */
+dialog.install[open] {
+  grid-template: auto minmax(0, 1fr) auto / 1fr;
+  padding: max(28px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom));
+}
+.words.words {
+  min-height: 0;
+  padding: 0 0 16px;
+}
+.foot.foot {
+  padding-top: 14px;
+}
+.foot p:not(:empty) {
+  margin-bottom: 12px;
+  color: #d3dbdd;
+  font-size: 14px;
+  text-wrap: pretty;
+}
+.foot input {
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: 12px;
+  padding: 0 12px;
+  border: 1px solid #ffffff52;
+  border-radius: 10px;
+  background: #ffffff14;
+  color: #fff;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.two button {
+  min-height: 52px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+/* The narrowest phones: the longest button stays on one line. */
+@media (max-width: 359px) {
+  .two button {
+    padding: 0 4px;
+    font-size: 14px;
+  }
+}
+.later {
+  background: #ffffff24;
+  color: #fff;
+}
+.go {
+  background: #fff;
+  color: #141b1d;
+}
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  dialog.install[open] {
+    grid-template: minmax(0, 1fr) auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 32px;
+  }
+  .words.words {
+    grid-area: 2 / 1;
+    padding: 0;
+  }
+  .install > :nth-child(2) {
+    grid-area: 1 / 2 / 5 / 3;
+  }
+  .foot.foot {
+    grid-area: 3 / 1;
+    justify-self: stretch;
+    max-width: 340px;
+    padding-top: 24px;
+  }
+}
+@media (min-width: 900px) {
+  dialog.install[open] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 446px);
+    column-gap: 48px;
+    padding: 16px max(56px, calc(50vw - 560px));
+  }
+  .foot.foot {
+    padding-top: 28px;
+  }
+}
+
+/* ── The pictures: 342 x 440, as in the guide ── */
+.layer {
+  position: absolute;
+  inset: 0;
+  transition:
+    opacity 0.3s,
+    transform 0.4s var(--ease),
+    visibility 0.3s;
+}
+.layer:not(.on) {
+  opacity: 0;
+  visibility: hidden;
+}
+.rising:not(.on) {
+  transform: translateY(60px);
+}
+
+/* The home screen of a phone */
+.home {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-content: start;
+  gap: 24px 22px;
+  padding: 44px 26px;
+  background: linear-gradient(160deg, #8fb6c9, #4d7f93 55%, #365b72);
+}
+.home div {
+  height: 78px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+}
+.home b {
+  height: 56px;
+  border-radius: 15px;
+  background: #ffffff38;
+}
+.home img {
+  display: block;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 4px;
+  border-radius: 15px;
+}
+.me {
+  transition:
+    transform 0.5s var(--ease),
+    opacity 0.3s;
+}
+.me:not(.on) {
+  opacity: 0;
+  transform: scale(1.7);
+}
+.opened {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  transform-origin: 38% 62%;
+  transition:
+    transform 0.5s var(--ease),
+    opacity 0.25s,
+    border-radius 0.5s;
+}
+.opened:not(.on) {
+  opacity: 0;
+  transform: scale(0.12);
+  border-radius: 80px;
+}
+.opened img {
+  display: block;
+  width: 100%;
+}
+
+/* A computer */
+.desk {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, #8fb6c9, #365b72);
+}
+.dock {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #ffffff38;
+  transform: translateX(-50%);
+}
+.dock :is(b, img) {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+}
+.dock b {
+  background: #ffffff59;
+}
+.dock img {
+  transition:
+    transform 0.5s var(--ease),
+    opacity 0.3s,
+    margin 0.4s;
+}
+.dock img:not(.on) {
+  margin-left: -54px;
+  opacity: 0;
+  transform: translateY(-60px) scale(1.6);
+}
+.window {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 60px;
+  height: 266px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 14px 40px #0006;
+  transform-origin: 50% 130%;
+  transition:
+    transform 0.5s var(--ease),
+    opacity 0.25s;
+}
+.window:not(.on) {
+  opacity: 0;
+  transform: scale(0.1);
+}
+.window p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
+  background: var(--up);
+  font-size: 12px;
+  font-weight: 600;
+}
+.window p img {
+  width: 16px;
+}
+.window > img {
+  display: block;
+  width: 100%;
+}
+
+/* A browser. Its bars, menus and sheets are those of the phone: light by day and by night. */
+.caption {
+  z-index: 3;
+  bottom: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 72px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.caption i,
+.steps i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--bg);
+  font-style: normal;
+  font-weight: 600;
+}
+.screen {
+  position: absolute;
+  inset: 72px 0 0;
+  overflow: hidden;
+  background: #dfe4e6;
+  color: #222;
+}
+.screen > img {
+  display: block;
+  width: 100%;
+  opacity: 0.85;
+}
+.toolbar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.top {
+  top: 10px;
+  bottom: auto;
+}
+.end {
+  justify-content: flex-end;
+}
+.url {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 23px;
+  background: #fff;
+  box-shadow: 0 2px 12px #0003;
+  font-size: 14px;
+}
+.url span:last-child {
+  flex: 1;
+  text-align: center;
+}
+.round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 12px #0003;
+}
+.url svg,
+.round svg {
+  width: 21px;
+  height: 21px;
+}
+.menu {
+  position: absolute;
+  left: 12px;
+  bottom: 70px;
+  width: 210px;
+  padding: 8px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 8px 40px #0005;
+}
+.right {
+  left: auto;
+  right: 12px;
+}
+.wide {
+  width: 226px;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.item svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.item u {
+  display: block;
+  height: 9px;
+  border-radius: 5px;
+  background: #e3e6e8;
+}
+.hit {
+  background: #0a6b741f;
+  color: #0a6b74;
+  font-weight: 600;
+}
+.sheet {
+  position: absolute;
+  inset: 34px 0 0;
+  overflow: hidden;
+  padding: 14px;
+  border-radius: 22px 22px 0 0;
+  background: #f1f2f4;
+  box-shadow: 0 -6px 30px #0003;
+}
+.lower {
+  top: 110px;
+}
+.site {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  font-weight: 600;
+}
+.site img {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+}
+.site small {
+  font-weight: 400;
+}
+.sheet .site small {
+  color: #666;
+}
+.apps {
+  display: flex;
+  gap: 14px;
+  padding: 4px 2px 12px;
+}
+.apps > span {
+  width: 58px;
+  padding: 3px 0;
+  border-radius: 12px;
+  font-size: 12px;
+  text-align: center;
+}
+.apps b {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 4px;
+  border-radius: 13px;
+  background: #dfe2e5;
+}
+.apps svg {
+  width: 30px;
+  height: 30px;
+}
+.scrolled {
+  height: 250px;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.entries {
+  border-radius: 14px;
+  background: #fff;
+  transition: transform 0.7s var(--ease);
+}
+.entries.to {
+  transform: translateY(-126px);
+}
+.form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+.form span {
+  color: #666;
+  font-weight: 400;
+}
+.form em {
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: #0a7aff;
+  color: #fff;
+  font-style: normal;
+}
+.box {
+  border-radius: 14px;
+  background: #fff;
+}
+.form + .box {
+  padding: 12px 14px;
+}
+.form + .box .site {
+  padding: 0;
+}
+.box + .box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  padding: 12px 14px;
+}
+.switch {
+  position: relative;
+  width: 50px;
+  height: 30px;
+  border-radius: 15px;
+  background: #34c759;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* The signs of the phone, a little bolder than those of the app */
+.screen svg,
+.steps svg {
+  stroke-width: 1.8;
+}
+
+/* The steps in words, at the end */
+.steps {
+  z-index: 4;
+  padding: 22px 20px;
+  background: var(--bg);
+}
+.steps h3 {
+  margin-bottom: 8px;
+  font-size: 20px;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-top: 1px solid var(--line);
+  font-weight: 500;
+}
+.steps li:first-child {
+  border: 0;
+}
+.steps li svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  color: var(--ink2);
+}
+.steps p {
+  margin-top: 12px;
+  color: var(--ink3);
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer,
+  .me,
+  .opened,
+  .dock img,
+  .window,
+  .entries {
+    transition: none;
+  }
+}

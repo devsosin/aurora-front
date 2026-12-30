@@ -11,7 +11,7 @@
 
 **bind mount 는 이름이 아니라 처음 연결한 폴더와 파일(inode)을 계속 봅니다.** 폴더 이름을 바꾸거나 `nginx.conf` 를 새 파일로 갈아 끼우면, 컨테이너를 다시 시작할 때까지 예전 것이 보입니다. 아래 절차는 이 점을 이용합니다.
 
-순서: [1. Release 만들기](#1-release-만들기) → [2. nginx 규칙](#2-nginx-규칙-처음-한-번)(처음 한 번) → [3. 받기](#3-받아서-확인하기) → [4. 바꾸기](#4-바꾸기). 문제가 있으면 [5. 되돌리기](#5-되돌리기).
+순서: [1. Release 만들기](#1-release-만들기) → [2. nginx 규칙](#2-nginx-규칙-처음-한-번)(처음 한 번) → [3. 받기](#3-받아서-확인하기) → [4. 바꾸기](#4-바꾸기). 문제가 있으면 [5. 되돌리기](#5-되돌리기). 설치한 앱과 오프라인 화면이 말썽이면 [6. service worker 끄기](#6-service-worker-끄기).
 
 ## 1. Release 만들기
 
@@ -58,6 +58,12 @@ location = /index.html {
     root /usr/share/nginx/html;
     expires -1;
 }
+# service worker 와 끄는 파일. 바꾸면 바로 보여야 한다.
+location ~ ^/sw(-off)?\.js$ {
+    root /usr/share/nginx/html;
+    try_files $uri =404;
+    expires -1;
+}
 # 화면의 주소(/city/…, /cities)는 파일이 아니므로 index.html 을 준다.
 location / {
     root /usr/share/nginx/html;
@@ -68,6 +74,8 @@ location / {
 
 - `add_header Cache-Control` 대신 `expires` 를 쓰는 이유: `location` 에 `add_header` 가 하나라도 있으면 `server` 에 있는 `add_header`(지금의 HSTS)가 그 안에서 사라집니다.
 - 예전 규칙은 없는 파일에도 `index.html` 을 200 으로 줬습니다. 새 규칙에서 `/assets/` 와 `/photos/` 의 없는 파일은 404 입니다.
+- `sw` 블록은 나중에 더한 것입니다. **없어도 안전합니다.** 브라우저는 `sw.js` 를 확인할 때 저장해 둔 것을 쓰지 않습니다(`updateViaCache: 'none'`). 블록은 `sw.js` 가 없는 release 에서 `index.html` 대신 404 를 주고, 중간에 있는 cache 가 예전 파일을 주지 않게 합니다. 이미 규칙을 적용한 서버에는 이 블록만 같은 방법으로 더하세요.
+- `manifest.json` 에는 규칙이 필요 없습니다. 이름이 `.json` 이라 nginx 기본 설정으로도 `application/json` 이고, `location /` 의 1시간이면 됩니다.
 - JS 와 CSS 의 gzip 은 지금 서버에 켜져 있습니다. 그 줄이 `location /` 안에 있었다면 함께 옮기세요.
 
 파일을 갈아 끼우지 말고 **내용만 덮어씁니다**(`cat >`). `mv` 나 일부 편집기의 저장은 새 inode 를 만들어서 컨테이너에 보이지 않습니다. 실행 중인 nginx 는 reload 전까지 이전 설정으로 동작합니다.
@@ -155,6 +163,23 @@ BACKUP=<되돌릴 폴더 이름>
 ```
 
 첫 배포 전의 화면에는 `release.txt` 가 없어서 `/release.txt` 가 `index.html` 을 돌려주면 예전 화면입니다.
+
+되돌린 release 에 `sw.js` 가 없어도 괜찮습니다. 이미 있는 service worker 는 항상 서버의 화면을 먼저 받으므로 되돌린 화면이 바로 나옵니다.
+
+## 6. service worker 끄기
+
+설치한 앱이나 오프라인 화면에 문제가 있을 때, 모든 방문자에게서 service worker 를 없앱니다. 사이트는 그대로 동작하고 오프라인에서만 열리지 않습니다. 서버에서 파일 하나의 내용만 바꾸므로 재시작과 reload 가 필요 없습니다.
+
+```bash
+cd /home/ubuntu/workspace/frontend
+cp sw.js ../sw.js.bak && cat sw-off.js > sw.js
+curl -s https://aurora.sosin.biz/sw.js | head -1    # "Switches the service worker off" 가 나와야 함
+```
+
+- 방문자마다 다음에 사이트를 열 때 적용됩니다. 저장해 둔 화면을 모두 지우고 스스로 없어집니다. 열려 있는 탭은 끊기지 않고, 화면이 깨져서 우리 코드가 돌지 않아도 브라우저가 `sw.js` 를 직접 확인하므로 꺼집니다. 내 일정(localStorage)은 건드리지 않습니다.
+- 다시 켜기: `cat ../sw.js.bak > sw.js`
+- **다음 release 에는 보통의 `sw.js` 가 들어 있어 다시 켜집니다.** 계속 꺼 두려면 저장소의 `public/sw.js` 를 `public/sw-off.js` 의 내용으로 바꿔 release 를 만드세요.
+- `sw.js` 를 지우는 것으로는 꺼지지 않습니다. 파일이 없으면 브라우저는 갖고 있던 것을 계속 씁니다.
 
 ## 정리
 

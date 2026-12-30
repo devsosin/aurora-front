@@ -1,5 +1,7 @@
 .shell {
   height: 100%;
+  /* Beside the camera of a phone, and below its clock */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   display: flex;
   flex-direction: column;
 }
@@ -116,6 +118,10 @@
 }
 .panel:focus {
   outline: none;
+}
+/* The end of a page can be scrolled clear of the bar at the lower edge of the phone. */
+.page {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 /* Only where the panel is a sheet over the map, see below */
 .bar {

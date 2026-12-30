@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { useEffect, useState } from 'react';
+import { loadSceneAhead, offerAfterGuide } from '../install/offer';
 import type { GuideProps } from './Guide';
 import { isFirstVisit, startGuide } from './visit';
 
@@ -18,7 +19,10 @@ export function FirstVisit({ way, isReady = true }: FirstVisitProps) {
     let isLeft = false;
     import('./Guide').then(
       ({ default: Loaded }) => {
-        if (isReady && !isLeft && startGuide()) setGuide(() => Loaded);
+        if (!isReady || isLeft || !startGuide()) return;
+        setGuide(() => Loaded);
+        // What comes after it, so that it does not come late.
+        loadSceneAhead();
       },
       () => undefined, // Without the guide the page is still whole.
     );
@@ -30,8 +34,9 @@ export function FirstVisit({ way, isReady = true }: FirstVisitProps) {
     Guide && (
       <Guide
         way={way}
-        onEnd={() => {
+        onEnd={(isFinished) => {
           setGuide(null);
+          if (isFinished) offerAfterGuide();
         }}
       />
     )

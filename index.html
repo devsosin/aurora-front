@@ -2,8 +2,10 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f6f6" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151a1c" />
     <meta
       name="description"
       content="하고 싶은 것을 고르면 어디가 왜 좋은지 실제 여행 후기로 보여 드려요."
@@ -11,6 +13,8 @@
     <title>오로라 - 당신의 여행 나침반</title>
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="apple-mobile-web-app-title" content="오로라" />
     <!-- One for all pages: nothing on the server knows the city of an address. So there is no og:url. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="오로라" />

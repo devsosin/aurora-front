@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react';
 
 const KEY = 'aurora-color-scheme';
 const system = window.matchMedia('(prefers-color-scheme: dark)');
+/** `--bg`, for the bar of the phone above an installed app. `index.html` has both for the start. */
+const BARS = { light: '#f4f6f6', dark: '#151a1c' };
 const listeners = new Set<() => void>();
 
 function stored() {
@@ -17,6 +19,9 @@ const isDark = () => (chosen ? chosen === 'dark' : system.matches);
 
 function apply() {
   document.documentElement.classList.toggle('dark', isDark());
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((bar) => {
+    bar.content = BARS[isDark() ? 'dark' : 'light'];
+  });
   listeners.forEach((listener) => {
     listener();
   });

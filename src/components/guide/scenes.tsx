@@ -1,6 +1,5 @@
 // What the guide shows. The places, photos and numbers are fixed examples; words of the app come
 // from where its pages have them.
-import type { ReactNode } from 'react';
 import { distanceKm, distanceLabel } from '../../lib/geo';
 import { hasTyped } from '../../lib/hangul';
 import { buildQuestion } from '../../lib/trip/question';
@@ -28,6 +27,8 @@ import { photoOf } from '../photos';
 import { primaryButton, secondaryButton } from '../ui';
 import styles from './guide.module.css';
 import { LAND } from './land';
+import { tap } from './Stage';
+import type { Playable, Step } from './Stage';
 
 /** Something that has happened in a scene, from then on */
 export type Moment =
@@ -49,30 +50,14 @@ export type Moment =
   | 'first'
   | 'put down';
 
-interface Step {
-  /** Before it, in milliseconds */
-  wait: number;
-  /** The `data-spot` that the pointer is at. Without one there is no pointer. */
-  spot?: string;
-  isDown?: boolean;
-  then?: Moment;
-}
-
-export interface Scene {
+export interface Scene extends Playable<Moment> {
   title: string;
   sub: string;
   /** The picture, for whoever does not see it */
   said: string;
-  steps: Step[];
-  Picture: (props: { has: (moment: Moment) => boolean }) => ReactNode;
 }
 
-const tap = (spot: string, then: Moment): Step[] => [
-  { wait: 350, spot },
-  { wait: 720, spot, isDown: true },
-  { wait: 230, spot, then },
-];
-const leave: Step = { wait: 500 };
+const leave: Step<Moment> = { wait: 500 };
 const names = (...all: (string | false | undefined)[]) => all.filter(Boolean).join(' ');
 
 /** Which of the pictures that take turns is there */
@@ -116,13 +101,13 @@ const chooseCity: Scene = {
   said: "예시: 검색창에 '파리'를 입력하면 바로 아래 목록에 파리가 나와요. 목록이나 지도에서 파리를 고르면 돼요.",
   steps: [
     { wait: 500 },
-    ...tap('search', 'search'),
+    ...tap<Moment>('search', 'search'),
     { wait: 380, spot: 'search', then: 'ㅍ' },
     { wait: 220, spot: 'search', then: '파' },
     { wait: 220, spot: 'search', then: '팔' },
     { wait: 240, spot: 'search', then: '파리' },
     { wait: 300, spot: 'search' },
-    ...tap('found', 'found'),
+    ...tap<Moment>('found', 'found'),
     leave,
   ],
   Picture: ({ has }) => {
@@ -190,7 +175,7 @@ const addPlace = (title: string): Scene => ({
   title,
   sub: '다녀온 여행자의 후기에서 가는 이유를 모았어요.',
   said: `예시: 지우펀에 가는 이유를 읽고 '${KEEP}' 버튼을 누르면 내 일정에 담겨요.`,
-  steps: [{ wait: 700, then: 'read' }, { wait: 1100 }, ...tap('keep', 'kept'), leave],
+  steps: [{ wait: 700, then: 'read' }, { wait: 1100 }, ...tap<Moment>('keep', 'kept'), leave],
   Picture: ({ has }) => (
     <>
       <img className={styles.hero} src={JIUFEN_PHOTO} alt="" />
@@ -243,10 +228,10 @@ const askAi: Scene = {
   said: `예시: 다낭 일정에서 '${CHECK_TITLE}' 버튼을 누르면 질문이 만들어져요. 질문을 복사해 자주 쓰는 AI에 붙여 넣으면 AI가 답변해요.`,
   steps: [
     { wait: 700 },
-    ...tap('check', 'question'),
+    ...tap<Moment>('check', 'question'),
     { wait: 200 },
     { wait: 1700 },
-    ...tap('copy', 'copied'),
+    ...tap<Moment>('copy', 'copied'),
     leave,
     { wait: 900, then: 'sent' },
     { wait: 900, then: 'answering' },
@@ -306,7 +291,7 @@ const takeTrip: Scene = {
   said: `예시: 공유받은 바르셀로나 일정에서 '${TAKE_TRIP}' 버튼을 누르면 내 일정이 되고, 장소 순서를 바꿀 수 있어요.`,
   steps: [
     { wait: 900 },
-    ...tap('take', 'taken'),
+    ...tap<Moment>('take', 'taken'),
     { wait: 700, spot: 'slot 2' },
     { wait: 700, spot: 'slot 2', isDown: true, then: 'lifted' },
     { wait: 300, spot: 'slot 1', isDown: true, then: 'second' },
