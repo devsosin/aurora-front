@@ -297,7 +297,7 @@ export function AppShell(): ReactNode {
             tabIndex={-1}
           >
             <div className={styles.bar}>
-              <p className={styles.strip} data-title={line.title} data-note={line.note} />
+              <p className={styles.strip} data-title={line.title} />
               <div className={styles.view} />
               <button
                 type="button"

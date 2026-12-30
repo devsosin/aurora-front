@@ -210,11 +210,17 @@ describe('a trip as a whole', () => {
     await press(user, '되돌리기');
     expect(await heading('오사카')).toBeVisible();
 
-    await press(user, menu, '여행 날짜 정하기');
+    // The date button is beside this menu, which therefore has no item for the dates.
+    await press(user, menu);
+    const items = within(screen.getByRole('dialog'));
+    expect(items.queryByRole('button', { name: /^여행 날짜/ })).not.toBeInTheDocument();
+    await press(user, '닫기');
+    await press(user, '일정 목록');
+    const row = '오사카 일정, 이름 바꾸기나 삭제 등';
+    await press(user, row, '여행 날짜 정하기');
     await chooseDates(user, '2027-01-16', '2027-01-18');
-    expect(await button('여행 날짜 1월 16일~18일, 바꾸기')).toBeVisible();
     expect(contents()[0]).toEqual([[[1, 2], [], []], []]);
-    await press(user, menu, '여행 날짜 바꾸기');
+    await press(user, row, '여행 날짜 바꾸기');
     await press(user, '날짜 지우기');
     expect(keptTrip()).toMatchObject({ date: '', days: [[{}, {}]] });
   });
