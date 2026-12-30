@@ -45,7 +45,9 @@
   border-radius: 7px;
 }
 /* Trips can be many: the title stays. */
+/* Relative: hidden text far down must not make the page scroll. */
 .options {
+  position: relative;
   max-height: 60dvh;
   overflow: auto;
 }
