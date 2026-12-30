@@ -22,8 +22,6 @@ const STRIP_FADE = 96;
 /** One line on the page, for the strip that is left of a low sheet */
 export interface PanelLine {
   title: string;
-  /** Left out where it does not fit */
-  note?: string;
 }
 
 /** The parts of the panel, in the order of `AppShell` */
@@ -513,7 +511,7 @@ interface PanelPage extends PanelLine {
 }
 
 /** A new page starts at the top with the focus on its heading. */
-export function usePanelPage(page: string, { title, note, restores = false }: PanelPage) {
+export function usePanelPage(page: string, { title, restores = false }: PanelPage) {
   const panel = use(PanelContext);
   useLayoutEffect(() => {
     panel.open(page, restores);
@@ -522,6 +520,6 @@ export function usePanelPage(page: string, { title, note, restores = false }: Pa
     };
   }, [panel, page, restores]);
   useLayoutEffect(() => {
-    panel.say({ title, note });
-  }, [panel, title, note]);
+    panel.say({ title });
+  }, [panel, title]);
 }

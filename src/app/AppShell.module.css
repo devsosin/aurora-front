@@ -254,34 +254,21 @@
       inset: 0 0 auto;
       height: var(--strip);
       padding: 18px 20px 0;
-      display: flex;
-      flex-wrap: wrap;
-      align-content: flex-start;
-      gap: 24px 8px;
       border-radius: inherit;
       background: var(--bg);
       overflow: hidden;
       pointer-events: none;
     }
-    .strip::before,
-    .strip::after {
+    /* The page has the same words: only a low sheet says them here. */
+    .strip::before {
+      content: attr(data-title);
+      display: block;
+      font-size: 16px;
+      font-weight: 600;
       line-height: 24px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-    }
-    /* The page has the same words: only a low sheet says them here. */
-    .strip::before {
-      content: attr(data-title);
-      max-width: 100%;
-      font-size: 16px;
-      font-weight: 600;
-    }
-    /* On a line of its own, out of sight, where it does not fit */
-    .strip[data-note]::after {
-      content: attr(data-note);
-      color: var(--ink2);
-      font-size: 14px;
     }
     .panel[data-height='low'] .handle {
       left: 0;

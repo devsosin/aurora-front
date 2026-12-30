@@ -7,8 +7,7 @@ import { usePanelPage } from '../../components/panel';
 import { useIsTripList } from '../../components/tripSteps';
 import { usePageTitle } from '../../components/usePageTitle';
 import { citiesOfTrip } from '../../lib/trip/cities';
-import { datedCount, keptLabel } from '../../lib/trip/kept';
-import { whenLabel } from '../../lib/trip/dates';
+import { datedCount } from '../../lib/trip/kept';
 import { useTrip, useTrips } from '../../lib/trip/store';
 import type { Trip } from '../../lib/trip/types';
 import { CheckLink, TripBody } from './TripBody';
@@ -44,11 +43,7 @@ function TripPage() {
   const trip = useTrip();
   const { id } = trip;
   const title = useTripTitle();
-  usePanelPage(`my-route|${id}`, {
-    title,
-    note: [trip.date && whenLabel(trip), keptLabel(trip)].filter(Boolean).join(' · ') || undefined,
-    restores: true,
-  });
+  usePanelPage(`my-route|${id}`, { title, restores: true });
   return (
     <FromTripContext value={true}>
       <BackToList

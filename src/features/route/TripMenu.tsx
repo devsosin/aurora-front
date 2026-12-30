@@ -38,13 +38,18 @@ export function TripMenu({ trip, isInList = false, onShare }: TripMenuProps) {
           setRenamesAt(at);
         },
       },
-      {
-        label: trip.date ? '여행 날짜 바꾸기' : '여행 날짜 정하기',
-        icon: 'calendar',
-        run: () => {
-          askDates({ tripId: trip.id, at });
-        },
-      },
+      // The open trip has its date button beside the menu.
+      ...(isInList
+        ? [
+            {
+              label: trip.date ? '여행 날짜 바꾸기' : '여행 날짜 정하기',
+              icon: 'calendar' as const,
+              run: () => {
+                askDates({ tripId: trip.id, at });
+              },
+            },
+          ]
+        : []),
       {
         label: '일정 복사하기',
         icon: 'copy',
