@@ -4,9 +4,7 @@ import {
   beginAccount,
   changeAccountTrips,
   deviceTrips,
-  docOf,
   endLogin,
-  hashOf,
   leaveAccount,
   moveToAccount,
   openAccount,
@@ -15,8 +13,9 @@ import {
   unsentTrips,
   whyStay,
 } from './slots';
-import { loadTrips, readAccount, saveTrips } from './storage';
-import { getTrips, updateTrip, updateTrips } from './store';
+import { docOf, hashOf, loadTrips, readAccount, saveTrips } from './storage';
+import { getTrips, undoTo, updateTrip, updateTrips } from './store';
+import type { Slot } from './storage';
 import type { Trip } from './types';
 import { EMPTY_TRIP } from './types';
 
@@ -256,6 +255,102 @@ describe('another tab', () => {
     otherTab(SLOT);
     expect(shown()).toEqual([]);
   });
+});
+
+describe('an old list', () => {
+  /** What the exchange with the server does in another tab */
+  const elsewhere = (change: (slot: Slot) => Slot) => {
+    localStorage.setItem(SLOT, JSON.stringify({ version: 3, ...change(slotOf(1)) }));
+  };
+  const received = (slot: Slot, ...trips: Trip[]): Slot => ({
+    ...slot,
+    trips: [...slot.trips.filter(({ id }) => !trips.some((t) => t.id === id)), ...trips],
+    synced: {
+      ...slot.synced,
+      ...Object.fromEntries(trips.map((t) => [t.id, { rev: 9, hash: hashOf(t) }])),
+    },
+  });
+  beforeEach(() => {
+    beginAccount(1);
+    openAccount(1, onServer(trip('x'), trip('y')));
+  });
+
+  it('does not delete or revert what has come since', () => {
+    elsewhere((slot) => received(slot, trip('y', { name: 'new y' }), trip('z')));
+    expect(updateTrip({ name: 'my x' }, trip('x'))).toBe(true);
+    expect(shown()).toEqual(['my x', 'new y', 'z']);
+    expect(updateTrip({ name: 'my x 2' }, trip('x'))).toBe(true);
+    expect(shown()).toEqual(['my x 2', 'new y', 'z']);
+    expect(unsentTrips(slotOf(1)).map(({ id }) => id)).toEqual(['x']);
+  });
+
+  it('keeps the old revision of a trip that both have changed', () => {
+    elsewhere((slot) => received(slot, trip('x', { name: 'their x' })));
+    updateTrip({ name: 'my x' }, trip('x'));
+    expect(shown()).toEqual(['my x', 'y']);
+    expect(slotOf(1).synced.x?.rev).toBe(4);
+  });
+
+  it('keeps both when the server has neither', () => {
+    elsewhere((slot) => ({ ...slot, trips: [trip('x', { name: 'their x' }), trip('y')] }));
+    updateTrip({ name: 'my x' }, trip('x'));
+    expect(shown()).toEqual(['my x', 'their x', 'y']);
+  });
+
+  it('deletes only what has not changed since', () => {
+    elsewhere((slot) => received(slot, trip('x', { name: 'their x' })));
+    updateTrips({ trips: [], currentId: '' });
+    expect(shown()).toEqual(['their x']);
+    expect(Object.keys(slotOf(1).synced).sort()).toEqual(['x', 'y']);
+  });
+
+  it('from a full browser is merged when there is room, and stays in sight until then', () => {
+    const full = fullFor((key) => key === SLOT);
+    expect(updateTrip({ name: 'my x' }, trip('x'))).toBe(false);
+    endLogin(1);
+    otherTab(SLOT);
+    expect(shown()).toEqual(['my x', 'y']);
+    full.mockRestore();
+    elsewhere((slot) => received(slot, trip('z')));
+    otherTab(SLOT);
+    expect(shown()).toEqual(['my x', 'y', 'z']);
+    expect(names(slotOf(1).trips)).toEqual(['my x', 'y', 'z']);
+  });
+
+  it('comes back with undo only for the trip that was changed', () => {
+    const old = getTrips();
+    updateTrip({ name: 'my x' }, trip('x'));
+    const undo = undoTo(old);
+    changeAccountTrips(1, (slot) => received(slot, trip('y', { name: 'new y' }), trip('z')));
+    undo();
+    expect(shown()).toEqual(['new y', 'x', 'z']);
+  });
+
+  it('brings a deleted trip back, but not over a newer one', () => {
+    const old = getTrips();
+    updateTrips({ trips: [], currentId: '' });
+    const undo = undoTo(old);
+    changeAccountTrips(1, (slot) => received(slot, trip('y', { name: 'new y' })));
+    undo();
+    expect(shown()).toEqual(['new y', 'x']);
+  });
+
+  it('does not come back into another place', () => {
+    const old = getTrips();
+    updateTrip({ name: 'my x' }, trip('x'));
+    const undo = undoTo(old);
+    leaveAccount(1, 'forget unsent');
+    undo();
+    expect(shown()).toEqual(['a', 'b']);
+  });
+});
+
+it.each(['login', 'logout'])('asks for trips made before a place opened, after a %s', (next) => {
+  beginAccount(1); // The list of the server does not come.
+  updateTrip({ name: 'of 1' });
+  if (next === 'logout') expect(leaveAccount(1, 'forget')).toBe(true);
+  beginAccount(2);
+  expect(openAccount(2, [])).toEqual({ moved: 0, waiting: 2 });
 });
 
 it('sets a broken place aside, and shows the device until the server has answered', () => {

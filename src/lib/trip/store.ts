@@ -1,7 +1,16 @@
 import { useSyncExternalStore } from 'react';
 import { isKept } from './kept';
+import { undone } from './merge';
 import { withTrip } from './move';
-import { loadTrips, newId, readAccount, saveTrips, watchTrips } from './storage';
+import {
+  hashOf,
+  loadTrips,
+  newId,
+  readAccount,
+  saveTrips,
+  shownAccount,
+  watchTrips,
+} from './storage';
 import type { Trip, TripData } from './types';
 import { EMPTY_TRIP } from './types';
 
@@ -40,6 +49,19 @@ export function updateTrips(change: Partial<TripData>): boolean {
   const trips = next.trips.filter((trip) => isKept(trip) || trip.id === next.currentId);
   set({ ...next, trips });
   return saveTrips(data);
+}
+
+/**
+ * Right after a change: how to go back to the trips before it. In an account other trips may have
+ * come since, and nothing of one account goes into another one or to the device.
+ */
+export function undoTo(old: TripData): () => void {
+  const done = data;
+  const place = shownAccount();
+  return () => {
+    if (shownAccount() !== place) return;
+    updateTrips(place === null ? old : undone(old, done, data, hashOf));
+  };
 }
 
 /** Changes a trip and makes it the current one. `EMPTY_TRIP` becomes a new one. */

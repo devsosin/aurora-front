@@ -4,6 +4,7 @@ import { isKept } from './kept';
 import type { ServerTrip } from '../api/account';
 import type { Slot } from './storage';
 import {
+  hashOf,
   hasRoomForCopy,
   isDeviceNewer,
   isSlot,
@@ -27,34 +28,10 @@ import {
 import type { Trip, TripData } from './types';
 import { EMPTY_DATA } from './types';
 
-/** A trip as the server keeps it: without what is different on each device */
-export type TripDoc = Omit<Trip, 'opened'> & { v: number };
-
-/** Read again, so that the same content always has the same order of keys. */
-export function docOf(trip: Trip): TripDoc {
-  const doc: Partial<Trip> & TripDoc = { v: VERSION, ...(readTrip(trip) ?? trip) };
-  delete doc.opened;
-  return doc;
-}
-
 /** Null if it cannot be read or a newer app has written it: then the trip must be left alone. */
 export function readDoc({ id, doc }: Pick<ServerTrip, 'id' | 'doc'>): Trip | null {
   const isKnown = typeof doc === 'object' && doc !== null && (doc as { v?: unknown }).v === VERSION;
   return isKnown ? readTrip({ ...doc, id }) : null;
-}
-
-/** 53 bits of the content (cyrb53), to see whether a trip was changed */
-export function hashOf(trip: Trip) {
-  let a = 0xdeadbeef;
-  let b = 0x41c6ce57;
-  for (const char of JSON.stringify(docOf(trip))) {
-    const code = char.codePointAt(0) ?? 0;
-    a = Math.imul(a ^ code, 2654435761);
-    b = Math.imul(b ^ code, 1597334677);
-  }
-  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 
 /** Trips that the server does not have like this. Empty ones do not count. */
@@ -84,9 +61,21 @@ export function beginAccount(accountId: number): { unsentOfOther: number } | nul
   if (!saveUnsaved()) return null;
   const last = readAccount();
   const other = last && last.accountId !== accountId ? readAccountTrips(last.accountId) : null;
+  if (last && last.accountId !== accountId && !markDevice(last.accountId)) return null;
   if (!writeAccount({ accountId, isLoggedIn: true })) return null;
   notify();
   return { unsentOfOther: other ? unsentTrips(other).length : 0 };
+}
+
+/**
+ * While the place of an account could not be made, its user went on with the device. These trips
+ * must not go into the next account without a question.
+ */
+function markDevice(accountId: number) {
+  const { trips } = deviceData();
+  if (readAccountTrips(accountId) || trips.length === 0) return true;
+  const marks = trips.map(({ id }) => [id, accountId] as const);
+  return writeLeft({ ...Object.fromEntries(marks), ...readLeft() });
 }
 
 /** The server does not know the login any more. The trips stay as they are. */
@@ -202,6 +191,7 @@ export function leaveAccount(accountId: number, how: Leaving): boolean {
   if (whyStay(accountId, how) !== '') return false;
   const slot = readAccountTrips(accountId);
   if (how === 'keep' && slot && !keepOnDevice(accountId, slot)) return false;
+  if (!markDevice(accountId)) return false;
   if (how === 'forget unsent') removeAside(accountId);
   if (!writeAccount(null) || !removeSlot(accountId)) return false;
   notify();

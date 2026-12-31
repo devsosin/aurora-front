@@ -7,6 +7,7 @@ import type { SavedPlace, TravellerRoute, Trip, TripData, TripPlace } from './ty
 import { CHECK_ITEMS, EMPTY_DATA, EMPTY_TRIP } from './types';
 import { isDate, today } from './dates';
 import { hasPlace, withoutEmpty } from './days';
+import { mergeSlots } from './merge';
 import { fromVersion1 } from './version1';
 import type { Moved, Version2 } from './version2';
 import { fromVersion2 } from './version2';
@@ -52,6 +53,8 @@ export interface Slot extends TripData {
 
 /** The account whose trips `loadTrips` returned last. Null: those of the device */
 let shown: number | null = null;
+/** What was in that place when this tab read or wrote it last */
+let last: { text: string | null; slot: Slot } | null = null;
 /** What the browser did not keep. It is only in the memory of this tab. */
 let unsaved: TripData | null = null;
 const watchers = new Set<() => void>();
@@ -62,18 +65,27 @@ let moved: Moved | null = null;
 type Fields = Record<string, unknown>;
 
 export function loadTrips(): TripData {
+  // Nothing that is only in the memory goes because something else has changed.
+  if (unsaved && shown !== null && !saveUnsaved() && isPlaceOf(shown)) return unsaved;
   unsaved = null;
   const account = readAccount();
   const slot = account && readSlot(account.accountId);
   if (account && isSlot(slot)) {
     moved = null;
     shown = account.accountId;
+    last = { text: read(slotKey(shown)), slot };
     return { trips: slot.trips, currentId: slot.currentId };
   }
   // Also while the trips of the account have not come yet
   shown = null;
   return loadDevice();
 }
+
+const isPlaceOf = (accountId: number) =>
+  readAccount()?.accountId === accountId && isSlot(readSlot(accountId));
+
+/** The account whose trips are shown, null for those of the device */
+export const shownAccount = () => shown;
 
 /** The trips of the device, whichever are shown */
 export function loadDevice(): TripData {
@@ -135,10 +147,20 @@ export const saveDevice = (data: TripData) =>
   write(KEY, JSON.stringify({ version: VERSION, ...data }));
 
 function saveShownSlot(accountId: number, data: TripData) {
-  const slot = readSlot(accountId);
+  const stored = readSlot(accountId);
   // Logged out in another tab, or a newer app is in use there
-  if (slot === 'none' || slot === 'newer') return false;
-  return writeSlot(accountId, { ...data, synced: isSlot(slot) ? slot.synced : {} });
+  if (stored === 'none' || stored === 'newer') return false;
+  const isStale = isSlot(stored) && last !== null && read(slotKey(accountId)) !== last.text;
+  const slot = isStale
+    ? mergeSlots(last?.slot ?? stored, data, stored, hashOf, newId)
+    : { ...data, synced: isSlot(stored) ? stored.synced : (last?.slot.synced ?? {}) };
+  if (!writeSlot(accountId, slot)) return false;
+  last = { text: read(slotKey(accountId)), slot };
+  if (isStale) {
+    unsaved = null;
+    notify(); // The memory follows what was merged.
+  }
+  return true;
 }
 
 /** The account of this browser, logged in or not any more. Null: nobody has logged in. */
@@ -206,6 +228,30 @@ export function readLeft(): Record<string, number> {
 }
 
 export const writeLeft = (left: Record<string, number>) => write(LEFT_KEY, JSON.stringify(left));
+
+/** A trip as the server keeps it: without what is different on each device */
+export type TripDoc = Omit<Trip, 'opened'> & { v: number };
+
+/** Read again, so that the same content always has the same order of keys. */
+export function docOf(trip: Trip): TripDoc {
+  const doc: Partial<Trip> & TripDoc = { v: VERSION, ...(readTrip(trip) ?? trip) };
+  delete doc.opened;
+  return doc;
+}
+
+/** 53 bits of the content (cyrb53), to see whether a trip was changed */
+export function hashOf(trip: Trip) {
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (const char of JSON.stringify(docOf(trip))) {
+    const code = char.codePointAt(0) ?? 0;
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
 
 /** Calls back when another tab, or `notify` in this one, changed something. */
 export function watchTrips(onChange: () => void) {
