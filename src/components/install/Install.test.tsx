@@ -41,6 +41,7 @@ const withLogin = (isSignedIn = false) => {
   vi.spyOn(login, 'isAvailable').mockReturnValue(true);
   vi.spyOn(login, 'useIsSignedIn').mockImplementation(() => isSignedIn);
 };
+const withoutLogin = () => vi.spyOn(login, 'isAvailable').mockReturnValue(false);
 const media = (query: string, standalone = false) => ({
   // The pictures are there at once, at their results.
   matches: query.includes('reduced-motion') || (standalone && query.includes('standalone')),
@@ -113,6 +114,7 @@ describe('how a browser can install', () => {
     ['iosPage', null],
   ] as const)('%s: nothing until there is a login', (ua, way) => {
     browser(ua);
+    withoutLogin();
     expect(installWay(false)).toBeNull();
     withLogin();
     expect(installWay(false)).toEqual(way);
@@ -303,6 +305,7 @@ describe('an iPhone while the switch is off', () => {
     'has no scene and no entry on %s',
     async (ua) => {
       browser(ua);
+      withoutLogin();
       const { user } = first();
       await throughGuide(user);
       await settle();
