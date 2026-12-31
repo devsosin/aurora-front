@@ -117,12 +117,30 @@
 - 저장과 되돌리기는 계정 자리에서만 일정별로 합칩니다(`merge.ts`). 둘이 고친 일정은 옛 `rev` 로 남아 서버가 409 로 답합니다.
 - 남은 틈: 열어 둔 창은 열 때의 일정을 들고 있습니다. `useAccount()` 의 `accountId` 가 바뀌면 열린 창과 toast 를 닫습니다(5단계). 그사이 받은 일정을 덮지 않게 창이 열려 있으면 받기를 미룹니다(3단계).
 
-### 3. 주고받기 — `opus`, 800줄, 약 120k · 상태: 남음 (2 다음)
+### 3. 주고받기 — `opus`, 800줄, 약 120k · 상태: 코드와 확인 끝남 (2026-12-31), PR 남음
 
 - 만들 것: `src/lib/trip/sync.ts`(보내기, 받기, 충돌을 찾아 상태로 알리기, 한 탭만 보내기). 상태: 저장됨, 보내는 중, 연결 없음, 실패, 한도, 풀림, 충돌.
 - 읽을 것: 2단계의 결과, `src/components/tripActions.ts`(되돌리기), back `src/services/trip.rs`
 - 확인: 이 문서의 "틀리기 쉬운 것" 을 하나씩. 로컬 서버와 브라우저 두 개로 규칙 1, 3, 4, 5, 8
 - 테스트: rev 를 세는 가짜 서버로 규칙 1, 3, 4, 5, 8, 답을 잃은 저장, 304, 전송 중에 고침, 탭에서 계정이 바뀜. `public/sw.js` 가 `/v1/` 을 다루지 않음(`serviceWorker.test.ts` 에 `/v1/me`, `/v1/trips`)
+
+남은 일: PR 만들기(base 는 PR #39 의 branch, 병합됐으면 main). 리뷰는 한 번 했고 찾은 7건을 고쳤습니다. 그 뒤에 더한 `bringLostWrite`(`storage.ts`)는 리뷰를 받지 않았습니다.
+
+4, 5단계가 쓰는 것(`src/lib/trip/sync.ts`):
+
+- `useSync()` → `{status, refused, conflicts, news}`. `status` 는 `saved`, `sending`(3초 기다리는 동안도), `offline`, `failed`, `limit`, `outdated`(새로고침 권하기), `logged out`, 계정이 없으면 null 입니다. `refused` 는 서버가 받지 않은 일정의 `id` 입니다.
+- 충돌: 찾는 순간 둘 다 남깁니다. 서버의 것이 `id` 를 지키고 내 것은 새 `id` 를 받습니다. 창은 `conflicts` 의 `{mine, theirs}` 로 두 일정을 보여 주고 `settle(conflict, 'both' | 'mine' | 'theirs')` 를 부릅니다. 닫기는 `both` 입니다.
+- 알림: `news` 의 `removed` 는 `되돌리기` 가 `bringBack(news)`, `saved again` 과 `kept` 는 `ids`, `opened` 는 `{moved, waiting}` 입니다. 보여 준 뒤 `dismiss(news)`.
+- 로그아웃 전과 `다시 시도` 는 `await syncNow()` 뒤에 상태를 봅니다. 열린 창이 있어도 받으므로 일정을 들고 있는 창에서는 부르지 않습니다. `leave(…, 'forget')` 는 보내지 못한 삭제가 있어도 `'unsent'` 입니다.
+- `Dialog` 가 열려 있거나 글을 입력하는 중(`busy.ts`)이면 받기와 다른 탭의 변화를 미룹니다. 일정을 다루는 새 창은 `<dialog>` 로 만듭니다.
+- 4단계는 할 일이 없습니다. `enter` 뒤에 저절로 시작합니다.
+
+뺀 것과 틈:
+
+- 고치고 3초 안에 창을 아예 닫으면 다음에 열 때 보냅니다. `/v1/me` 로 계정을 확인하기 전에는 보내지 않기 때문입니다. 다른 앱으로 가는 것은 바로 보냅니다.
+- 충돌 질문과 알림은 memory 에만 있습니다. 새로고침하면 묻지 않고 둘 다 남습니다.
+- 두 탭이 같은 순간에 쓰면 Chrome 은 뒤의 것으로 덮습니다. 계정 자리는 `seen` 으로 찾아 다시 합칩니다. 로그인하지 않은 기기의 자리는 예전 그대로라 이 틈이 있습니다.
+- `navigator.locks` 가 없는 브라우저에서는 계정 확인과 전송 사이에 다른 탭이 계정을 바꾸는 짧은 틈이 남습니다.
 
 ### 4. 가입, 로그인, 비밀번호 — `sonnet`, 700줄, 약 100k · 상태: 남음 (2 다음)
 

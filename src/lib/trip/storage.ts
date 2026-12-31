@@ -160,6 +160,7 @@ function saveShownDevice(data: TripData) {
 }
 
 function saveShownSlot(accountId: number, data: TripData) {
+  bringLostWrite(accountId);
   const stored = readSlot(accountId);
   // Logged out in another tab, or a newer app is in use there
   if (stored === 'none' || stored === 'newer') return false;
@@ -208,8 +209,69 @@ export function readSlot(accountId: number): Slot | 'none' | 'newer' | 'broken' 
 export const isSlot = (slot: ReturnType<typeof readSlot> | null): slot is Slot =>
   typeof slot === 'object' && slot !== null;
 
-export const writeSlot = (accountId: number, slot: Slot) =>
-  write(slotKey(accountId), JSON.stringify({ version: VERSION, ...slot }));
+/** Which writes a place has in it: the number of the last one of each tab */
+interface Seen {
+  /** Of this place. After a log-out and a login it is another one. */
+  place: string;
+  /** The latest writer is the last one. */
+  tabs: [string, number][];
+}
+
+const MAX_TABS = 20;
+const MAX_WRITES = 50;
+let tab = '';
+let writeCount = 0;
+/** What this tab has written since another one did, after what was there before */
+let writes: { accountId: number; place: string; items: { n: number; slot: Slot }[] } | null = null;
+let written: string | null = null;
+
+function readSeen(text: string | null): Seen | null {
+  const stored = parseJson(text ?? '');
+  const seen = isFields(stored) ? stored.seen : null;
+  if (!isFields(seen) || typeof seen.place !== 'string') return null;
+  const isTab = (item: unknown): item is [string, number] =>
+    Array.isArray(item) && typeof item[0] === 'string' && isNumber(item[1]);
+  return { place: seen.place, tabs: list(seen.tabs).filter(isTab) };
+}
+
+export function writeSlot(accountId: number, slot: Slot) {
+  const key = slotKey(accountId);
+  const before = read(key);
+  const { place, tabs } = readSeen(before) ?? { place: newId(), tabs: [] };
+  if (!writes || writes.accountId !== accountId || writes.place !== place || written !== before) {
+    const stored = readSlot(accountId);
+    const base = isSlot(stored) ? stored : { ...EMPTY_DATA, synced: {} };
+    writes = { accountId, place, items: [{ n: writeCount, slot: base }] };
+  }
+  tab ||= newId();
+  const n = writeCount + 1;
+  const others = tabs.filter(([id]) => id !== tab).slice(1 - MAX_TABS);
+  const seen: Seen = { place, tabs: [...others, [tab, n]] };
+  const text = JSON.stringify({ version: VERSION, ...slot, seen });
+  if (!write(key, text)) return false;
+  writeCount = n;
+  written = text;
+  writes.items = [...writes.items.slice(1 - MAX_WRITES), { n, slot }];
+  return true;
+}
+
+/**
+ * Two tabs that write at the same moment: Chrome gives each its own copy of the storage for some
+ * milliseconds, so the later one writes over the other without having seen it. The other one finds
+ * that its write is missing and brings it in again.
+ */
+export function bringLostWrite(accountId: number) {
+  if (writes?.accountId !== accountId) return;
+  const text = read(slotKey(accountId));
+  const seen = text === written ? null : readSeen(text);
+  if (seen?.place !== writes.place) return;
+  const known = seen.tabs.find(([id]) => id === tab)?.[1] ?? 0;
+  const stored = readSlot(accountId);
+  const mine = writes.items.at(-1);
+  if (!mine || known >= mine.n || !isSlot(stored)) return;
+  const base = writes.items.findLast(({ n }) => n <= known) ?? writes.items[0] ?? mine;
+  writeSlot(accountId, mergeSlots(base.slot, mine.slot, stored, hashOf, newId));
+}
 
 export const removeSlot = (accountId: number) => remove(slotKey(accountId));
 
@@ -273,6 +335,7 @@ export function watchTrips(onChange: () => void) {
     const isAccount = key === ACCOUNT_KEY || (key?.startsWith(SLOT_KEY) ?? false);
     // The place that is shown may change: first keep what belongs to the last one.
     if (isAccount) saveUnsaved();
+    if (writes && key === slotKey(writes.accountId)) bringLostWrite(writes.accountId);
     if (!isAccount && key !== KEY && key !== null) return;
     if (key !== null && (shown !== null || readAccount())) notifyWhenFree();
     else onChange();

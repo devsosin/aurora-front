@@ -586,6 +586,28 @@ describe('two tabs', () => {
   const fromOtherTab = (key: string) =>
     window.dispatchEvent(new StorageEvent('storage', { key: `aurora-account${key}` }));
 
+  it.each([
+    ['another trip', 'b', ['a', 'b', '여기']],
+    ['the same trip', 'a', ['여기', '저기']],
+  ])('gets back what a write at the same moment has erased: %s', async (_, id, left) => {
+    const server = startServer();
+    logIn(server, trip('a'));
+    await begin();
+    const before = localStorage.getItem('aurora-account-trips:1') ?? '';
+    if (id === 'a') change('a', { name: '여기' });
+    else updateTrips({ trips: [...getTrips().trips, trip('n', { name: '여기' })] });
+    // The other tab has not seen it.
+    const stored = JSON.parse(before) as { trips: Trip[]; seen: { tabs: unknown[] } };
+    const others = stored.trips.filter((t) => t.id !== id);
+    stored.trips = [...others, trip(id, id === 'a' ? { name: '저기' } : {})];
+    stored.seen.tabs = [['other', 1]];
+    localStorage.setItem('aurora-account-trips:1', JSON.stringify(stored));
+    fromOtherTab('-trips:1');
+    expect(names()).toEqual(left);
+    await wait(6000);
+    expect(server.names()).toEqual(left);
+  });
+
   it('keeps an open window from writing over what another tab received', async () => {
     const server = startServer();
     logIn(server, trip('a'));
