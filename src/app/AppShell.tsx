@@ -48,7 +48,7 @@ import styles from './AppShell.module.css';
 
 const MapView = lazy(() => import('../features/map/MapView'));
 
-type Page = 'cities' | 'place' | 'routes' | 'my-route' | 'shared' | 'check';
+type Page = 'cities' | 'place' | 'routes' | 'my-route' | 'shared' | 'check' | 'legal';
 
 /** Pages that are not about the places of the city, by route */
 const PAGES: Record<string, Page | undefined> = {
@@ -59,6 +59,8 @@ const PAGES: Record<string, Page | undefined> = {
   '/city/$city/my-route': 'my-route',
   '/city/$city/shared': 'shared',
   '/city/$city/check': 'check',
+  '/privacy': 'legal',
+  '/terms': 'legal',
 };
 
 /** What the handle does next */
@@ -230,6 +232,7 @@ export function AppShell(): ReactNode {
       search: inList.has(id) ? search : kept,
     } as const;
   };
+  const isReading = page === 'check' || page === 'legal';
 
   return (
     <MapStageContext value={mapStage}>
@@ -240,7 +243,7 @@ export function AppShell(): ReactNode {
             <span>{APP_NAME}</span>
             <span className={styles.tagline}>- {TAGLINE}</span>
           </Link>
-          {city && !isMissing && (
+          {city && page !== 'legal' && !isMissing && (
             <CityButton
               city={city}
               name={hasPlaces && openCity ? name : city}
@@ -249,7 +252,7 @@ export function AppShell(): ReactNode {
               pageOfCity={pageOfCity}
             />
           )}
-          {city && page !== 'cities' && !isMissing && (
+          {city && page !== 'cities' && page !== 'legal' && !isMissing && (
             <nav className={styles.nav} aria-label="메뉴">
               <Link
                 to="/city/$city"
@@ -293,7 +296,7 @@ export function AppShell(): ReactNode {
             <Icon name={dark ? 'sun' : 'moon'} />
           </button>
         </header>
-        <div className={page === 'check' ? `${styles.main} ${styles.reading}` : styles.main}>
+        <div className={isReading ? `${styles.main} ${styles.reading}` : styles.main}>
           <main
             ref={attachPanel}
             className={styles.panel}
