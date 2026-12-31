@@ -54,7 +54,7 @@ export function LogoutDialog({ accountId, onClose }: LeaveProps) {
     <Dialog title="로그아웃할까요?" hasClose onClose={onClose}>
       {isUnsent ? (
         <p role="alert">
-          계정에 아직 저장하지 못한 것이 있어요. 남기고 로그아웃하면 일정은 이 기기에 남아요.
+          계정에 아직 저장하지 못한 일정이 있어요. 지금 로그아웃하면 일정은 이 기기에 남아요.
         </p>
       ) : (
         <>

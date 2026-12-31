@@ -149,9 +149,11 @@ describe('the menu', () => {
 
 describe('the status of the save', () => {
   it.each([
-    ['offline', offline, '인터넷에 연결되지 않아 아직 저장하지 못했어요.'],
-    ['failed', failure(500), '아직 저장하지 못한 일정이 있어요.'],
-    ['too large', failure(413, 'TOO_LARGE'), /일정 1개는 너무 크거나 많아서/],
+    ['offline', offline, '인터넷에 연결되지 않아 일정을 아직 계정에 저장하지 못했어요.'],
+    ['failed', failure(500), '계정에 아직 저장하지 못한 일정이 있어요.'],
+    ['too large', failure(413, 'TOO_LARGE'), /일정 1개는 내용이 너무 많아/],
+    ['too many', failure(422, 'TOO_MANY_TRIPS'), /개수를 넘어서 일정 1개는/],
+    ['too large together', failure(422, 'TRIPS_TOO_LARGE'), /저장 공간이 모자라 일정 1개는/],
     ['an old version', failure(409, 'OLD_TRIP_VERSION'), /앱이 새로워졌어요/],
   ])('%s: says so, with a dot in the header', async (_name, answer, text) => {
     await openMenu({ '/trips/t1': answer });
@@ -174,7 +176,7 @@ describe('the status of the save', () => {
     act(() => {
       updateTrip({ name: '새 이름' });
     });
-    expect(await shows('일정을 저장하고 있어요')).toBeInTheDocument();
+    expect(await shows('일정을 계정에 저장하고 있어요')).toBeInTheDocument();
     end();
   });
 });
@@ -310,7 +312,7 @@ describe('logging out', () => {
   it('asks about what the server does not have, and leaves it here', async () => {
     const app = await openMenu({ '/trips/t1': failure(500) });
     await logOut(app);
-    expect(await alert()).toHaveTextContent('아직 저장하지 못한 것이 있어요.');
+    expect(await alert()).toHaveTextContent('아직 저장하지 못한 일정이 있어요.');
     expect(requests).not.toContain('/v1/auth/logout');
     await press(app, '남기고 로그아웃');
     expect(await shows('로그아웃했어요')).toBeInTheDocument();
