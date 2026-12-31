@@ -1,0 +1,14 @@
+.links {
+  display: flex;
+  gap: 20px;
+  color: var(--ink3);
+  font-size: 13px;
+}
+.links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.links a:hover {
+  color: var(--ink);
+}

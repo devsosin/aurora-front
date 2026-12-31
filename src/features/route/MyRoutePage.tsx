@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useCity } from '../../components/destination';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
+import { LegalLinks } from '../../components/LegalLinks';
 import { useIsTripList } from '../../components/tripSteps';
 import { usePageTitle } from '../../components/usePageTitle';
 import { citiesOfTrip } from '../../lib/trip/cities';
@@ -111,6 +112,7 @@ function ListPage() {
           leave(cityOf(trip, city));
         }}
       />
+      <LegalLinks />
     </div>
   );
 }
