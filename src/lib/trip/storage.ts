@@ -5,9 +5,10 @@ import type { Companion, PlacePin } from '../api/types';
 import { isCompanion } from '../words';
 import type { SavedPlace, TravellerRoute, Trip, TripData, TripPlace } from './types';
 import { CHECK_ITEMS, EMPTY_DATA, EMPTY_TRIP } from './types';
+import { isBusy } from './busy';
 import { isDate, today } from './dates';
 import { hasPlace, withoutEmpty } from './days';
-import { mergeSlots } from './merge';
+import { mergeSlots, mergeSynced } from './merge';
 import { fromVersion1 } from './version1';
 import type { Moved, Version2 } from './version2';
 import { fromVersion2 } from './version2';
@@ -58,6 +59,8 @@ let last: { text: string | null; slot: Slot } | null = null;
 /** What the browser did not keep. It is only in the memory of this tab. */
 let unsaved: TripData | null = null;
 const watchers = new Set<() => void>();
+/** Looks whether the open window is closed, to show what has changed behind it */
+let behind: number | undefined;
 
 /** Where the last `loadTrips` brought what belonged to all trips before */
 let moved: Moved | null = null;
@@ -135,18 +138,29 @@ function readOld(text2: string | null, text1: string | null): Version2 | null {
  * get into the place of someone else. False when the browser did not keep them.
  */
 export function saveTrips(data: TripData): boolean {
-  const isSaved = shown === null ? saveDevice(data) : saveShownSlot(shown, data);
+  const isSaved = shown === null ? saveShownDevice(data) : saveShownSlot(shown, data);
   unsaved = isSaved ? null : data;
   return isSaved;
 }
 
 /** False if something is only in the memory of this tab and cannot be kept: then nothing may move. */
-export const saveUnsaved = () => unsaved === null || saveTrips(unsaved);
+export const saveUnsaved = () => bringLostWrite() && (unsaved === null || saveTrips(unsaved));
 
 export const saveDevice = (data: TripData) =>
   write(KEY, JSON.stringify({ version: VERSION, ...data }));
 
+function saveShownDevice(data: TripData) {
+  const account = readAccount();
+  // Another tab has logged in and this one is behind: these must not go on into a third account.
+  if (account && isSlot(readSlot(account.accountId))) {
+    const marks = data.trips.map(({ id }) => [id, account.accountId] as const);
+    if (!writeLeft({ ...Object.fromEntries(marks), ...readLeft() })) return false;
+  }
+  return saveDevice(data);
+}
+
 function saveShownSlot(accountId: number, data: TripData) {
+  if (!bringLostWrite()) return false;
   const stored = readSlot(accountId);
   // Logged out in another tab, or a newer app is in use there
   if (stored === 'none' || stored === 'newer') return false;
@@ -195,8 +209,91 @@ export function readSlot(accountId: number): Slot | 'none' | 'newer' | 'broken' 
 export const isSlot = (slot: ReturnType<typeof readSlot> | null): slot is Slot =>
   typeof slot === 'object' && slot !== null;
 
-export const writeSlot = (accountId: number, slot: Slot) =>
-  write(slotKey(accountId), JSON.stringify({ version: VERSION, ...slot }));
+/** Which writes a place has in it: the number of the last one of each tab */
+interface Seen {
+  /** Of this place. After a log-out and a login it is another one. */
+  place: string;
+  /** The latest writer is the last one. */
+  tabs: [string, number][];
+}
+
+interface Writes {
+  accountId: number;
+  /** As the last write has left it */
+  seen: Seen;
+  items: { n: number; slot: Slot }[];
+}
+
+const MAX_TABS = 20;
+const MAX_WRITES = 50;
+let tab = '';
+let writeCount = 0;
+/** What this tab has written since another one did, after what was there before */
+let writes: Writes | null = null;
+let written: string | null = null;
+
+function readSeen(text: string | null): Seen | null {
+  const stored = parseJson(text ?? '');
+  const seen = isFields(stored) ? stored.seen : null;
+  if (!isFields(seen) || typeof seen.place !== 'string') return null;
+  const isTab = (item: unknown): item is [string, number] =>
+    Array.isArray(item) && typeof item[0] === 'string' && isNumber(item[1]);
+  return { place: seen.place, tabs: list(seen.tabs).filter(isTab) };
+}
+
+export function writeSlot(accountId: number, slot: Slot) {
+  const key = slotKey(accountId);
+  const before = read(key);
+  const { place, tabs } = readSeen(before) ?? { place: newId(), tabs: [] };
+  let items = writes?.items ?? [];
+  if (writes?.accountId !== accountId || writes.seen.place !== place || written !== before) {
+    const stored = readSlot(accountId);
+    const base = isSlot(stored) ? stored : { ...EMPTY_DATA, synced: {} };
+    items = [{ n: writeCount, slot: base }];
+  }
+  tab ||= newId();
+  const n = writeCount + 1;
+  const others = tabs.filter(([id]) => id !== tab).slice(1 - MAX_TABS);
+  const seen: Seen = { place, tabs: [...others, [tab, n]] };
+  const text = JSON.stringify({ version: VERSION, ...slot, seen });
+  // Until it is kept, `writes` stays: it may be the only place of a lost write.
+  if (!write(key, text)) return false;
+  writeCount = n;
+  written = text;
+  writes = { accountId, seen, items: [...items.slice(1 - MAX_WRITES), { n, slot }] };
+  return true;
+}
+
+/**
+ * Two tabs that write at the same moment: Chrome gives each its own copy of the storage for some
+ * milliseconds, so the later one writes over the other without having seen it. The other one finds
+ * that its write is missing and brings it in again. False if the browser did not keep it.
+ */
+function bringLostWrite() {
+  if (!writes) return true;
+  const { accountId, items } = writes;
+  const text = read(slotKey(accountId));
+  const seen = text === written ? null : readSeen(text);
+  if (seen?.place !== writes.seen.place || isPushedOut(seen, writes.seen)) return true;
+  const known = seen.tabs.find(([id]) => id === tab)?.[1] ?? 0;
+  const stored = readSlot(accountId);
+  const mine = items.at(-1);
+  if (!mine || known >= mine.n || !isSlot(stored)) return true;
+  const base = items.findLast(({ n }) => n <= known) ?? items[0] ?? mine;
+  const synced = mergeSynced(base.slot.synced, mine.slot.synced, stored.synced);
+  const slot = mergeSlots(base.slot, mine.slot, { ...stored, synced }, hashOf, newId);
+  return writeSlot(accountId, slot);
+}
+
+/**
+ * Whether this tab is missing only because so many others have written after it. Then all that were
+ * there before it are gone too, or have written again.
+ */
+const isPushedOut = ({ tabs }: Seen, last: Seen) =>
+  tabs.length >= MAX_TABS &&
+  !tabs.some(
+    ([id, n]) => id === tab || last.tabs.some((other) => other[0] === id && other[1] === n),
+  );
 
 export const removeSlot = (accountId: number) => remove(slotKey(accountId));
 
@@ -260,8 +357,20 @@ export function watchTrips(onChange: () => void) {
     const isAccount = key === ACCOUNT_KEY || (key?.startsWith(SLOT_KEY) ?? false);
     // The place that is shown may change: first keep what belongs to the last one.
     if (isAccount) saveUnsaved();
-    if (isAccount || key === KEY || key === null) onChange();
+    if (!isAccount && key !== KEY && key !== null) return;
+    if (key !== null && (shown !== null || readAccount())) notifyWhenFree();
+    else onChange();
   });
+}
+
+/**
+ * With an account: a window would write the trip that it was opened with over a newer one, or into
+ * another account. Until it is closed this tab stays as it is, and what it saves is merged.
+ */
+export function notifyWhenFree() {
+  window.clearTimeout(behind);
+  if (isBusy()) behind = window.setTimeout(notifyWhenFree, 300);
+  else notify();
 }
 
 export function notify() {

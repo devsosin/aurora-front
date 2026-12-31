@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { createQueryClient } from './app/queryClient';
 import { followReleases, startServiceWorker } from './app/release';
 import { createAppRouter } from './app/router';
+import { startSync } from './lib/trip/sync';
 import './styles/base.css';
 
 const root = document.getElementById('root');
@@ -14,6 +15,7 @@ if (!root) throw new Error('index.html has no #root');
 const router = createAppRouter();
 followReleases(router);
 startServiceWorker();
+startSync();
 
 createRoot(root).render(
   <StrictMode>

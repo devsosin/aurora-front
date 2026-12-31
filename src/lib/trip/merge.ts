@@ -1,6 +1,6 @@
 // Trips of an account that were changed here while something else changed them too: another tab, or
 // the exchange with the server.
-import type { Slot } from './storage';
+import type { Slot, Synced } from './storage';
 import type { Trip, TripData } from './types';
 
 type HashOf = (trip: Trip) => string;
@@ -49,6 +49,24 @@ export function mergeSlots(
   const isKnown = trips.some(({ id }) => id === mine.currentId);
   return { trips, synced, currentId: isKnown ? mine.currentId : '' };
 }
+
+/**
+ * Brings what `mine` has learned from the server since `base` into `stored`. Without it, what came
+ * from the server would look like a change that was made here.
+ */
+export function mergeSynced(base: Slot['synced'], mine: Slot['synced'], stored: Slot['synced']) {
+  const synced = { ...stored };
+  for (const id of new Set([...Object.keys(base), ...Object.keys(mine)])) {
+    const my = mine[id];
+    if (isSameSynced(base[id], my) || !isSameSynced(base[id], stored[id])) continue;
+    if (my) synced[id] = my;
+    else Reflect.deleteProperty(synced, id);
+  }
+  return synced;
+}
+
+const isSameSynced = (a: Synced | undefined, b: Synced | undefined) =>
+  a?.rev === b?.rev && a?.hash === b?.hash && a?.sending === b?.sending;
 
 /** Takes back the change from `old` to `done`, except for trips that have changed since. */
 export function undone(old: TripData, done: TripData, now: TripData, hashOf: HashOf): TripData {
