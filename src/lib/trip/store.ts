@@ -32,7 +32,7 @@ watchTrips(() => {
   set(loadTrips());
 });
 
-function subscribe(listener: () => void) {
+export function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
