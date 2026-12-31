@@ -150,6 +150,20 @@ curl -s -o /dev/null -w '%{http_code}\n' https://aurora.sosin.biz/v1/cities
 
 브라우저에서 `/city/타이베이/place/73` 을 열고 새로고침도 해 봅니다. 첫 배포 뒤에 예전 화면이 보이면 새로고침하세요. 예전 서버 설정에는 cache 규칙이 없어서 브라우저가 예전 `index.html` 을 한동안 갖고 있을 수 있습니다.
 
+## 로그인 화면
+
+`src/components/install/login.ts` 의 `isAvailable` 이 꺼져 있어 로그인 화면은 나오지 않습니다. 켜기 전에 서버가 준비되어야 합니다.
+
+1. `../aurora-back/DEPLOY.md` 대로 백엔드를 배포합니다. nginx 가 `X-Real-IP` 를 넘기고, 메일 변수가 있고, `send-test-mail` 로 보낸 메일이 와야 합니다.
+2. 아래 두 줄을 확인한 뒤 스위치를 켠 커밋을 배포합니다. nginx 규칙은 더 바꾸지 않습니다.
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://aurora.sosin.biz/v1/ad-consent   # 200
+curl -s -o /dev/null -w '%{http_code}\n' https://aurora.sosin.biz/v1/me           # 401
+```
+
+켠 뒤에 문제가 있으면 [5. 되돌리기](#5-되돌리기) 대신, 서버에서 메일 변수를 빼 가입을 닫고 스위치를 끈 화면을 새로 배포합니다. 계정 기능이 없는 예전 release 로 되돌리면 로그인한 사람의 계정 일정이 화면에 보이지 않습니다.
+
 ## 5. 되돌리기
 
 백업 폴더와 자리를 바꾸고 다시 시작합니다. 같은 이유로 재시작해야 적용됩니다.
