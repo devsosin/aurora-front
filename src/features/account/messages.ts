@@ -19,6 +19,11 @@ export const NO_CODE = '코드 6자리를 입력해 주세요.';
 const EXPIRED = '이 코드는 더 쓸 수 없어요. 새 코드를 받아 주세요.';
 export const OFFLINE = '인터넷에 연결할 수 없어요. 연결을 확인하고 다시 시도해 주세요.';
 export const LOGGED_OUT = '로그인이 풀렸어요. 일정은 이 기기에 그대로 있어요.';
+/** Said once when the server ends the login, and under the list of trips until the next one */
+export const LOGIN_ENDED =
+  '로그인이 풀렸어요. 일정은 이 기기에 저장해 두고, 다시 로그인하면 계정에도 저장해요.';
+export const LOGIN_ENDED_UNKEPT =
+  '로그인이 풀렸어요. 이 기기의 저장 공간이 모자라 방금 바꾼 내용은 저장하지 못했어요.';
 const LATER = '문제가 생겼어요. 잠시 뒤에 다시 시도해 주세요.';
 
 const TEXTS: Partial<Record<string, [Field, string]>> = {

@@ -35,6 +35,8 @@ export const VERSION = 3;
 export interface BrowserAccount {
   accountId: number;
   isLoggedIn: boolean;
+  /** The server has ended the login, and nobody has been told yet. */
+  isUntold?: true;
 }
 
 /** What the server had last of a trip */
@@ -181,7 +183,8 @@ function saveShownSlot(accountId: number, data: TripData) {
 export function readAccount(): BrowserAccount | null {
   const stored = parseJson(read(ACCOUNT_KEY) ?? '');
   if (!isFields(stored) || !isNumber(stored.accountId)) return null;
-  return { accountId: stored.accountId, isLoggedIn: stored.isLoggedIn === true };
+  const { accountId, isLoggedIn, isUntold } = stored;
+  return { accountId, isLoggedIn: isLoggedIn === true, ...(isUntold === true && { isUntold }) };
 }
 
 export const writeAccount = (account: BrowserAccount | null) =>

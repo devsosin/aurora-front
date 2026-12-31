@@ -50,7 +50,7 @@ export const leave = (request: () => Promise<void>, how: Leaving) =>
     // Changed in the meantime: the trips stay, and only the login is over.
     if (!leaveAccount(accountId, how)) {
       const now = whyStay(accountId, how);
-      endLogin(accountId);
+      endLogin(accountId, false);
       return now || 'full';
     }
     return '';

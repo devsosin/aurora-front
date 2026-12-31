@@ -463,7 +463,7 @@ describe('the account', () => {
     change('a', { name: '여기' });
     await wait(3000);
     expect(server.sent()).toEqual([]);
-    expect(readAccount()).toEqual({ accountId: 1, isLoggedIn: false });
+    expect(readAccount()).toEqual({ accountId: 1, isLoggedIn: false, isUntold: true });
     expect(status()).toBe('logged out');
     expect(names()).toEqual(['여기']);
   });

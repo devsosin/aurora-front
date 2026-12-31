@@ -1,17 +1,19 @@
 // What the exchange with the account has to say or to ask, one thing after the other, and only while
-// no window is open and nothing is being typed.
+// no window is open and nothing is being typed. Also that the server has ended the login.
 import { useEffect, useRef, useState } from 'react';
 import { login } from '../../components/install/login';
 import type { Toast } from '../../components/toast';
-import { showNews, showToast, useToast } from '../../components/toast';
+import { hideToast, showNews, showToast, useToast } from '../../components/toast';
 import { isBusy } from '../../lib/trip/busy';
 import { tripName } from '../../lib/trip/cities';
-import { deviceTrips } from '../../lib/trip/slots';
+import { deviceTrips, takeLoginEnd } from '../../lib/trip/slots';
+import { saveUnsaved } from '../../lib/trip/storage';
 import { getTrips, useAccount } from '../../lib/trip/store';
 import type { News } from '../../lib/trip/receive';
 import { bringBack, dismiss, useSync } from '../../lib/trip/sync';
 import type { Trip } from '../../lib/trip/types';
 import { ConflictDialog } from './ConflictDialog';
+import { LOGIN_ENDED, LOGIN_ENDED_UNKEPT } from './messages';
 import { askToPick, donePicking, useAskedToPick } from './pick';
 import { PickDialog } from './PickDialog';
 
@@ -33,7 +35,9 @@ export function SyncTalk({ isAway }: { isAway: boolean }) {
   const isPicking = asked !== null && asked === account?.accountId;
   const conflict = conflicts.find((one) => one === open);
   const isOpen = conflict !== undefined || (open === 'pick' && isPicking);
-  const isWaiting = isOn && (news.length > 0 || (!isOpen && (conflicts.length > 0 || isPicking)));
+  const hasEnded = login.isAvailable() && !isAway && account?.isUntold === true;
+  const isWaiting =
+    hasEnded || (isOn && (news.length > 0 || (!isOpen && (conflicts.length > 0 || isPicking))));
 
   useEffect(() => {
     if (!isWaiting) return;
@@ -44,6 +48,21 @@ export function SyncTalk({ isAway }: { isAway: boolean }) {
       clearInterval(timer);
     };
   }, [isWaiting]);
+
+  useEffect(() => {
+    // On the way to the next login, or back already: it has done its job.
+    const isSaid = toast?.text === LOGIN_ENDED || toast?.text === LOGIN_ENDED_UNKEPT;
+    if (isSaid && (isAway || account?.isLoggedIn)) hideToast();
+    // A tab that is not looked at leaves it to one that is.
+    if (!hasEnded || toast || isBusy() || document.visibilityState === 'hidden') return;
+    if (!takeLoginEnd()) return;
+    showNews(saveUnsaved() ? LOGIN_ENDED : LOGIN_ENDED_UNKEPT, {
+      label: '로그인',
+      run: () => {
+        login.open(() => undefined);
+      },
+    });
+  }, [hasEnded, isAway, toast, look, account]);
 
   useEffect(() => {
     const shown = told.current;

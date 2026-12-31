@@ -208,7 +208,7 @@ describe('the end of a login', () => {
 
   it('changes nothing for the user when it ends by itself', () => {
     endLogin(1);
-    expect(readAccount()).toEqual({ accountId: 1, isLoggedIn: false });
+    expect(readAccount()).toEqual({ accountId: 1, isLoggedIn: false, isUntold: true });
     updateTrip({ name: 'later' });
     expect(shown()).toEqual(['b', 'later']);
     beginAccount(1);

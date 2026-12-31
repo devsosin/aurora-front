@@ -1,10 +1,10 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '../../components/install/login';
-import { showNews } from '../../components/toast';
+import { hideToast, showNews, showToast } from '../../components/toast';
 import { enter } from '../../lib/session';
-import { endLogin } from '../../lib/trip/slots';
-import { readAccount, saveDevice } from '../../lib/trip/storage';
+import { endLogin, readAccountTrips, takeLoginEnd } from '../../lib/trip/slots';
+import { readAccount, saveDevice, writeAccount } from '../../lib/trip/storage';
 import { EMPTY_TRIP } from '../../lib/trip/types';
 import { getTrips, updateTrip } from '../../lib/trip/store';
 import { startSync, syncNow } from '../../lib/trip/sync';
@@ -96,6 +96,7 @@ beforeEach(() => {
   accountId += 1;
   localStorage.clear();
   window.dispatchEvent(new StorageEvent('storage'));
+  hideToast();
   vi.spyOn(login, 'isAvailable').mockReturnValue(true);
 });
 
@@ -156,6 +157,179 @@ describe('the menu', () => {
     await openMenu({ '/v1/me': failure(401, 'UNAUTHORIZED') }, { isSent: false });
     expect(await shows(/로그인이 풀렸어요/)).toBeInTheDocument();
     expect(readAccount()?.isLoggedIn).toBe(false);
+  });
+});
+
+describe('the notice that the login has ended', () => {
+  const TEXT =
+    '로그인이 풀렸어요. 일정은 이 기기에 저장해 두고, 다시 로그인하면 계정에도 저장해요.';
+  /** The one in the toast: the row under the list of trips says the same. */
+  const notice = () =>
+    screen.queryAllByRole('status').find((status) => status.textContent.includes(TEXT));
+  const told = () =>
+    waitFor(() => {
+      const shown = notice();
+      if (!shown) throw new Error('No notice');
+      return shown;
+    });
+  const later = () => act(() => new Promise((done) => setTimeout(done, 700)));
+
+  /** A change that the server answers with 401 */
+  async function expire(isKept = true) {
+    await logIn();
+    await act(() => syncNow());
+    const app = renderApp('/cities');
+    await screen.findByRole('button', { name: '내 계정' });
+    answers['/v1/me'] = failure(401, 'UNAUTHORIZED');
+    if (!isKept) {
+      const setItem: unknown = Reflect.get(Storage.prototype, 'setItem');
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+        this: Storage,
+        key: string,
+        value: string,
+      ) {
+        if (key.startsWith('aurora-account-trips:')) throw new Error('full');
+        Reflect.apply(setItem as () => void, this, [key, value]);
+      });
+      act(() => {
+        updateTrip({ name: '부산' });
+      });
+    }
+    await act(() => syncNow());
+    return app;
+  }
+
+  it('comes once, and leads to the login', async () => {
+    const app = await expire();
+    const shown = await told();
+    await app.user.click(within(shown).getByRole('button', { name: '로그인' }));
+    await waitFor(() => {
+      expect(app.url()).toBe('/login');
+    });
+    expect(notice()).toBeUndefined();
+    act(() => {
+      app.back();
+    });
+    await act(() => syncNow());
+    await later();
+    expect(notice()).toBeUndefined();
+  });
+
+  it('does not come back after it was pressed away, also not for another 401', async () => {
+    const app = await expire();
+    await app.user.click(within(await told()).getByRole('button', { name: '확인' }));
+    act(() => {
+      endLogin(accountId);
+    });
+    await later();
+    expect(notice()).toBeUndefined();
+    expect(readAccount()).toEqual({ accountId, isLoggedIn: false });
+  });
+
+  it('keeps what was not sent yet on the device', async () => {
+    await logIn();
+    await act(() => syncNow());
+    answers['/v1/me'] = failure(401, 'UNAUTHORIZED');
+    act(() => {
+      updateTrip({ name: '부산' });
+    });
+    await act(() => syncNow());
+    expect(readAccount()?.isLoggedIn).toBe(false);
+    expect(readAccountTrips(accountId)?.trips.map(({ name }) => name)).toContain('부산');
+    expect(requests).not.toContain('PUT /v1/trips/t1');
+  });
+
+  it('waits until what was said before is gone', async () => {
+    await logIn();
+    renderApp('/cities');
+    await screen.findByRole('button', { name: '내 계정' });
+    act(() => {
+      showToast('일정에 담았어요');
+      endLogin(accountId);
+    });
+    await later();
+    expect(notice()).toBeUndefined();
+    act(() => {
+      hideToast();
+    });
+    expect(await told()).toBeInTheDocument();
+  });
+
+  it('is left to the tab that is looked at, and said in one of them only', async () => {
+    await logIn();
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    renderApp('/cities');
+    await screen.findByRole('button', { name: '내 계정' });
+    act(() => {
+      endLogin(accountId);
+    });
+    await later();
+    expect(notice()).toBeUndefined();
+    // The other tab says it.
+    act(() => {
+      takeLoginEnd();
+    });
+    hidden.mockReturnValue('visible');
+    await later();
+    expect(notice()).toBeUndefined();
+  });
+
+  it('comes in a tab that hears of the end from another one', async () => {
+    await logIn();
+    renderApp('/cities');
+    await screen.findByRole('button', { name: '내 계정' });
+    act(() => {
+      writeAccount({ accountId, isLoggedIn: false, isUntold: true });
+      window.dispatchEvent(new StorageEvent('storage', { key: 'aurora-account' }));
+    });
+    expect(await told()).toBeInTheDocument();
+    expect(readAccount()).toEqual({ accountId, isLoggedIn: false });
+  });
+
+  it('is not said again after the menu has said it', async () => {
+    const app = await openMenu();
+    await shows(EMAIL);
+    act(() => {
+      endLogin(accountId);
+    });
+    await press(app, '닫기');
+    await later();
+    expect(notice()).toBeUndefined();
+  });
+
+  it.each(['로그아웃', '계정 삭제'])('does not come after %s', async (name) => {
+    const app = await openMenu();
+    await press(app, name);
+    if (name === '계정 삭제') {
+      // The same path as the question who is logged in: told apart by what is sent.
+      answers['/v1/me'] = (_url, body) => (body ? done() : me());
+      await app.user.type(screen.getByLabelText('비밀번호'), PASSWORD);
+    }
+    await press(app, name);
+    await waitFor(() => {
+      expect(account()).toBeUndefined();
+    });
+    await later();
+    expect(notice()).toBeUndefined();
+  });
+
+  it('is under the list of trips after a reload, without a second notice', async () => {
+    await logIn();
+    act(() => {
+      endLogin(accountId);
+      takeLoginEnd();
+    });
+    const app = renderApp('/city/seoul/my-route');
+    await app.user.click(await screen.findByRole('button', { name: '일정 목록' }));
+    expect(await shows(TEXT)).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: '로그인' })).not.toHaveLength(0);
+    await later();
+    expect(notice()).toBeUndefined();
+  });
+
+  it('does not say that all is on this device when the browser could not keep it', async () => {
+    await expire(false);
+    expect(await shows(/이 기기의 저장 공간이 모자라 방금 바꾼 내용은/)).toBeInTheDocument();
   });
 });
 
