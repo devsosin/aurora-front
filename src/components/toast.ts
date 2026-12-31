@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { onAccountChange } from '../lib/trip/store';
 
 export interface Toast {
   text: string;
@@ -37,6 +38,9 @@ export function hideNews() {
 export function hideToast() {
   if (toast) set(null);
 }
+
+// What was said about one account is not said to another, and its undo must not be pressed there.
+onAccountChange(hideToast);
 
 /** Something is said that can still be undone or read */
 export const hasToast = () => toast !== null;

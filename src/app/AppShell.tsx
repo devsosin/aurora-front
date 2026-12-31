@@ -15,6 +15,7 @@ import { PREVIEW_COLOR, dayColor } from '../components/dayColor';
 import { cityLink, lastCity, rememberCity, useCity } from '../components/destination';
 import { connectLogin, takeAfterSignIn } from '../components/install/login';
 import { LoginEntry } from '../components/LoginLinks';
+import { AccountEntry } from '../features/account/AccountEntry';
 import { MapListContext } from '../components/area';
 import { isFirstVisit } from '../components/guide/visit';
 import { InstallView } from '../components/install/InstallView';
@@ -309,7 +310,12 @@ export function AppShell(): ReactNode {
           >
             <Icon name={dark ? 'sun' : 'moon'} />
           </button>
-          {!isText && <LoginEntry />}
+          {!isText && (
+            <>
+              <LoginEntry />
+              <AccountEntry />
+            </>
+          )}
         </header>
         <div className={isReading ? `${styles.main} ${styles.reading}` : styles.main}>
           <main

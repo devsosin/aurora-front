@@ -1,0 +1,81 @@
+.entry {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -6px;
+  border-radius: 10px;
+  color: var(--ink2);
+}
+.entry:hover {
+  background: var(--up);
+}
+.dot {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+}
+.status .act {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.rows {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: calc(100% + 24px);
+  min-height: 48px;
+  margin: 0 -12px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-weight: 500;
+}
+.row:hover {
+  background: var(--up);
+}
+.row small {
+  color: var(--ink2);
+  font-size: 14px;
+  font-weight: 400;
+}
+.row.del {
+  color: var(--red);
+}
+:global(.dark) .row.del {
+  color: #f0a3a4;
+}
+.say {
+  font-size: 14px;
+  white-space: pre-line;
+}
+p.say {
+  margin-top: 8px;
+}
+p.bad {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+button.erase,
+button.erase:hover {
+  background: var(--red);
+  color: #fff;
+}
