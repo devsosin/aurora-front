@@ -3,6 +3,10 @@ import { createRootRoute, createRoute, createRouter, redirect } from '@tanstack/
 import { lastCity } from '../components/destination';
 import { FirstVisit } from '../components/guide/FirstVisit';
 import { isFirstVisit } from '../components/guide/visit';
+import { LoginPage } from '../features/account/LoginPage';
+import { PasswordPage } from '../features/account/PasswordPage';
+import { SignupPage } from '../features/account/SignupPage';
+import { login } from '../components/install/login';
 import { CitiesPage } from '../features/city/CitiesPage';
 import { CityPage } from '../features/city/CityPage';
 import { CheckPage } from '../features/check/CheckPage';
@@ -90,6 +94,30 @@ const termsRoute = createRoute({
   component: TermsPage,
 });
 
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/login',
+  beforeLoad: openWithoutLogin,
+  component: LoginPage,
+});
+const signupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/signup',
+  beforeLoad: openWithoutLogin,
+  component: SignupPage,
+});
+const passwordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/password',
+  beforeLoad: openWithoutLogin,
+  component: PasswordPage,
+});
+
+/** While the login is switched off, its addresses lead to the start. */
+function openWithoutLogin() {
+  if (!login.isAvailable()) openStart();
+}
+
 function StartPage() {
   return (
     <>
@@ -135,6 +163,9 @@ const routeTree = rootRoute.addChildren([
   savedRoute,
   privacyRoute,
   termsRoute,
+  loginRoute,
+  signupRoute,
+  passwordRoute,
 ]);
 
 export const createAppRouter = (history?: RouterHistory) =>

@@ -1,0 +1,27 @@
+.entry {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  margin-right: -6px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.entry:hover {
+  background: var(--up);
+}
+.offer {
+  margin-top: 16px;
+  color: var(--ink2);
+}
+.offer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

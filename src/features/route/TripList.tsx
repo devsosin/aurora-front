@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { askDates } from '../../components/dateChoice';
 import { InstallRow } from '../../components/install/InstallRow';
+import { LoginOffer } from '../../components/LoginLinks';
 import { coverOf, openTrip, startTrip } from '../../components/tripActions';
 import { secondaryButton } from '../../components/ui';
 import { NEW_TRIP, namedByCities, tripName } from '../../lib/trip/cities';
@@ -78,6 +79,7 @@ export function TripList({ onOpen }: TripListProps) {
         </button>
       )}
       {showsPast && past.length > 0 && <ul className={styles.trips}>{rows(past)}</ul>}
+      <LoginOffer />
       <InstallRow />
     </>
   );

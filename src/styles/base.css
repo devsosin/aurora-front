@@ -9,6 +9,8 @@
   --line: #1a23251c;
   --accent: #0a6b74;
   --map: #e6eae8;
+  --edge: #7d8b8f;
+  --red: #a4282b;
   --warn-bg: #f3e7da;
   --warn-ink: #4a2f12;
   --shadow: 0 1px 2px #0f1c1f14, 0 8px 24px #0f1c1f1a;
@@ -25,6 +27,8 @@
   --line: #e8edee1c;
   --accent: #7ccfd2;
   --map: #1b2225;
+  --edge: #77858a;
+  --red: #c2474a;
   --warn-bg: #33291e;
   --warn-ink: #ebd3b6;
   --shadow: 0 8px 24px #0006;
