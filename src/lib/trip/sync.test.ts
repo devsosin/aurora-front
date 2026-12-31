@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stop } from '../../test/fixtures';
-import { readAccountTrips } from './slots';
+import { readAccountTrips, whyStay } from './slots';
 import { docOf, hashOf, readAccount, writeAccount, writeSlot } from './storage';
 import { getTrips, updateTrip, updateTrips } from './store';
 import { bringBack, getSyncState, settle, startSync, syncNow } from './sync';
@@ -8,6 +8,7 @@ import type { Trip } from './types';
 import { EMPTY_TRIP } from './types';
 
 type Doc = Record<string, unknown> & { id: string };
+type Synced = NonNullable<ReturnType<typeof readAccountTrips>>['synced'];
 type Fate = 'lost before' | 'lost after' | Response;
 
 const trip = (id: string, over: Partial<Trip> = {}): Trip => ({
@@ -229,6 +230,21 @@ describe('sending', () => {
     expect(readAccountTrips(1)?.synced).not.toHaveProperty('b');
   });
 
+  it('counts a trip without anything in it, and a deletion, as unsent', async () => {
+    const server = startServer();
+    logIn(server, trip('a'), trip('b'));
+    await begin();
+    change('a', { days: [] });
+    updateTrips({ trips: getTrips().trips.filter(({ id }) => id !== 'b') });
+    expect(whyStay(1, 'forget')).toBe('unsent');
+    await wait(3000);
+    expect(server.names()).toEqual([]);
+    expect(whyStay(1, 'forget')).toBe('');
+    change('a', { days: [[stop(1, 'a')]] }); // Undone
+    await wait(3000);
+    expect(server.names()).toEqual(['a']);
+  });
+
   it('goes on without a connection, and sends when it is back', async () => {
     const server = startServer();
     logIn(server, trip('a'));
@@ -412,6 +428,20 @@ describe('two devices', () => {
     expect(server.names()).toEqual(['a', 'b']);
   });
 
+  it('does not bring back twice what came back by itself', async () => {
+    const server = startServer();
+    logIn(server, trip('a'), trip('b'));
+    await begin();
+    server.remove('b');
+    await comeBack();
+    server.save(trip('b'));
+    await comeBack();
+    const [news] = getSyncState().news;
+    if (news?.kind !== 'removed') throw new Error('no news');
+    bringBack(news);
+    expect(names()).toEqual(['a', 'b']);
+  });
+
   it('saves again what was deleted there but changed here', async () => {
     const server = startServer();
     logIn(server, trip('a'));
@@ -547,6 +577,77 @@ describe('the account', () => {
 });
 
 describe('two tabs', () => {
+  /** A window here has a trip while another tab stores something else. */
+  const openWindow = () => {
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    dialog.open = true;
+    return dialog;
+  };
+  const fromOtherTab = (key: string) =>
+    window.dispatchEvent(new StorageEvent('storage', { key: `aurora-account${key}` }));
+
+  it('keeps an open window from writing over what another tab received', async () => {
+    const server = startServer();
+    logIn(server, trip('a'));
+    await begin();
+    const dialog = openWindow();
+    const opened = byId('a');
+    server.save(trip('a', { name: '저기' }));
+    const hash = hashOf(trip('a', { name: '저기' }));
+    const synced = { a: { rev: server.rev, hash } };
+    writeSlot(1, { trips: [trip('a', { name: '저기' })], currentId: 'a', synced });
+    fromOtherTab('-trips:1');
+    updateTrip({ date: '2027-01-02' }, opened);
+    dialog.remove();
+    await wait(10_000);
+    expect(names()).toHaveLength(2);
+    expect(server.names()).toContain('저기');
+    expect(getSyncState().conflicts).toHaveLength(1);
+  });
+
+  it('writes nothing of an open window into the next account', async () => {
+    const server = startServer();
+    logIn(server, trip('a'));
+    await begin();
+    const dialog = openWindow();
+    const opened = byId('a');
+    localStorage.removeItem('aurora-account-trips:1');
+    writeSlot(2, { trips: [trip('z')], currentId: 'z', synced: {} });
+    writeAccount({ accountId: 2, isLoggedIn: true });
+    server.accountId = 2;
+    server.docs.clear();
+    fromOtherTab('');
+    expect(updateTrip({ name: '남의 것' }, opened)).toBe(false);
+    dialog.remove();
+    await wait(10_000);
+    expect(names()).toEqual(['z']);
+    expect(server.names()).toEqual(['z']);
+  });
+
+  it('is not misled by a list from before another tab has saved', async () => {
+    const server = startServer();
+    logIn(server, trip('a'));
+    await begin();
+    const real = fetch;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const answer = await real(input, init);
+      if (input !== '/v1/trips') return answer;
+      const saved = [trip('a', { name: '새 이름' }), trip('n')];
+      saved.forEach(server.save);
+      const synced = saved.map((t) => [
+        t.id,
+        { rev: server.docs.get(t.id)?.rev ?? 0, hash: hashOf(t) },
+      ]);
+      writeSlot(1, { trips: saved, currentId: '', synced: Object.fromEntries(synced) as Synced });
+      tell();
+      return answer;
+    });
+    server.save(trip('b'));
+    await comeBack();
+    expect(names()).toEqual(['b', 'n', '새 이름']);
+    expect(getSyncState()).toMatchObject({ news: [], conflicts: [] });
+  });
+
   it('sends once, and the tab in the back sends nothing', async () => {
     const server = startServer();
     logIn(server, trip('a'));

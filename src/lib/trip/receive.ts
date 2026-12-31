@@ -2,13 +2,10 @@
 // changed stays twice: the one of the server keeps its ID, mine becomes a trip of its own.
 import type { ServerTrip } from '../api/account';
 import { isKept } from './kept';
-import { readDoc } from './slots';
+import { GONE, readDoc } from './slots';
 import type { Slot, Synced } from './storage';
 import { hashOf, newId } from './storage';
 import type { Trip } from './types';
-
-/** `Synced.sending` while a deletion is on its way */
-export const GONE = 'gone';
 
 /** One trip that was changed here and on another device. Both are there, by their IDs. */
 export interface Conflict {
@@ -49,7 +46,8 @@ export function receive(slot: Slot, items: ServerTrip[], gone: string[]): Receiv
     const { id, rev } = item;
     const mine = trips.get(id);
     const last = synced.get(id);
-    if (last?.rev === rev) continue;
+    // Revisions only grow: an older one is of a list from before another tab has saved it.
+    if (last && rev <= last.rev) continue;
     const theirs = readDoc(item);
     if (!theirs) {
       unread.push(id);
@@ -103,8 +101,10 @@ export function receive(slot: Slot, items: ServerTrip[], gone: string[]): Receiv
   };
 }
 
-/** Everything that is not in the whole list of the server */
-export const goneFrom = (items: ServerTrip[], synced: Record<string, Synced>) => {
+type Known = Record<string, Synced>;
+
+/** What is not in the whole list, but was on the server already when it was asked for */
+export function goneFrom(items: ServerTrip[], before: Known, now: Known) {
   const ids = new Set(items.map(({ id }) => id));
-  return Object.keys(synced).filter((id) => !ids.has(id));
-};
+  return Object.keys(now).filter((id) => !ids.has(id) && now[id]?.rev === before[id]?.rev);
+}

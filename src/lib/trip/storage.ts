@@ -5,6 +5,7 @@ import type { Companion, PlacePin } from '../api/types';
 import { isCompanion } from '../words';
 import type { SavedPlace, TravellerRoute, Trip, TripData, TripPlace } from './types';
 import { CHECK_ITEMS, EMPTY_DATA, EMPTY_TRIP } from './types';
+import { isBusy } from './busy';
 import { isDate, today } from './dates';
 import { hasPlace, withoutEmpty } from './days';
 import { mergeSlots } from './merge';
@@ -58,6 +59,8 @@ let last: { text: string | null; slot: Slot } | null = null;
 /** What the browser did not keep. It is only in the memory of this tab. */
 let unsaved: TripData | null = null;
 const watchers = new Set<() => void>();
+/** Looks whether the open window is closed, to show what has changed behind it */
+let behind: number | undefined;
 
 /** Where the last `loadTrips` brought what belonged to all trips before */
 let moved: Moved | null = null;
@@ -135,7 +138,7 @@ function readOld(text2: string | null, text1: string | null): Version2 | null {
  * get into the place of someone else. False when the browser did not keep them.
  */
 export function saveTrips(data: TripData): boolean {
-  const isSaved = shown === null ? saveDevice(data) : saveShownSlot(shown, data);
+  const isSaved = shown === null ? saveShownDevice(data) : saveShownSlot(shown, data);
   unsaved = isSaved ? null : data;
   return isSaved;
 }
@@ -145,6 +148,16 @@ export const saveUnsaved = () => unsaved === null || saveTrips(unsaved);
 
 export const saveDevice = (data: TripData) =>
   write(KEY, JSON.stringify({ version: VERSION, ...data }));
+
+function saveShownDevice(data: TripData) {
+  const account = readAccount();
+  // Another tab has logged in and this one is behind: these must not go on into a third account.
+  if (account && isSlot(readSlot(account.accountId))) {
+    const marks = data.trips.map(({ id }) => [id, account.accountId] as const);
+    if (!writeLeft({ ...Object.fromEntries(marks), ...readLeft() })) return false;
+  }
+  return saveDevice(data);
+}
 
 function saveShownSlot(accountId: number, data: TripData) {
   const stored = readSlot(accountId);
@@ -260,8 +273,20 @@ export function watchTrips(onChange: () => void) {
     const isAccount = key === ACCOUNT_KEY || (key?.startsWith(SLOT_KEY) ?? false);
     // The place that is shown may change: first keep what belongs to the last one.
     if (isAccount) saveUnsaved();
-    if (isAccount || key === KEY || key === null) onChange();
+    if (!isAccount && key !== KEY && key !== null) return;
+    if (key !== null && (shown !== null || readAccount())) notifyWhenFree();
+    else onChange();
   });
+}
+
+/**
+ * With an account: a window would write the trip that it was opened with over a newer one, or into
+ * another account. Until it is closed this tab stays as it is, and what it saves is merged.
+ */
+export function notifyWhenFree() {
+  window.clearTimeout(behind);
+  if (isBusy()) behind = window.setTimeout(notifyWhenFree, 300);
+  else notify();
 }
 
 export function notify() {

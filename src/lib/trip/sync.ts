@@ -7,8 +7,17 @@ import { deleteTrip, getMe, getServerTrips, putTrip } from '../api/account';
 import { ApiError } from '../api/client';
 import { inTurn } from '../session';
 import type { Conflict, News, Received } from './receive';
-import { GONE, goneFrom, receive } from './receive';
-import { changeAccountTrips, endLogin, openAccount, readAccountTrips, unsentTrips } from './slots';
+import { goneFrom, receive } from './receive';
+import type { Change } from './slots';
+import {
+  changeAccountTrips,
+  endLogin,
+  GONE,
+  openAccount,
+  readAccountTrips,
+  unsentChanges,
+} from './slots';
+import { isBusy } from './busy';
 import type { Slot, Synced } from './storage';
 import { docOf, hashOf, newId, readAccount, readSlot, saveUnsaved } from './storage';
 import { getTrips, subscribe as watchStore, updateTrips } from './store';
@@ -151,9 +160,12 @@ export function dismiss(news: News) {
 export function bringBack(news: News & { kind: 'removed' }) {
   if (!state.news.includes(news)) return true;
   const { trips } = getTrips();
-  const back = news.trips.map((trip) =>
-    trips.some(({ id }) => id === trip.id) ? { ...trip, id: newId() } : trip,
-  );
+  const back = news.trips.flatMap((trip) => {
+    const here = trips.find(({ id }) => id === trip.id);
+    // It may have come back by itself.
+    if (here && hashOf(here) === hashOf(trip)) return [];
+    return [here ? { ...trip, id: newId() } : trip];
+  });
   dismiss(news);
   return updateTrips({ trips: [...trips, ...back] });
 }
@@ -177,11 +189,6 @@ export function settle(conflict: Conflict, answer: 'both' | 'mine' | 'theirs') {
 
 const isHidden = () => document.visibilityState === 'hidden';
 
-/** An open window or a text in work has the trip as it was: nothing may change under it. */
-const isBusy = () =>
-  document.querySelector('dialog[open]') !== null ||
-  (document.activeElement?.matches('textarea, input:not([type=search], [type=checkbox])') ?? false);
-
 function reset(next: number | null) {
   accountId = next;
   etag = null;
@@ -201,20 +208,6 @@ const loggedIn = () => {
   return account?.isLoggedIn ? account.accountId : null;
 };
 
-interface Change {
-  id: string;
-  /** `GONE` for a deletion */
-  hash: string;
-}
-
-/** Deletions first: they make room. */
-const changesOf = (slot: Slot): Change[] => [
-  ...Object.keys(slot.synced)
-    .filter((id) => !slot.trips.some((trip) => trip.id === id))
-    .map((id) => ({ id, hash: GONE })),
-  ...unsentTrips(slot).map((trip) => ({ id: trip.id, hash: hashOf(trip) })),
-];
-
 const isRefused = ({ id, hash }: Change) => refusals.get(id)?.hash === hash;
 
 /** An answer got lost: only the list says whether the server has what was sent. */
@@ -225,7 +218,9 @@ const isUnsure = ({ synced }: Slot) =>
 function hasChanges() {
   const id = loggedIn();
   const slot = id === null ? null : readAccountTrips(id);
-  return slot !== null && (isUnsure(slot) || changesOf(slot).some((change) => !isRefused(change)));
+  return (
+    slot !== null && (isUnsure(slot) || unsentChanges(slot).some((change) => !isRefused(change)))
+  );
 }
 
 function hasWork() {
@@ -259,7 +254,7 @@ function statusOf(): Pick<SyncState, 'status' | 'refused'> {
   const id = loggedIn();
   if (id === null) return { status: 'logged out', refused: [] };
   const slot = readAccountTrips(id);
-  const refused = slot ? changesOf(slot).filter(isRefused) : [];
+  const refused = slot ? unsentChanges(slot).filter(isRefused) : [];
   const has = (why: Refusal) => refused.some((change) => refusals.get(change.id)?.why === why);
   const full = saveUnsaved() ? null : 'failed';
   const status =
@@ -369,13 +364,16 @@ async function exchange(id: number, isForced: boolean) {
   if (isListing) {
     const list = await getServerTrips(mustList ? null : etag);
     if (list && !slotNow()) {
+      if (!isForced && isBusy()) throw new Stopped();
       const opened = openAccount(id, list.trips);
       if (!opened) throw new Error('Not kept');
       if (opened.moved + opened.waiting > 0) {
         tell({ news: [...state.news, { kind: 'opened', ...opened }] });
       }
     } else if (list) {
-      const unread = take(list.trips, ({ synced }) => goneFrom(list.trips, synced));
+      const unread = take(list.trips, ({ synced }) =>
+        goneFrom(list.trips, slot?.synced ?? {}, synced),
+      );
       isOld = unread.length > 0;
     }
     if (list) {
@@ -390,8 +388,8 @@ async function exchange(id: number, isForced: boolean) {
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     let isAgain = false;
     // What is changed from now on waits for the next pause.
-    for (const { id: tripId } of changesOf(slotNow() ?? NO_SLOT)) {
-      const now = changesOf(slotNow() ?? NO_SLOT).find((other) => other.id === tripId);
+    for (const { id: tripId } of unsentChanges(slotNow() ?? NO_SLOT)) {
+      const now = unsentChanges(slotNow() ?? NO_SLOT).find((other) => other.id === tripId);
       if (!now || isRefused(now)) continue;
       const answer = await sendOne(now);
       if (!answer) continue;

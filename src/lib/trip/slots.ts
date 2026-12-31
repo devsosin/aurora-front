@@ -11,6 +11,7 @@ import {
   loadDevice,
   newId,
   notify,
+  notifyWhenFree,
   readAccount,
   readLeft,
   readSlot,
@@ -38,6 +39,23 @@ export function readDoc({ id, doc }: Pick<ServerTrip, 'id' | 'doc'>): Trip | nul
 export const unsentTrips = ({ trips, synced }: Slot) =>
   trips.filter((trip) => isKept(trip) && synced[trip.id]?.hash !== hashOf(trip));
 
+/** `Synced.sending` while a deletion is on its way */
+export const GONE = 'gone';
+
+export interface Change {
+  id: string;
+  /** `GONE` for a deletion */
+  hash: string;
+}
+
+/** All that the server does not know. Deletions first: they make room. An empty trip is none. */
+export const unsentChanges = (slot: Slot): Change[] => [
+  ...Object.keys(slot.synced)
+    .filter((id) => !slot.trips.some((trip) => trip.id === id && isKept(trip)))
+    .map((id) => ({ id, hash: GONE })),
+  ...unsentTrips(slot).map((trip) => ({ id: trip.id, hash: hashOf(trip) })),
+];
+
 /** Null while the trips of this account are not in this browser */
 export function readAccountTrips(accountId: number): Slot | null {
   const slot = readSlot(accountId);
@@ -48,8 +66,11 @@ export function readAccountTrips(accountId: number): Slot | null {
 export function changeAccountTrips(accountId: number, change: (slot: Slot) => Slot) {
   if (!saveUnsaved()) return false;
   const slot = readSlot(accountId);
-  if (!isSlot(slot) || !writeSlot(accountId, change(slot))) return false;
-  notify();
+  if (!isSlot(slot)) return false;
+  const next = change(slot);
+  if (!writeSlot(accountId, next)) return false;
+  if (next.trips === slot.trips) notifyWhenFree();
+  else notify();
   return true;
 }
 
@@ -182,7 +203,7 @@ export function whyStay(accountId: number, how: Leaving): '' | 'other account' |
   if (!saveUnsaved()) return 'full';
   const slot = readSlot(accountId);
   if (slot === 'none') return '';
-  if (how === 'forget') return isSlot(slot) && unsentTrips(slot).length === 0 ? '' : 'unsent';
+  if (how === 'forget') return isSlot(slot) && unsentChanges(slot).length === 0 ? '' : 'unsent';
   return isSlot(slot) && !isDeviceNewer() && hasRoomForCopy(accountId) ? '' : 'full';
 }
 
