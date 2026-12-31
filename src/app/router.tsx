@@ -6,6 +6,8 @@ import { isFirstVisit } from '../components/guide/visit';
 import { CitiesPage } from '../features/city/CitiesPage';
 import { CityPage } from '../features/city/CityPage';
 import { CheckPage } from '../features/check/CheckPage';
+import { PrivacyPage } from '../features/legal/PrivacyPage';
+import { TermsPage } from '../features/legal/TermsPage';
 import { PlacePage } from '../features/place/PlacePage';
 import { MyRoutePage } from '../features/route/MyRoutePage';
 import { SharedPage } from '../features/route/SharedPage';
@@ -77,6 +79,16 @@ const savedRoute = createRoute({
   path: '/city/$city/saved',
   beforeLoad: openTrip,
 });
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/privacy',
+  component: PrivacyPage,
+});
+const termsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/terms',
+  component: TermsPage,
+});
 
 function StartPage() {
   return (
@@ -121,6 +133,8 @@ const routeTree = rootRoute.addChildren([
   checkRoute,
   routesRoute,
   savedRoute,
+  privacyRoute,
+  termsRoute,
 ]);
 
 export const createAppRouter = (history?: RouterHistory) =>
