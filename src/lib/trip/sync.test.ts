@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stop } from '../../test/fixtures';
-import { readAccountTrips, whyStay } from './slots';
-import { docOf, hashOf, readAccount, writeAccount, writeSlot } from './storage';
+import { moveToAccount, readAccountTrips, whyStay } from './slots';
+import { docOf, hashOf, readAccount, saveDevice, writeAccount, writeSlot } from './storage';
 import { getTrips, updateTrip, updateTrips } from './store';
 import { bringBack, getSyncState, settle, startSync, syncNow } from './sync';
 import type { Trip } from './types';
@@ -606,6 +606,127 @@ describe('two tabs', () => {
     expect(names()).toEqual(left);
     await wait(6000);
     expect(server.names()).toEqual(left);
+  });
+
+  const PLACE = 'aurora-account-trips:1';
+  type Stored = { trips: Trip[]; synced: Synced; seen: { tabs: [string, number][] } };
+  /** Another tab stores this, from `text`: what it has seen last. Its event comes later. */
+  const storeElsewhere = (text: string, change: (stored: Stored) => void, by = 'other') => {
+    const stored = JSON.parse(text) as Stored;
+    change(stored);
+    const others = stored.seen.tabs.filter(([id]) => id !== by).slice(-19);
+    stored.seen.tabs = [...others, [by, 1]];
+    localStorage.setItem(PLACE, JSON.stringify(stored));
+  };
+  const placeNow = () => localStorage.getItem(PLACE) ?? '';
+
+  it('does not bring back a deleted trip after many other tabs have written', async () => {
+    const server = startServer();
+    logIn(server, trip('a'));
+    await begin();
+    updateTrips({ trips: [...getTrips().trips, trip('n')] });
+    await wait(6000);
+    for (let i = 0; i < 25; i += 1) {
+      const remove = (stored: Stored) => {
+        stored.trips = stored.trips.filter(({ id }) => id !== 'n');
+      };
+      storeElsewhere(placeNow(), remove, `tab ${i}`);
+      const text = placeNow();
+      fromOtherTab('-trips:1');
+      expect(placeNow()).toBe(text);
+    }
+    await wait(6000);
+    expect(names()).toEqual(['a']);
+    expect(server.names()).toEqual(['a']);
+  });
+
+  it('gets back a lost write also when many tabs have written before', async () => {
+    const server = startServer();
+    logIn(server, trip('a'));
+    await begin();
+    for (let i = 0; i < 25; i += 1) storeElsewhere(placeNow(), () => undefined, `tab ${i}`);
+    fromOtherTab('-trips:1');
+    const before = placeNow();
+    change('a', { name: '여기' });
+    storeElsewhere(before, () => undefined);
+    fromOtherTab('-trips:1');
+    expect(names()).toEqual(['여기']);
+  });
+
+  it('keeps a lost write until the browser has room for it', async () => {
+    const server = startServer();
+    logIn(server, trip('a'));
+    await begin();
+    const before = placeNow();
+    change('a', { name: '여기' });
+    storeElsewhere(before, ({ trips }) => trips.push(trip('b')));
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    fromOtherTab('-trips:1');
+    full.mockRestore();
+    fromOtherTab('-trips:1');
+    expect(names()).toEqual(['b', '여기']);
+  });
+
+  it('makes no conflict when the lost write was the answer of the server', async () => {
+    const server = startServer();
+    logIn(server, trip('a'));
+    await begin();
+    change('a', { name: '하나' });
+    let before = '';
+    server.during = () => {
+      before = placeNow();
+      server.during = null;
+    };
+    await wait(6000);
+    expect(server.names()).toEqual(['하나']);
+    storeElsewhere(before, (stored) => {
+      stored.trips = [trip('a', { name: '둘' })];
+    });
+    fromOtherTab('-trips:1');
+    await wait(6000);
+    expect(names()).toEqual(['둘']);
+    expect(server.names()).toEqual(['둘']);
+    expect(getSyncState().conflicts).toEqual([]);
+  });
+
+  it('does not take what came from the server for a change of its own', async () => {
+    const server = startServer();
+    logIn(server, trip('a'));
+    await begin();
+    const before = placeNow();
+    server.save(trip('a', { name: '둘' }));
+    server.save(trip('b'));
+    await comeBack();
+    expect(names()).toEqual(['b', '둘']);
+    storeElsewhere(before, ({ trips }) => trips.push(trip('c')));
+    // Another device goes on before this one sends.
+    server.save(trip('a', { name: '셋' }));
+    server.remove('b');
+    fromOtherTab('-trips:1');
+    await wait(6000);
+    await comeBack();
+    expect(names()).toEqual(['c', '셋']);
+    expect(server.names()).toEqual(['c', '셋']);
+    expect(getSyncState().conflicts).toEqual([]);
+  });
+
+  it('does not log out or move trips over a lost write', async () => {
+    const server = startServer();
+    logIn(server, trip('a'));
+    await begin();
+    const lose = (name: string) => {
+      const before = placeNow();
+      change('a', { name });
+      storeElsewhere(before, () => undefined);
+    };
+    lose('하나');
+    expect(whyStay(1, 'forget')).toBe('unsent');
+    lose('둘');
+    saveDevice({ trips: [trip('d')], currentId: 'd' });
+    expect(moveToAccount(1, ['d'])).toBe(1);
+    expect(names()).toEqual(['d', '둘']);
   });
 
   it('keeps an open window from writing over what another tab received', async () => {

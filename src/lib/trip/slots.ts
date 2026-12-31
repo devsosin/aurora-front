@@ -4,7 +4,6 @@ import { isKept } from './kept';
 import type { ServerTrip } from '../api/account';
 import type { Slot } from './storage';
 import {
-  bringLostWrite,
   hashOf,
   hasRoomForCopy,
   isDeviceNewer,
@@ -66,7 +65,6 @@ export function readAccountTrips(accountId: number): Slot | null {
 /** For the exchange with the server. `change` gets what is stored now. False: nothing changed. */
 export function changeAccountTrips(accountId: number, change: (slot: Slot) => Slot) {
   if (!saveUnsaved()) return false;
-  bringLostWrite(accountId);
   const slot = readSlot(accountId);
   if (!isSlot(slot)) return false;
   const next = change(slot);
