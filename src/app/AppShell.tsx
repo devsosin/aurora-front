@@ -13,6 +13,8 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react
 import { Icon } from '../components/Icon';
 import { PREVIEW_COLOR, dayColor } from '../components/dayColor';
 import { cityLink, lastCity, rememberCity, useCity } from '../components/destination';
+import { connectLogin, takeAfterSignIn } from '../components/install/login';
+import { LoginEntry } from '../components/LoginLinks';
 import { MapListContext } from '../components/area';
 import { isFirstVisit } from '../components/guide/visit';
 import { InstallView } from '../components/install/InstallView';
@@ -48,7 +50,7 @@ import styles from './AppShell.module.css';
 
 const MapView = lazy(() => import('../features/map/MapView'));
 
-type Page = 'cities' | 'place' | 'routes' | 'my-route' | 'shared' | 'check' | 'legal';
+type Page = 'cities' | 'place' | 'routes' | 'my-route' | 'shared' | 'check' | 'legal' | 'account';
 
 /** Pages that are not about the places of the city, by route */
 const PAGES: Record<string, Page | undefined> = {
@@ -61,6 +63,9 @@ const PAGES: Record<string, Page | undefined> = {
   '/city/$city/check': 'check',
   '/privacy': 'legal',
   '/terms': 'legal',
+  '/login': 'account',
+  '/signup': 'account',
+  '/password': 'account',
 };
 
 /** What the handle does next */
@@ -78,6 +83,15 @@ export function AppShell(): ReactNode {
   const navigate = useNavigate();
   const router = useRouter();
   const { dark, toggle } = useColorScheme();
+  /** A form or a long text: nothing of the city is in the header. */
+  const isText = page === 'legal' || page === 'account';
+  useEffect(() => {
+    connectLogin(() => void router.navigate({ to: '/login' }));
+  }, [router]);
+  // Whoever leaves the login otherwise does not come back to what was to follow it.
+  useEffect(() => {
+    if (!isText) takeAfterSignIn();
+  }, [isText]);
   const showsMap = useAfterList();
   const [stage, setStage] = useState(EMPTY_STAGE);
   const [hovered, setHovered] = useState<number | null>(null);
@@ -232,7 +246,7 @@ export function AppShell(): ReactNode {
       search: inList.has(id) ? search : kept,
     } as const;
   };
-  const isReading = page === 'check' || page === 'legal';
+  const isReading = page === 'check' || isText;
 
   return (
     <MapStageContext value={mapStage}>
@@ -243,7 +257,7 @@ export function AppShell(): ReactNode {
             <span>{APP_NAME}</span>
             <span className={styles.tagline}>- {TAGLINE}</span>
           </Link>
-          {city && page !== 'legal' && !isMissing && (
+          {city && !isText && !isMissing && (
             <CityButton
               city={city}
               name={hasPlaces && openCity ? name : city}
@@ -252,7 +266,7 @@ export function AppShell(): ReactNode {
               pageOfCity={pageOfCity}
             />
           )}
-          {city && page !== 'cities' && page !== 'legal' && !isMissing && (
+          {city && page !== 'cities' && !isText && !isMissing && (
             <nav className={styles.nav} aria-label="메뉴">
               <Link
                 to="/city/$city"
@@ -295,6 +309,7 @@ export function AppShell(): ReactNode {
           >
             <Icon name={dark ? 'sun' : 'moon'} />
           </button>
+          {!isText && <LoginEntry />}
         </header>
         <div className={isReading ? `${styles.main} ${styles.reading}` : styles.main}>
           <main

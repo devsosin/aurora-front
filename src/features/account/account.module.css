@@ -1,0 +1,100 @@
+.page {
+  max-width: 720px;
+  padding: 4px 24px 40px;
+}
+.note {
+  margin-top: 6px;
+  color: var(--ink2);
+}
+.say {
+  margin-top: 8px;
+  color: var(--ink2);
+  font-size: 14px;
+}
+.say a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.label {
+  display: block;
+  margin-top: 18px;
+}
+.label span {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.label small {
+  margin-left: 6px;
+  color: var(--ink2);
+  font-size: 14px;
+  font-weight: 400;
+}
+.form input.input {
+  display: block;
+  height: 48px;
+  padding: 0 14px;
+  border-color: var(--edge);
+}
+.form input.input[aria-invalid] {
+  padding: 0 13px;
+  border: 2px solid var(--red);
+}
+.form input.code {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+.bad {
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.tick {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 0 12px;
+  align-items: start;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.label + .tick,
+.bad + .tick {
+  margin-top: 12px;
+}
+.tick input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+.tick small {
+  display: block;
+  color: var(--ink2);
+  font-size: 13px;
+  white-space: pre-line;
+}
+.form .submit {
+  min-height: 48px;
+  margin-top: 24px;
+}
+.second {
+  margin-top: 8px;
+}
+.link {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  margin: 8px auto 0;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.link:disabled {
+  color: var(--ink3);
+  cursor: default;
+}

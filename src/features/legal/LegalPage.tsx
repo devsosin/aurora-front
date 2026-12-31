@@ -1,9 +1,8 @@
-import { Link, useRouter } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { Icon } from '../../components/Icon';
+import { PageBack } from '../../components/PageBack';
 import { useShowOnMap } from '../../components/mapStage';
 import { usePanelPage } from '../../components/panel';
-import { backLink } from '../../components/ui';
 import { usePageTitle } from '../../components/usePageTitle';
 import styles from './legal.module.css';
 
@@ -24,7 +23,7 @@ export function LegalPage({ title, children, sections, hasContents }: LegalPageP
   useShowOnMap({ frame: '' });
   return (
     <>
-      <Back />
+      <PageBack />
       <article className={styles.text}>
         <h1 tabIndex={-1}>{title}</h1>
         {children}
@@ -54,32 +53,6 @@ export function LegalPage({ title, children, sections, hasContents }: LegalPageP
 }
 
 const idOf = (index: number) => `section-${index + 1}`;
-
-/** To the page before this one. Opened by its address, there is none. */
-function Back() {
-  const router = useRouter();
-  const label = (
-    <>
-      <Icon name="back" />
-      뒤로
-    </>
-  );
-  return router.history.canGoBack() ? (
-    <button
-      type="button"
-      className={backLink}
-      onClick={() => {
-        router.history.back();
-      }}
-    >
-      {label}
-    </button>
-  ) : (
-    <Link className={backLink} to="/">
-      {label}
-    </Link>
-  );
-}
 
 interface CardsProps {
   heads: string[];
