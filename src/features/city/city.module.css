@@ -161,8 +161,11 @@
 .more {
   padding: 12px 24px;
 }
+.legal {
+  padding: 0 24px 24px;
+}
 .foot {
-  padding: 12px 24px 32px;
+  padding: 12px 24px 8px;
   color: var(--ink3);
   font-size: 13px;
 }

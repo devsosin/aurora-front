@@ -198,7 +198,7 @@
     height: auto;
     padding-bottom: 32px;
   }
-  /* Writing a question needs the room more than the map. */
+  /* Writing a question or reading a long text needs the room more than the map. */
   .reading .map {
     display: none;
   }
