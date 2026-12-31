@@ -99,12 +99,23 @@
 - 확인: 로그인 없이 주소로 바로 열림, 뒤로 가기, 390px 에서 표가 넘치지 않음, 첫 방문 안내가 덮지 않음, 연결 없이도 열림
 - 테스트: 두 주소가 열림, 제목과 책임자, 글에 `[확인` 이 없음
 
-### 2. 계정과 두 자리 — `opus`, 700줄, 약 100k · 상태: 남음
+### 2. 계정과 두 자리 — `opus`, 700줄, 약 100k · 상태: 끝남 (2026-12-31)
 
 - 만들 것: `client.ts` 에 PUT·DELETE, `error_code`·`triesLeft`·`retryAfter`, `cache: 'no-store'`. 계정 요청 함수. `storage.ts` 의 두 자리와 옮기기(첫 로그인, 로그아웃, 풀림, 다른 계정). 개발 서버의 API 주소를 바꾸는 변수. 화면은 없습니다.
 - 읽을 것: `src/lib/trip/{storage,store,types,kept}.ts`, `src/lib/api/client.ts`, `vite.config.ts`, back README
 - 확인: 로그인하지 않은 사람의 저장 내용과 요청이 하나도 달라지지 않음
 - 테스트: 규칙 2, 6, 7 의 경우마다 일정 개수가 줄지 않음. 저장 공간이 가득 참, 막힘, 깨진 자리. 지금 `storage.test.ts` 는 고치지 않고 통과
+
+3, 4, 5단계가 쓰는 것:
+
+- 요청은 `src/lib/api/account.ts`. 오류는 `ApiError` 의 `code`, `triesLeft`, `retryAfter`(초), `body`(409 의 `rev` 와 `doc`). 답이 없으면 `status` 0.
+- **4단계**: `src/lib/session.ts` 의 `enter(() => logIn(…) | verifySignUp(…) | resetPassword(…))` → `{account, opened, unsentOfOther}`. `opened` 는 `{moved, waiting}` 이고, 목록을 못 받았으면 null 입니다. `NoStorageError` 는 저장 공간이 막힌 브라우저이고 문구가 아직 없습니다. 로그인했는지는 `store.ts` 의 `useAccount()?.isLoggedIn`.
+- **5단계**: `leave(logOut | logOutAll | () => deleteAccount(pw), 'keep' | 'forget' | 'forget unsent')` → 빈 글이면 끝. `'unsent'`, `'full'`, `'other account'` 는 이유입니다. 고르는 목록은 `deviceTrips(accountId)`, 넣기는 `moveToAccount(accountId, ids)`.
+- **3단계**: `inTurn(run)` 이 탭 사이의 lock 입니다. `enter` 와 `leave` 가 이미 쓰므로 그 안에서 다시 부르지 않습니다. `getServerTrips(etag)`(304 는 null), `putTrip(id, baseRev, doc, keepalive)`, `deleteTrip(id, baseRev, keepalive)`.
+- `readAccountTrips(accountId)` 가 null 이면 계정 자리가 아직 없는 것이니 `openAccount(accountId, trips)` 를 부릅니다. 받은 것과 `rev` 는 `changeAccountTrips(accountId, (slot) => slot)` 안에서만 씁니다. `slot.synced[id]` 는 `{rev, hash, sending?}` 이고, `synced` 에만 있는 일정은 여기서 지운 것입니다. 401 이면 `endLogin(accountId)`.
+- `docOf(trip)` 이 보낼 `doc`, `hashOf(trip)` 이 비교 값, `readDoc({id, doc})` 이 받은 일정입니다. null 이면 모르는 `v` 이거나 깨진 것이므로 건드리지 않고 `synced` 에도 넣지 않습니다. `unsentTrips(slot)` 이 보낼 것입니다.
+- 저장과 되돌리기는 계정 자리에서만 일정별로 합칩니다(`merge.ts`). 둘이 고친 일정은 옛 `rev` 로 남아 서버가 409 로 답합니다.
+- 남은 틈: 열어 둔 창은 열 때의 일정을 들고 있습니다. `useAccount()` 의 `accountId` 가 바뀌면 열린 창과 toast 를 닫습니다(5단계). 그사이 받은 일정을 덮지 않게 창이 열려 있으면 받기를 미룹니다(3단계).
 
 ### 3. 주고받기 — `opus`, 800줄, 약 120k · 상태: 남음 (2 다음)
 
@@ -130,9 +141,15 @@
 
 ## 로컬에서 서버와 함께
 
-back 을 임시 DB 로 띄우고 `ALLOWED_ORIGINS=http://localhost:5173` 을 줍니다. 없으면 바꾸는 요청이 모두 403 입니다. 메일은 `SMTP_HOST` 등이 있어야 합니다(없으면 `SIGNUP_CLOSED`). 465 가 아닌 port 도 STARTTLS 가 있어야 하므로, 테스트용 메일 서버에 TLS 를 켜고 back 이 그 인증서를 믿는지 2단계에서 확인합니다.
+back 을 임시 DB 로 띄우고 `ALLOWED_ORIGINS=http://localhost:5173` 을 줍니다. 없으면 바꾸는 요청이 모두 403 입니다. 메일은 `SMTP_HOST` 등이 있어야 합니다(없으면 `SIGNUP_CLOSED`).
 
-지금 `vite.config.ts` 는 운영으로 GET 만 넘깁니다. 2단계에서 `AURORA_API` 를 더하고, 값이 이 컴퓨터(`localhost`, `host.docker.internal`)일 때만 다른 method 를 통과시킵니다. 기본값과 운영 보호는 그대로입니다. Chrome 이나 Firefox 를 씁니다. Safari 는 `http://localhost` 에서 이 cookie 를 저장하지 않습니다.
+```bash
+AURORA_API=http://localhost:3000 pnpm dev   # 컨테이너 안에서는 host.docker.internal
+```
+
+`AURORA_API` 가 이 컴퓨터(`localhost`, `127.0.0.1`, `host.docker.internal`)일 때만 GET 이 아닌 요청도 통과합니다. Chrome 이나 Firefox 를 씁니다. Safari 는 `http://localhost` 에서 이 cookie 를 저장하지 않습니다.
+
+테스트용 메일 서버는 코드 수정 없이 됩니다(2026-12-31 확인). 이름이 `SMTP_HOST` 와 같은 자체 서명 인증서(`subjectAltName=DNS:<이름>`)를 만들어 `axllent/mailpit` 을 `--smtp-tls-cert`, `--smtp-tls-key`, `--smtp-auth-accept-any` 로 띄우고, back 에 `SMTP_PORT=1025` 와 `SSL_CERT_FILE=<그 인증서>` 를 줍니다. `SSL_CERT_FILE` 이 없으면 `MAIL_FAILED` 입니다. 코드는 mailpit 의 `:8025` 에서 봅니다.
 
 ## 여는 순서
 
