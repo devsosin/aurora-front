@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '../../components/install/login';
 import { hideToast } from '../../components/toast';
-import { readAccount } from '../../lib/trip/storage';
+import { docOf, readAccount } from '../../lib/trip/storage';
+import { EMPTY_TRIP } from '../../lib/trip/types';
 import { mockApi } from '../../test/api';
 import { keepTrips, stop } from '../../test/fixtures';
 import { renderApp } from '../../test/renderApp';
@@ -41,6 +42,7 @@ beforeEach(() => {
 
 type App = ReturnType<typeof renderApp>;
 const field = (label: RegExp) => screen.getByLabelText(label);
+const tripWith = (id: string) => ({ ...EMPTY_TRIP, id, days: [[stop(2, '절')]] });
 const press = (app: App, name: string) => app.user.click(screen.getByRole('button', { name }));
 const alert = async () => (await screen.findByRole('alert')).textContent;
 
@@ -70,6 +72,20 @@ function bodies() {
     },
   };
 }
+
+it('asks which trips of this device go to an account that has some', async () => {
+  server({
+    '/auth/login': () => ({ accountId: 77, email: EMAIL, adConsent: false }),
+    '/v1/me': () => ({ accountId: 77, email: EMAIL, adConsent: false }),
+    '/v1/trips': () => ({ trips: [{ id: 'there', rev: 1, doc: docOf(tripWith('there')) }] }),
+  });
+  keepTrips({ days: [[stop(1, '성')]] });
+  const app = renderApp('/login');
+  await logInAs(app);
+  expect(
+    await screen.findByRole('dialog', { name: '이 기기의 일정도 계정에 저장할까요?' }),
+  ).toBeInTheDocument();
+});
 
 describe('the switch', () => {
   it('leaves no way to the screens while it is off', async () => {

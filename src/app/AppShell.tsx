@@ -16,6 +16,7 @@ import { cityLink, lastCity, rememberCity, useCity } from '../components/destina
 import { connectLogin, takeAfterSignIn } from '../components/install/login';
 import { LoginEntry } from '../components/LoginLinks';
 import { AccountEntry } from '../features/account/AccountEntry';
+import { SyncTalk } from '../features/account/SyncTalk';
 import { MapListContext } from '../components/area';
 import { isFirstVisit } from '../components/guide/visit';
 import { InstallView } from '../components/install/InstallView';
@@ -404,6 +405,7 @@ export function AppShell(): ReactNode {
           </div>
         </div>
         <ToastView />
+        <SyncTalk isAway={page === 'account'} />
         <ChoiceView />
         <DatesView />
         <InstallView />

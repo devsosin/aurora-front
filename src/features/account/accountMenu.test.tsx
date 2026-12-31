@@ -4,7 +4,8 @@ import { login } from '../../components/install/login';
 import { showNews } from '../../components/toast';
 import { enter } from '../../lib/session';
 import { endLogin } from '../../lib/trip/slots';
-import { readAccount } from '../../lib/trip/storage';
+import { readAccount, saveDevice } from '../../lib/trip/storage';
+import { EMPTY_TRIP } from '../../lib/trip/types';
 import { getTrips, updateTrip } from '../../lib/trip/store';
 import { startSync, syncNow } from '../../lib/trip/sync';
 import { mockApi } from '../../test/api';
@@ -99,6 +100,17 @@ beforeEach(() => {
 });
 
 describe('the menu', () => {
+  it('leads to the trips that are only on this device', async () => {
+    const app = await openMenu();
+    act(() => {
+      saveDevice({ trips: [{ ...EMPTY_TRIP, id: 'p', name: '파리' }], currentId: 'p' });
+      window.dispatchEvent(new StorageEvent('storage'));
+    });
+    await press(app, '이 기기에만 있는 일정1개');
+    await press(app, '1개 저장하기');
+    expect(getTrips().trips.map(({ name }) => name)).toContain('파리');
+  });
+
   it('has the address, the status and four rows', async () => {
     await openMenu();
     const menu = screen.getByRole('dialog');
@@ -374,6 +386,16 @@ describe('deleting the account', () => {
     expect(await shows('계정을 삭제했어요')).toBeInTheDocument();
     expect(account()).toBeUndefined();
     expect(getTrips().trips).toHaveLength(count);
+  });
+
+  it('does not ask about trips when there are none', async () => {
+    server(afterDeletion(done));
+    await enter(() => Promise.resolve(me()));
+    const app = renderApp('/cities');
+    await app.user.click(await screen.findByRole('button', { name: /^내 계정/ }));
+    await press(app, '계정 삭제');
+    expect(screen.getByText(/계정이 바로 지워져요/)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it.each([

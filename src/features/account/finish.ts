@@ -5,6 +5,7 @@ import { takeAfterSignIn } from '../../components/install/login';
 import { showNews } from '../../components/toast';
 import type { Entered } from '../../lib/session';
 import { draft } from './draft';
+import { askToPick } from './pick';
 import { forgetCode } from './pending';
 
 export type Way = 'login' | 'signup' | 'password';
@@ -43,6 +44,8 @@ export function useFinish(way: Way) {
     draft.clear();
     const news = newsOf(way, entered);
     if (news) showNews(news);
+    // Those that the account did not take by itself
+    if (entered.opened?.waiting) askToPick(entered.account.accountId);
     // Gone elsewhere while the answer was on its way: one stays there.
     if (!isHere.current) return;
     const next = takeAfterSignIn();
