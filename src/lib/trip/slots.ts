@@ -99,11 +99,24 @@ function markDevice(accountId: number) {
   return writeLeft({ ...Object.fromEntries(marks), ...readLeft() });
 }
 
-/** The server does not know the login any more. The trips stay as they are. */
-export function endLogin(accountId: number) {
-  if (readAccount()?.accountId !== accountId) return;
-  writeAccount({ accountId, isLoggedIn: false });
+/**
+ * The login is over without a log-out, and the trips stay as they are. `isToTell`: the server has
+ * ended it, so the user has to hear of it, once.
+ */
+export function endLogin(accountId: number, isToTell = true) {
+  const account = readAccount();
+  if (account?.accountId !== accountId || (isToTell && !account.isLoggedIn)) return;
+  writeAccount({ accountId, isLoggedIn: false, ...(isToTell && { isUntold: true }) });
   notify();
+}
+
+/** True once for each end of a login by the server, among all tabs. */
+export function takeLoginEnd() {
+  const account = readAccount();
+  if (!account?.isUntold) return false;
+  if (!writeAccount({ accountId: account.accountId, isLoggedIn: false })) return false;
+  notify();
+  return true;
 }
 
 /** `moved`: went into the empty account. `waiting`: the user has to choose from `deviceTrips`. */

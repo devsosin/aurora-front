@@ -21,8 +21,8 @@ function set(next: Toast | null) {
 }
 
 /** Once, for whoever has to know it: it does not go by itself. */
-export function showNews(text: string) {
-  set({ text, stays: true });
+export function showNews(text: string, more?: Toast['more']) {
+  set({ text, more, stays: true });
 }
 
 /** Tells what was done, for a moment. */

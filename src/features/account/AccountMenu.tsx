@@ -1,6 +1,7 @@
+import { useEffect } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Dialog } from '../../components/Dialog';
-import { deviceTrips, readAccountTrips } from '../../lib/trip/slots';
+import { deviceTrips, readAccountTrips, takeLoginEnd } from '../../lib/trip/slots';
 import type { BrowserAccount } from '../../lib/trip/storage';
 import { useTrips } from '../../lib/trip/store';
 import type { Limit } from '../../lib/trip/sync';
@@ -83,6 +84,10 @@ function SaveStatus({ isLoggedIn, onClose }: { isLoggedIn: boolean; onClose: () 
     </button>
   );
   const shown = isLoggedIn ? status : 'logged out';
+  // Read here, it is not said again after the menu.
+  useEffect(() => {
+    if (!isLoggedIn) takeLoginEnd();
+  }, [isLoggedIn]);
   return (
     <div className={styles.status} role="status">
       {shown === 'saved' && <p>일정을 모두 저장했어요</p>}
