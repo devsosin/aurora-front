@@ -26,7 +26,7 @@ export function takeAfterSignIn() {
 }
 
 export const login: Login = {
-  isAvailable: () => false,
+  isAvailable: () => true,
   useIsSignedIn: () => useAccount()?.isLoggedIn ?? false,
   open: (onSignedIn) => {
     waiting = onSignedIn;

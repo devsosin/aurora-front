@@ -78,7 +78,7 @@
 
 ## 내 일정
 
-일정은 먼저 이 브라우저의 localStorage(`aurora-trips-v3`)에 저장합니다. 로그인한 사람의 일정은 계정에도 저장합니다([로그인](#로그인)). 지금은 로그인 화면이 꺼져 있습니다.
+일정은 먼저 이 브라우저의 localStorage(`aurora-trips-v3`)에 저장합니다. 로그인한 사람의 일정은 계정에도 저장합니다([로그인](#로그인)).
 
 - 장소의 버튼은 하나입니다. 처음 누르면 `날짜 미정` 으로 담기고, 다시 누르면 날짜를 고르거나 일정에서 뺄 수 있습니다. 끌어서 `날짜 미정` 과 날짜 사이를 오갈 수도 있습니다.
 - 날짜 미정인 곳(`places`)과 담아 둔 여행 코스(`routes`)는 일정마다 따로 있습니다. 같은 장소가 한 일정의 날짜와 날짜 미정에 함께 있지는 않습니다(`src/lib/trip/move.ts`).
@@ -136,7 +136,7 @@
 
 이메일과 비밀번호로 가입하고, 메일로 받은 6자리 코드로 주소를 확인합니다. 로그인하면 내 일정이 어느 기기에서나 같습니다. 로그인하지 않아도 모두 됩니다.
 
-- **지금은 꺼져 있습니다.** `src/components/install/login.ts` 의 `isAvailable` 이 켜지면 header 의 `로그인`, 일정 목록의 안내, `/login`, `/signup`, `/password`, iPhone 설치 장면이 함께 켜집니다. `/privacy` 와 `/terms` 는 항상 열립니다.
+- **켜져 있습니다.** `src/components/install/login.ts` 의 `isAvailable` 하나로 header 의 `로그인`, 일정 목록의 안내, `/login`, `/signup`, `/password`, iPhone 설치 장면이 함께 켜지고 꺼집니다. `/privacy` 와 `/terms` 는 항상 열립니다.
 - 화면은 `src/features/account/`, 로그인의 시작과 끝은 `src/lib/session.ts`, 서버와 주고받는 것은 `src/lib/trip/sync.ts` 입니다.
 - 두 기기에서 같은 일정을 고쳤으면 묻고, 답하지 않으면 둘 다 남깁니다. 일정을 어떻게 다루는지는 [docs/plans/login.md](docs/plans/login.md) 의 "일정 규칙" 에 있습니다.
 - 로컬 서버로 확인하는 방법(메일 서버 포함)은 같은 문서의 "로컬에서 서버와 함께" 에 있습니다.
