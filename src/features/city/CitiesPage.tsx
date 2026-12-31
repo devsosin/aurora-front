@@ -3,6 +3,7 @@ import { Link, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
+import { LegalLinks } from '../../components/LegalLinks';
 import { cityPhoto } from '../../components/cityPhotos';
 import { cityLink, lastCity } from '../../components/destination';
 import { cityPins, useHoveredPlace, useShowOnMap } from '../../components/mapStage';
@@ -191,6 +192,9 @@ export function CityPicker({ missing }: CityPickerProps): ReactNode {
       {all.length > 0 && !(typed && found.length === 0) && (
         <p className={styles.foot}>{ONLY_WITH_REVIEWS}</p>
       )}
+      <div className={styles.legal}>
+        <LegalLinks />
+      </div>
     </>
   );
 }
