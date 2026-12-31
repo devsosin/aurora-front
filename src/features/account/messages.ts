@@ -4,18 +4,21 @@ import { ApiError } from '../../lib/api/client';
 import { NoStorageError } from '../../lib/session';
 
 /** Where a text belongs: to one of the fields, or to the whole form */
-export type Field = 'email' | 'password' | 'code' | 'age' | 'consent' | 'form';
+export type Field = 'email' | 'password' | 'current' | 'code' | 'age' | 'consent' | 'form';
 
 export interface Problem {
   field: Field;
   text: string;
 }
 
+export const WRONG_PASSWORD = '비밀번호가 맞지 않아요.';
 export const BAD_EMAIL = '이메일 주소를 다시 확인해 주세요.';
 export const SHORT_PASSWORD = '비밀번호는 8자 이상으로 정해 주세요.';
 export const NO_AGE = '만 14세 이상이면 체크해 주세요.';
 export const NO_CODE = '코드 6자리를 입력해 주세요.';
 const EXPIRED = '이 코드는 더 쓸 수 없어요. 새 코드를 받아 주세요.';
+export const OFFLINE = '인터넷에 연결할 수 없어요. 연결을 확인하고 다시 시도해 주세요.';
+export const LOGGED_OUT = '로그인이 풀렸어요. 일정은 이 기기에 그대로 있어요.';
 const LATER = '문제가 생겼어요. 잠시 뒤에 다시 시도해 주세요.';
 
 const TEXTS: Partial<Record<string, [Field, string]>> = {
@@ -30,12 +33,12 @@ const TEXTS: Partial<Record<string, [Field, string]>> = {
   CODE_EXPIRED: ['code', EXPIRED],
   EMAIL_TAKEN: ['code', '이미 가입한 이메일이에요. 로그인해 주세요.'],
   WRONG_LOGIN: ['password', '이메일이나 비밀번호가 맞지 않아요.'],
-  WRONG_PASSWORD: ['password', '비밀번호가 맞지 않아요.'],
+  WRONG_PASSWORD: ['current', WRONG_PASSWORD],
   EMAIL_NOT_VERIFIED: [
     'form',
     "먼저 이메일을 확인해야 해요. '비밀번호 재설정' 에서 코드를 받아 주세요.",
   ],
-  UNAUTHORIZED: ['form', '로그인이 풀렸어요. 일정은 이 기기에 그대로 있어요.'],
+  UNAUTHORIZED: ['form', LOGGED_OUT],
 };
 
 export function problemOf(error: unknown): Problem {
@@ -44,10 +47,7 @@ export function problemOf(error: unknown): Problem {
   }
   if (!(error instanceof ApiError)) return { field: 'form', text: LATER };
   if (error.status === 0) {
-    return {
-      field: 'form',
-      text: '인터넷에 연결할 수 없어요. 연결을 확인하고 다시 시도해 주세요.',
-    };
+    return { field: 'form', text: OFFLINE };
   }
   if (error.code === 'WRONG_CODE') {
     const left = error.triesLeft;

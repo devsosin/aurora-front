@@ -34,7 +34,9 @@ const LAST_RETRY_MS = 300_000;
 const MAX_KEEPALIVE_BYTES = 60_000;
 /** A conflict changes the trip or its revision, so it is sent again. */
 const MAX_ROUNDS = 3;
-const LIMITS = ['TOO_LARGE', 'TOO_MANY_TRIPS', 'TRIPS_TOO_LARGE'];
+const LIMITS = ['TOO_LARGE', 'TOO_MANY_TRIPS', 'TRIPS_TOO_LARGE'] as const;
+/** One trip is too large, the account has too many, or all together are too large. */
+export type Limit = (typeof LIMITS)[number];
 
 export type SyncStatus =
   | 'saved'
@@ -54,6 +56,8 @@ export interface SyncState {
   status: SyncStatus | null;
   /** IDs of the trips that the server does not take as they are */
   refused: string[];
+  /** Why, for each of those that are over a limit */
+  limits: Limit[];
   /** To be asked about. Without an answer both stay. */
   conflicts: Conflict[];
   /** To be told once: `dismiss` */
@@ -61,9 +65,9 @@ export interface SyncState {
 }
 
 type Trouble = 'offline' | 'failed';
-type Refusal = 'limit' | 'outdated' | 'failed';
+type Refusal = Limit | 'outdated' | 'failed';
 
-const NOTHING: SyncState = { status: null, refused: [], conflicts: [], news: [] };
+const NOTHING: SyncState = { status: null, refused: [], limits: [], conflicts: [], news: [] };
 
 let state = NOTHING;
 const listeners = new Set<() => void>();
@@ -250,20 +254,25 @@ function follow() {
   timer = window.setTimeout(() => void run(), Math.max(due, notBefore, now) - now);
 }
 
-function statusOf(): Pick<SyncState, 'status' | 'refused'> {
+function statusOf(): Pick<SyncState, 'status' | 'refused' | 'limits'> {
   const id = loggedIn();
-  if (id === null) return { status: 'logged out', refused: [] };
+  if (id === null) return { status: 'logged out', refused: [], limits: [] };
   const slot = readAccountTrips(id);
   const refused = slot ? unsentChanges(slot).filter(isRefused) : [];
   const has = (why: Refusal) => refused.some((change) => refusals.get(change.id)?.why === why);
+  const limits = refused.flatMap((change) => {
+    const why = refusals.get(change.id)?.why;
+    return LIMITS.filter((limit) => limit === why);
+  });
   const full = saveUnsaved() ? null : 'failed';
   const status =
     readSlot(id) === 'newer' || isOld || has('outdated')
       ? 'outdated'
-      : (full ?? trouble ?? (has('failed') ? 'failed' : has('limit') ? 'limit' : null));
+      : (full ?? trouble ?? (has('failed') ? 'failed' : limits.length > 0 ? 'limit' : null));
   return {
     status: status ?? (!slot || hasChanges() ? 'sending' : 'saved'),
     refused: refused.map((change) => change.id),
+    limits,
   };
 }
 
@@ -434,10 +443,8 @@ async function exchange(id: number, isForced: boolean) {
       if (status < 400 || status >= 500 || [401, 403, 408, 429].includes(status)) throw error;
       // It would be refused again.
       mark(one.id, ({ rev: last, hash }) => (last === 0 ? null : { rev: last, hash }));
-      refuse(
-        one,
-        LIMITS.includes(code) ? 'limit' : code === 'OLD_TRIP_VERSION' ? 'outdated' : 'failed',
-      );
+      const limit = LIMITS.find((other) => other === code);
+      refuse(one, limit ?? (code === 'OLD_TRIP_VERSION' ? 'outdated' : 'failed'));
       return null;
     }
   }

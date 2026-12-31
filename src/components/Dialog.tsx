@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
+import { useStoredAccountId } from '../lib/trip/store';
 import styles from './Dialog.module.css';
+import { Icon } from './Icon';
 
 interface DialogProps {
   title: string;
@@ -9,14 +11,24 @@ interface DialogProps {
   isWide?: boolean;
   /** Opens next to this part of the page, where there is room for that */
   at?: Element;
+  /** With a button to close it in its corner */
+  hasClose?: boolean;
   /** Also for Escape and a press beside it */
   onClose: () => void;
 }
 
-/** A question before going on. The browser keeps the focus in it and gives it back. */
-export function Dialog({ title, children, at, isWide = false, onClose }: DialogProps) {
+/**
+ * A question before going on. The browser keeps the focus in it and gives it back. It closes when
+ * the account changes: what it was opened with belongs to the one before.
+ */
+export function Dialog({ title, children, at, isWide = false, hasClose, onClose }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const accountId = useStoredAccountId();
+  const openedFor = useRef(accountId);
+  useEffect(() => {
+    if (accountId !== openedFor.current) onClose();
+  }, [accountId, onClose]);
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element?.open) element?.showModal();
@@ -42,8 +54,16 @@ export function Dialog({ title, children, at, isWide = false, onClose }: DialogP
       }}
     >
       <div className={styles.body}>
-        <h2 id={titleId}>{title}</h2>
+        <h2 id={titleId} className={hasClose ? styles.beside : undefined}>
+          {title}
+        </h2>
         {children}
+        {/* Last: the focus starts at what one came for. */}
+        {hasClose && (
+          <button type="button" className={styles.close} aria-label="닫기" onClick={onClose}>
+            <Icon name="close" />
+          </button>
+        )}
       </div>
     </dialog>
   );

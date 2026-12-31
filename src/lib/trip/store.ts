@@ -25,10 +25,23 @@ function set(next: TripData) {
   });
 }
 
+const accountListeners = new Set<() => void>();
+
+/** Called at once when this browser gets another account, or none any more. */
+export const onAccountChange = (listener: () => void) => {
+  accountListeners.add(listener);
+};
+
 watchTrips(() => {
   const next = readAccount();
+  const isOther = next?.accountId !== account?.accountId;
   // The same object as long as nothing changes, for React
   if (JSON.stringify(next) !== JSON.stringify(account)) account = next;
+  if (isOther) {
+    accountListeners.forEach((listener) => {
+      listener();
+    });
+  }
   set(loadTrips());
 });
 
@@ -79,6 +92,22 @@ export function updateTrip(change: Partial<Trip>, of = currentTrip(data)): boole
 export const useTrips = () => useSyncExternalStore(subscribe, getTrips);
 /** The current one */
 export const useTrip = () => currentTrip(useTrips());
+
+/**
+ * The account as the storage has it now. A change in another tab does not reach the rest of the
+ * page while a window is open, so a window asks here.
+ */
+export const useStoredAccountId = () =>
+  useSyncExternalStore(subscribeStored, () => readAccount()?.accountId);
+
+function subscribeStored(listener: () => void) {
+  const unsubscribe = subscribe(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    unsubscribe();
+    window.removeEventListener('storage', listener);
+  };
+}
 
 /** Null: nobody has logged in here. With `isLoggedIn: false` the login has ended by itself. */
 export const useAccount = () => useSyncExternalStore(subscribe, () => account);

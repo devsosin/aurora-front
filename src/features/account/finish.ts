@@ -9,7 +9,7 @@ import { forgetCode } from './pending';
 
 export type Way = 'login' | 'signup' | 'password';
 
-const DAY = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
+export const DAY = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long', timeZone: 'Asia/Seoul' });
 
 /** Empty if there is nothing to tell */
 export function newsOf(way: Way, { account, opened, unsentOfOther }: Entered) {
