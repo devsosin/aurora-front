@@ -143,17 +143,12 @@
 - 두 탭이 같은 순간에 쓰면 Chrome 은 뒤의 것으로 덮습니다. 계정 자리는 `seen` 으로 찾아 다시 합칩니다(`storage.ts` 의 `bringLostWrite`. 자리를 옮기거나 로그아웃하기 전에도 `saveUnsaved` 가 부릅니다). 로그인하지 않은 기기의 자리는 예전 그대로라 이 틈이 있습니다.
 - `navigator.locks` 가 없는 브라우저에서는 계정 확인과 전송 사이에 다른 탭이 계정을 바꾸는 짧은 틈이 남습니다.
 
-### 4. 가입, 로그인, 비밀번호 — `sonnet`, 700줄, 약 100k · 상태: 구현함 (2026-12-31), 전체 검사와 PR 남음
+### 4. 가입, 로그인, 비밀번호 — `sonnet`, 700줄, 약 100k · 상태: 끝남 (2026-12-31)
 
 - 만들 것: `src/features/account/` 의 `/login`, `/signup`, `/password`, 문구 표, header 의 `로그인`. `login.ts` 의 `open` 은 `/login` 으로 가고, 그 화면을 떠난 뒤 `onSignedIn` 을 부릅니다(가입으로 끝나도). `useIsSignedIn` 을 잇습니다. 스위치는 끈 채로 둡니다.
 - 읽을 것: `src/components/install/{login,offer,way}.ts`, `InstallView.tsx`, `src/components/{ui,Dialog}.tsx`, 2단계의 계정 함수
 - 확인: 시안과 같음. 비밀번호 관리자(`autocomplete` 는 `username`, `current-password`, `new-password`), 코드 칸은 `one-time-code` 와 `inputmode="numeric"`, 붙여 넣기, 두 번 눌러도 한 번만 보냄, 새로고침해도 코드 화면이 남음
 - 테스트: 문구 표의 답마다 하나. 동의는 처음에 꺼져 있고, 켰을 때만 `adConsentVersion` 을 보냄. 문구를 받지 못하면 동의 칸 없이도 가입됨
-
-4단계에서 남은 것:
-
-- 컴퓨터 폭 사진(`docs/refs/screens-2026-12-31/login-*-1280.png`)을 시안과 비교. 390px 은 봤습니다. 그때 `뒤로` 가 들여져 있어 고쳤고, 고친 뒤 화면은 다시 보지 않았습니다.
-- `scripts/verify.sh` 전체, 그다음 PR (base: PR #40 의 branch, 병합됐으면 main). 이 branch 에는 PR #38 의 branch 를 병합했습니다.
 
 5단계가 쓰는 것:
 
