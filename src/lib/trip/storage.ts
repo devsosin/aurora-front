@@ -1,5 +1,6 @@
-// Where the user's own things are kept: this browser. An account can take its place by offering the
-// same three functions. Nothing else reads or writes these keys.
+// Where the user's own things are kept in this browser: in the place of the device, or in the place of
+// the account that is logged in here. The app sees one of them. Nothing else reads or writes these
+// keys; `slots.ts` moves trips between the two.
 import type { Companion, PlacePin } from '../api/types';
 import { isCompanion } from '../words';
 import type { SavedPlace, TravellerRoute, Trip, TripData, TripPlace } from './types';
@@ -19,7 +20,41 @@ const KEY_2 = 'aurora-trips-v2';
 const KEY_1 = 'aurora-trips';
 /** What could not be read is copied here before it is overwritten */
 const UNREAD_KEY = 'aurora-trips-v3-unread';
-const VERSION = 3;
+/** The account of this browser, as `BrowserAccount`. Without a login it does not exist. */
+const ACCOUNT_KEY = 'aurora-account';
+/** With the ID of the account behind it: its trips and what the server has of them, as `Slot` */
+const SLOT_KEY = 'aurora-account-trips:';
+const slotKey = (accountId: number) => `${SLOT_KEY}${accountId}`;
+/** The account that left a trip on the device, by trip ID */
+const LEFT_KEY = 'aurora-trips-from';
+export const VERSION = 3;
+
+/** Stays after the login has ended: the trips can still be seen and changed. */
+export interface BrowserAccount {
+  accountId: number;
+  isLoggedIn: boolean;
+}
+
+/** What the server had last of a trip */
+export interface Synced {
+  rev: number;
+  /** `hashOf` that content */
+  hash: string;
+  /** `hashOf` what was sent and has no answer yet */
+  sending?: string;
+}
+
+/** The trips of an account in this browser */
+export interface Slot extends TripData {
+  /** By trip ID. One without a trip here was deleted here, and the server does not know it yet. */
+  synced: Record<string, Synced>;
+}
+
+/** The account whose trips `loadTrips` returned last. Null: those of the device */
+let shown: number | null = null;
+/** What the browser did not keep. It is only in the memory of this tab. */
+let unsaved: TripData | null = null;
+const watchers = new Set<() => void>();
 
 /** Where the last `loadTrips` brought what belonged to all trips before */
 let moved: Moved | null = null;
@@ -27,6 +62,21 @@ let moved: Moved | null = null;
 type Fields = Record<string, unknown>;
 
 export function loadTrips(): TripData {
+  unsaved = null;
+  const account = readAccount();
+  const slot = account && readSlot(account.accountId);
+  if (account && isSlot(slot)) {
+    moved = null;
+    shown = account.accountId;
+    return { trips: slot.trips, currentId: slot.currentId };
+  }
+  // Also while the trips of the account have not come yet
+  shown = null;
+  return loadDevice();
+}
+
+/** The trips of the device, whichever are shown */
+export function loadDevice(): TripData {
   moved = null;
   let text: string | null;
   let old: Version2 | null;
@@ -49,7 +99,7 @@ export function loadTrips(): TripData {
   const result = fromVersion2(old, newId, today());
   moved = result.moved;
   // Not kept: the old data is still there and is converted again the next time.
-  if (text === null) saveTrips(result.data);
+  if (text === null) saveDevice(result.data);
   return result.data;
 }
 
@@ -68,21 +118,136 @@ function readOld(text2: string | null, text1: string | null): Version2 | null {
   return readVersion2(fromVersion1(first, openCity(), newId));
 }
 
-/** False when the browser did not keep it. */
+/**
+ * Keeps them where they were loaded from, also if another tab has logged in or out since: trips never
+ * get into the place of someone else. False when the browser did not keep them.
+ */
 export function saveTrips(data: TripData): boolean {
+  const isSaved = shown === null ? saveDevice(data) : saveShownSlot(shown, data);
+  unsaved = isSaved ? null : data;
+  return isSaved;
+}
+
+/** False if something is only in the memory of this tab and cannot be kept: then nothing may move. */
+export const saveUnsaved = () => unsaved === null || saveTrips(unsaved);
+
+export const saveDevice = (data: TripData) =>
+  write(KEY, JSON.stringify({ version: VERSION, ...data }));
+
+function saveShownSlot(accountId: number, data: TripData) {
+  const slot = readSlot(accountId);
+  // Logged out in another tab, or a newer app is in use there
+  if (slot === 'none' || slot === 'newer') return false;
+  return writeSlot(accountId, { ...data, synced: isSlot(slot) ? slot.synced : {} });
+}
+
+/** The account of this browser, logged in or not any more. Null: nobody has logged in. */
+export function readAccount(): BrowserAccount | null {
+  const stored = parseJson(read(ACCOUNT_KEY) ?? '');
+  if (!isFields(stored) || !isNumber(stored.accountId)) return null;
+  return { accountId: stored.accountId, isLoggedIn: stored.isLoggedIn === true };
+}
+
+export const writeAccount = (account: BrowserAccount | null) =>
+  account ? write(ACCOUNT_KEY, JSON.stringify(account)) : remove(ACCOUNT_KEY);
+
+export function readSlot(accountId: number): Slot | 'none' | 'newer' | 'broken' {
+  const text = read(slotKey(accountId));
+  if (text === null) return 'none';
+  const stored = parseJson(text);
+  if (isNewer(stored)) return 'newer';
+  if (!isFields(stored) || stored.version !== VERSION || !Array.isArray(stored.trips)) {
+    return 'broken';
+  }
+  const data = readData(stored);
+  const synced = Object.entries(isFields(stored.synced) ? stored.synced : {}).filter(
+    (entry): entry is [string, Synced] =>
+      isFields(entry[1]) && isNumber(entry[1].rev) && typeof entry[1].hash === 'string',
+  );
+  // A trip that got lost in a broken place must not look like a deleted one.
+  const isWhole = stored.trips.every((trip, i) => isFields(trip) && trip.id === data.trips[i]?.id);
+  const ofTrips = synced.filter(([id]) => isWhole || data.trips.some((trip) => trip.id === id));
+  return { ...data, synced: Object.fromEntries(ofTrips) };
+}
+
+export const isSlot = (slot: ReturnType<typeof readSlot> | null): slot is Slot =>
+  typeof slot === 'object' && slot !== null;
+
+export const writeSlot = (accountId: number, slot: Slot) =>
+  write(slotKey(accountId), JSON.stringify({ version: VERSION, ...slot }));
+
+export const removeSlot = (accountId: number) => remove(slotKey(accountId));
+
+/** Copies what cannot be read, so that its place can be used again. */
+export function setSlotAside(accountId: number) {
+  const text = read(slotKey(accountId));
+  return text === null || write(`${UNREAD_KEY}:${accountId}`, text);
+}
+
+export const removeAside = (accountId: number) => remove(`${UNREAD_KEY}:${accountId}`);
+
+/** Whether the browser has room for the trips of the account once more */
+export function hasRoomForCopy(accountId: number) {
+  const key = `${SLOT_KEY}copy`;
+  const hasRoom = write(key, read(slotKey(accountId)) ?? '');
+  remove(key);
+  return hasRoom;
+}
+
+/** A newer app has written the trips of the device: this one must not write over them. */
+export const isDeviceNewer = () => isNewer(parseJson(read(KEY) ?? ''));
+
+export function readLeft(): Record<string, number> {
+  const stored = parseJson(read(LEFT_KEY) ?? '');
+  const entries = Object.entries(isFields(stored) ? stored : {});
+  return Object.fromEntries(
+    entries.filter((entry): entry is [string, number] => isNumber(entry[1])),
+  );
+}
+
+export const writeLeft = (left: Record<string, number>) => write(LEFT_KEY, JSON.stringify(left));
+
+/** Calls back when another tab, or `notify` in this one, changed something. */
+export function watchTrips(onChange: () => void) {
+  watchers.add(onChange);
+  window.addEventListener('storage', ({ key }) => {
+    const isAccount = key === ACCOUNT_KEY || (key?.startsWith(SLOT_KEY) ?? false);
+    // The place that is shown may change: first keep what belongs to the last one.
+    if (isAccount) saveUnsaved();
+    if (isAccount || key === KEY || key === null) onChange();
+  });
+}
+
+export function notify() {
+  watchers.forEach((onChange) => {
+    onChange();
+  });
+}
+
+function read(key: string) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, ...data }));
+    return localStorage.getItem(key);
+  } catch {
+    return null; // Blocked storage
+  }
+}
+
+function write(key: string, text: string) {
+  try {
+    localStorage.setItem(key, text);
+    return true;
+  } catch {
+    return false; // Blocked or full
+  }
+}
+
+function remove(key: string) {
+  try {
+    localStorage.removeItem(key);
     return true;
   } catch {
     return false;
   }
-}
-
-/** Calls back when another tab changed something. */
-export function watchTrips(onChange: () => void) {
-  window.addEventListener('storage', (event) => {
-    if (event.key === KEY || event.key === null) onChange();
-  });
 }
 
 /** Unique among all browsers. `crypto.randomUUID` is missing on pages without HTTPS. */
@@ -108,6 +273,9 @@ function parseJson(text: string): unknown {
     return null;
   }
 }
+
+const isNewer = (stored: unknown) =>
+  isFields(stored) && isNumber(stored.version) && stored.version > VERSION;
 
 const isFields = (value: unknown): value is Fields =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -142,7 +310,7 @@ function readTripPlace(value: unknown): TripPlace | null {
 
 const readCompanions = (value: unknown): Companion[] => list(value).filter(isCompanion);
 
-function readTrip(value: unknown): Trip | null {
+export function readTrip(value: unknown): Trip | null {
   if (!isFields(value)) return null;
   const seen = new Set<number>();
   const all = list(value.days).map((day) =>

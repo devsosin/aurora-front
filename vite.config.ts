@@ -1,15 +1,22 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
+const PRODUCTION = 'https://aurora.sosin.biz';
+/** The server behind `/v1`, for example `AURORA_API=http://localhost:3000` */
+const api = process.env.AURORA_API || PRODUCTION;
+const isLocalApi = ['localhost', '127.0.0.1', 'host.docker.internal'].includes(
+  new URL(api).hostname,
+);
+
 export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
       '/v1': {
-        target: 'https://aurora.sosin.biz',
+        target: api,
         changeOrigin: true,
-        // The target is production: only reads may pass.
-        bypass: (req) => (req.method === 'GET' ? undefined : false),
+        // Production, or another server that is not on this computer: only reads may pass.
+        bypass: (req) => (isLocalApi || req.method === 'GET' ? undefined : false),
       },
     },
   },

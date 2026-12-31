@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { isKept } from './kept';
 import { withTrip } from './move';
-import { loadTrips, newId, saveTrips, watchTrips } from './storage';
+import { loadTrips, newId, readAccount, saveTrips, watchTrips } from './storage';
 import type { Trip, TripData } from './types';
 import { EMPTY_TRIP } from './types';
 
 let data = loadTrips();
+let account = readAccount();
 const listeners = new Set<() => void>();
 
 function set(next: TripData) {
@@ -16,6 +17,9 @@ function set(next: TripData) {
 }
 
 watchTrips(() => {
+  const next = readAccount();
+  // The same object as long as nothing changes, for React
+  if (JSON.stringify(next) !== JSON.stringify(account)) account = next;
   set(loadTrips());
 });
 
@@ -53,3 +57,6 @@ export function updateTrip(change: Partial<Trip>, of = currentTrip(data)): boole
 export const useTrips = () => useSyncExternalStore(subscribe, getTrips);
 /** The current one */
 export const useTrip = () => currentTrip(useTrips());
+
+/** Null: nobody has logged in here. With `isLoggedIn: false` the login has ended by itself. */
+export const useAccount = () => useSyncExternalStore(subscribe, () => account);
