@@ -187,14 +187,14 @@ Release 워크플로가 정적 파일을 GitHub Release 에 올리고, 서버가
 
 ## 실행
 
-Node 22.12 이상과 pnpm 이 필요합니다. 환경 변수는 없습니다.
+Node 22.12 이상과 pnpm 이 필요합니다. 환경 변수 없이 됩니다.
 
 ```bash
 pnpm install
 pnpm dev      # http://localhost:5173
 ```
 
-개발 서버는 `/v1` 을 운영 API(`https://aurora.sosin.biz`)로 넘기며 **GET 만** 통과합니다. 스크립트로 부를 때는 초당 1건을 넘기지 마세요.
+개발 서버는 `/v1` 을 운영 API(`https://aurora.sosin.biz`)로 넘기며 **GET 만** 통과합니다. 스크립트로 부를 때는 초당 1건을 넘기지 마세요. 로컬 서버를 붙이려면 `AURORA_API=http://localhost:3000 pnpm dev` 를 씁니다. 이 컴퓨터의 주소일 때만 GET 이 아닌 요청도 통과합니다.
 
 ## 검사
 

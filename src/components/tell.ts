@@ -1,7 +1,7 @@
 import { NEW_TRIP, tripName } from '../lib/trip/cities';
 import { lastDate, monthDay } from '../lib/trip/dates';
 import { hasSeveral } from '../lib/trip/kept';
-import { currentTrip, getTrips, updateTrips } from '../lib/trip/store';
+import { currentTrip, getTrips, undoTo } from '../lib/trip/store';
 import type { Trip } from '../lib/trip/types';
 import type { Toast } from './toast';
 import { showToast } from './toast';
@@ -13,13 +13,7 @@ export function tell(change: () => boolean, text: string | (() => string), more?
   const old = getTrips();
   const kept = change();
   const said = typeof text === 'string' ? text : text();
-  showToast(
-    kept ? said : `${said.replace(/\.$/, '')}. ${NOT_KEPT}`,
-    () => {
-      updateTrips(old);
-    },
-    more,
-  );
+  showToast(kept ? said : `${said.replace(/\.$/, '')}. ${NOT_KEPT}`, undoTo(old), more);
 }
 
 /** ". 마지막 날은 1월 19일로 바뀌었어요.", when a trip with dates got one more day */
