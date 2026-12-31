@@ -122,6 +122,8 @@ describe('the question after a conflict', () => {
     expect(screen.getByRole('radio', { name: /둘 다 남기기/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /이 기기에서 고친.*3곳/ })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /다른 기기에서 고친.*2곳/ })).toBeInTheDocument();
+    expect(screen.getByText(/^여기에만 있는 곳: c, d$/)).toBeInTheDocument();
+    expect(screen.getByText(/^여기에만 있는 곳: b$/)).toBeInTheDocument();
   });
 
   it.each([

@@ -94,7 +94,7 @@ button.erase:hover {
   cursor: pointer;
 }
 .choice input {
-  grid-row: span 2;
+  grid-row: span 3;
   width: 20px;
   height: 20px;
   margin-top: 2px;
@@ -106,6 +106,13 @@ button.erase:hover {
 .choice small {
   color: var(--ink2);
   font-size: 13px;
+}
+.choice .difference {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ink);
 }
 .only {
   grid-template-columns: 1fr;
