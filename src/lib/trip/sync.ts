@@ -18,6 +18,7 @@ import {
   unsentChanges,
 } from './slots';
 import { isBusy } from './busy';
+import { MAX_NAME, namedByCities } from './cities';
 import type { Slot, Synced } from './storage';
 import { docOf, hashOf, newId, readAccount, readSlot, saveUnsaved } from './storage';
 import { getTrips, subscribe as watchStore, updateTrips } from './store';
@@ -174,21 +175,58 @@ export function bringBack(news: News & { kind: 'removed' }) {
   return updateTrips({ trips: [...trips, ...back] });
 }
 
-/** What the user wants to have after a conflict. False if the browser did not keep it. */
+const HERE = ' (이 기기에서 고침)';
+
+/**
+ * What the user wants to have after a conflict. Returns how to take that back, nothing if there was
+ * nothing to answer.
+ */
 export function settle(conflict: Conflict, answer: 'both' | 'mine' | 'theirs') {
   // Of another account by now, or answered already
-  if (!state.conflicts.includes(conflict)) return true;
+  if (!state.conflicts.includes(conflict)) return;
   tell({ conflicts: state.conflicts.filter((other) => other !== conflict) });
   const { trips, currentId } = getTrips();
   const mine = trips.find(({ id }) => id === conflict.mine);
   const theirs = trips.find(({ id }) => id === conflict.theirs);
   // One is gone already: the other one must not go too.
-  if (answer === 'both' || !mine || !theirs) return true;
-  const left = { ...(answer === 'mine' ? mine : theirs), id: theirs.id };
-  return updateTrips({
-    trips: trips.flatMap((trip) => (trip === mine ? [] : [trip === theirs ? left : trip])),
-    currentId: currentId === mine.id ? left.id : currentId,
+  if (!mine || !theirs) return;
+  const one = { ...(answer === 'mine' ? mine : theirs), id: theirs.id };
+  const left = answer === 'both' ? [theirs, toldApart(mine, theirs)] : [one];
+  updateTrips({
+    trips: trips.flatMap((trip) => {
+      if (trip === mine) return left.slice(1);
+      return [trip === theirs ? (left[0] ?? trip) : trip];
+    }),
+    currentId: answer !== 'both' && currentId === mine.id ? theirs.id : currentId,
   });
+  return () => {
+    takeBack(mine, theirs, left);
+  };
+}
+
+/** Two with one name could not be told apart in the list. */
+function toldApart(mine: Trip, theirs: Trip) {
+  if (mine.name !== theirs.name) return mine;
+  const name = theirs.name || namedByCities(theirs);
+  return { ...mine, name: `${name.slice(0, MAX_NAME - HERE.length)}${HERE}` };
+}
+
+/** Both versions are there again, and the question too. */
+function takeBack(mine: Trip, theirs: Trip, left: Trip[]) {
+  const { trips } = getTrips();
+  const isAsLeft = (trip: Trip) =>
+    trips.some((other) => other.id === trip.id && hashOf(other) === hashOf(trip));
+  // Changed since, or of another account: nothing is written over that.
+  if (!left.every(isAsLeft)) return;
+  // A deleted one cannot come back under its ID: the server would take it for a change.
+  const id = left.length > 1 ? mine.id : newId();
+  updateTrips({
+    trips: trips.flatMap((trip) => {
+      if (trip.id === mine.id) return [];
+      return trip.id === theirs.id ? [theirs, { ...mine, id }] : [trip];
+    }),
+  });
+  tell({ conflicts: [...state.conflicts, { mine: id, theirs: theirs.id }] });
 }
 
 const isHidden = () => document.visibilityState === 'hidden';

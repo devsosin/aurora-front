@@ -79,3 +79,34 @@ button.erase:hover {
   background: var(--red);
   color: #fff;
 }
+
+.choices {
+  margin-top: 8px;
+}
+.choice {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 0 12px;
+  align-items: start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.choice input {
+  grid-row: span 2;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+.choice b {
+  font-weight: 600;
+}
+.choice small {
+  color: var(--ink2);
+  font-size: 13px;
+}
+.only {
+  grid-template-columns: 1fr;
+}

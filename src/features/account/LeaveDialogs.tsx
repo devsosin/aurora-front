@@ -140,9 +140,11 @@ export function DeleteDialog({ accountId, onClose }: LeaveProps) {
           value={password}
           onChange={setPassword}
         />
-        <Tick checked={keep} onChange={setKeep} of="form" problem={null}>
-          이 기기에는 일정 남기기
-        </Tick>
+        {count > 0 && (
+          <Tick checked={keep} onChange={setKeep} of="form" problem={null}>
+            이 기기에는 일정 남기기
+          </Tick>
+        )}
         <Bad of="form" problem={problem} />
         <div className={dialogActions}>
           <button type="button" className={secondaryButton} onClick={onClose}>
