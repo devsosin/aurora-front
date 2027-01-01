@@ -192,7 +192,7 @@
 
 ## 배포
 
-Release 워크플로가 정적 파일을 GitHub Release 에 올리고, 서버가 받아서 바꿉니다. 절차, nginx 규칙, 되돌리기는 [DEPLOY.md](DEPLOY.md) 에 있습니다.
+Release 워크플로가 커밋을 검사한 뒤 정적 파일을 GitHub Release 에 올리고, 서버가 받아서 바꿉니다. 절차, nginx 규칙, 되돌리기는 [DEPLOY.md](DEPLOY.md) 에 있습니다.
 
 ## 실행
 
@@ -212,7 +212,7 @@ scripts/verify.sh --quick   # PR 마다: format, lint, type, origin/main 이후 
 scripts/verify.sh           # 병합 전: 전체 테스트와 build 까지
 ```
 
-서로 상관없는 검사라 동시에 돕니다. CI 는 PR 마다, 그리고 `main` 에 병합할 때 `scripts/verify.sh` 를 실행합니다. 테스트는 직접 만든 작은 fixture 만 쓰고 네트워크에 나가지 않습니다. jsdom 에는 WebGL 이 없어서 지도 자체는 테스트하지 않습니다. 지도를 고치면 브라우저에서 직접 확인하세요.
+서로 상관없는 검사라 동시에 돕니다. PR 이나 push 때 GitHub 에서 자동으로 도는 것은 없으니 직접 실행합니다. 배포할 때는 Release 워크플로가 `scripts/verify.sh` 를 한 번 더 실행합니다. 테스트는 직접 만든 작은 fixture 만 쓰고 네트워크에 나가지 않습니다. jsdom 에는 WebGL 이 없어서 지도 자체는 테스트하지 않습니다. 지도를 고치면 브라우저에서 직접 확인하세요.
 
 ## 구조
 
