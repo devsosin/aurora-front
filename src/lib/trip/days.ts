@@ -120,7 +120,7 @@ const legs = (day: TripPlace[]) => day.slice(1).map((to, i) => [day[i] ?? to, to
 function isFarInCities(day: TripPlace[]) {
   const inCities = legs(day).filter(([from, to]) => from.city === to.city);
   const km = inCities.reduce((sum, [from, to]) => sum + distanceKm(from, to), 0);
-  return km > Math.max(...inCities.map(([from]) => limitsOf(from.city).farKm));
+  return km > Math.max(0, ...inCities.map(([from]) => limitsOf(from.city).farKm));
 }
 
 const hasLongWay = (day: TripPlace[]) =>

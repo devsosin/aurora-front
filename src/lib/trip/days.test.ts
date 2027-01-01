@@ -133,6 +133,11 @@ describe('a day through several cities', () => {
     expect(splitHint([osaka(1), osaka(2), tokyo])).toMatch(/^하루에 돌기엔 멀어요/);
   });
 
+  it('is not too far when every stop is in another city and they are near', () => {
+    const nara = stop(8, '공원', { city: '나라', lat: 34.685, lng: 135.843 });
+    expect(splitHint([osaka(1), kyoto(2), nara])).toBeNull();
+  });
+
   it('keeps the city of a place that moves to another day', () => {
     const moved = putPlace([[osaka(1)], [kyoto(2), osaka(3)]], kyoto(2), { day: 0, index: 1 });
     expect(moved.map((day) => day.map((place) => place.city))).toEqual([
