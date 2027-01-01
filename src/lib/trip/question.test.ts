@@ -81,3 +81,15 @@ it('leaves what is said about the course out of the notes', () => {
     '## 코스 점검\n1일차: [2]부터 가세요.\n\n[1] 9시부터\n2일차에는 쉬어요\n\n**2일차**\n[2] 무료\n\n코스 점검\n2일차: 여유로워요.';
   expect(readAnswer(answer, [11, 12])).toEqual({ 11: '9시부터\n2일차에는 쉬어요', 12: '무료' });
 });
+
+it('calls all of 제주 by its name, and no other city so far from its middle', () => {
+  const middle = { city: '제주', lat: 33.38, lng: 126.55 };
+  const peak = stop(13, '성산일출봉', { city: '제주', lat: 33.458, lng: 126.942 });
+  const question = buildQuestion({ ...EMPTY_TRIP, days: [[peak]] }, [middle]);
+  expect(question).toContain('[1] 성산일출봉\n');
+  expect(question).not.toContain('에서 동쪽으로');
+
+  const elsewhere = { ...middle, city: '가상시' };
+  const far = buildQuestion({ ...EMPTY_TRIP, days: [[{ ...peak, city: '가상시' }]] }, [elsewhere]);
+  expect(far).toContain('[1] 성산일출봉, 가상시에서 동쪽으로 37km');
+});

@@ -1,9 +1,8 @@
 import type { PlacePin } from '../api/types';
 import { distanceKm } from '../geo';
+import { limitsOf } from './cityLimits';
 import type { TripPlace } from './types';
 
-/** Within the cities of a day */
-const FAR_KM = 40;
 /** Straight. Day trips go up to about 130 km; more than this between two places is too far for one day. */
 const DAY_TRIP_KM = 150;
 /**
@@ -117,10 +116,12 @@ export const dayKm = (day: PlacePin[]) =>
 
 const legs = (day: TripPlace[]) => day.slice(1).map((to, i) => [day[i] ?? to, to] as const);
 
-const kmInCities = (day: TripPlace[]) =>
-  legs(day)
-    .filter(([from, to]) => from.city === to.city)
-    .reduce((sum, [from, to]) => sum + distanceKm(from, to), 0);
+/** The ways within a city together, measured by the widest of these cities */
+function isFarInCities(day: TripPlace[]) {
+  const inCities = legs(day).filter(([from, to]) => from.city === to.city);
+  const km = inCities.reduce((sum, [from, to]) => sum + distanceKm(from, to), 0);
+  return km > Math.max(...inCities.map(([from]) => limitsOf(from.city).farKm));
+}
 
 const hasLongWay = (day: TripPlace[]) =>
   legs(day).some(([from, to]) => distanceKm(from, to) > DAY_TRIP_KM);
@@ -129,7 +130,7 @@ const hasLongWay = (day: TripPlace[]) =>
 export function splitHint(day: TripPlace[]): string | null {
   const isMany = day.length > MANY_STOPS;
   // Two places cannot be split any better, however far they are.
-  const isFar = day.length > 2 && (kmInCities(day) > FAR_KM || hasLongWay(day));
+  const isFar = day.length > 2 && (isFarInCities(day) || hasLongWay(day));
   if (!isMany && !isFar) return null;
   const cause = !isMany
     ? '하루에 돌기엔 멀어요.'
