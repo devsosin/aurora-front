@@ -15,13 +15,13 @@
 
 ## 1. Release 만들기
 
-`main` 에 있고 CI 를 통과한 커밋만 됩니다. Actions → Release → Run workflow 에서 SHA 를 넣어도 같습니다.
+`main` 에 있는 커밋만 됩니다. 워크플로가 그 커밋을 `scripts/verify.sh` 로 검사하고, 통과하면 빌드해서 올립니다. Actions → Release → Run workflow 에서 SHA 를 넣어도 같습니다.
 
 ```bash
 gh workflow run release.yml -R devsosin/aurora-front -f sha=<커밋 SHA 40자>
 ```
 
-`aurora-front-<SHA>` Release 에 `aurora-front-<SHA>.tar.gz` 와 `.sha256` 이 올라갑니다. 같은 SHA 를 다시 실행하면 실패합니다(올린 파일은 바꾸지 않습니다).
+`aurora-front-<SHA>` Release 에 `aurora-front-<SHA>.tar.gz` 와 `.sha256` 이 올라갑니다. 검사가 실패하면 아무것도 올라가지 않습니다. 이미 Release 가 있는 SHA 는 검사하지 않고 바로 실패합니다(올린 파일은 바꾸지 않습니다).
 
 ## 2. nginx 규칙 (처음 한 번)
 

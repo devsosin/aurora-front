@@ -1,4 +1,5 @@
-# Started by a person only. Publishes the site as files; the server pulls them, see DEPLOY.md.
+# Started by a person only. Checks the commit, then publishes the site as files; the server pulls
+# them, see DEPLOY.md.
 # Nothing is deployed here, and there is no server secret in GitHub.
 name: Release
 run-name: Release ${{ inputs.sha }}
@@ -7,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: Full commit SHA on main that passed CI
+        description: Full commit SHA on main
         required: true
 
 permissions: {}
@@ -23,7 +24,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read
     steps:
       - name: Check the form of the SHA
         run: |
@@ -33,19 +33,24 @@ jobs:
           ref: ${{ inputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      # CI also runs for pull requests of other people, so a passed run alone is not enough.
-      - name: Check that the commit is on main and passed CI
+      - name: Check that the commit is on main
+        run: git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::The commit is not on main"; exit 1; }
+      # Files that were published do not change, so there is nothing to check or build again.
+      - name: Check that there is no release yet
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::The commit is not on main"; exit 1; }
-          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success" --jq .total_count)
-          [ "$passed" -gt 0 ] || { echo "::error::No successful CI run for this commit"; exit 1; }
+          if answer=$(gh release view "aurora-front-$SHA" -R "$GITHUB_REPOSITORY" --json tagName 2>&1); then
+            echo "::error::This commit is already released"; exit 1
+          fi
+          [[ "$answer" == *"release not found"* ]] || { echo "::error::Could not look up the release: $answer"; exit 1; }
+      # Version from package.json `packageManager`.
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: pnpm install --frozen-lockfile
+      - run: scripts/verify.sh
       - run: pnpm build
       - run: scripts/package.sh "$SHA"
       - uses: actions/upload-artifact@v4
@@ -65,7 +70,7 @@ jobs:
         with:
           name: package
       - run: sha256sum -c "aurora-front-$SHA.tar.gz.sha256"
-      # Fails if this commit was released before: files that were published do not change.
+      # Fails if the release exists: files that were published do not change.
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
