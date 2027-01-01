@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { mockApi } from '../../test/api';
 import { city, keepOld, picks, pin } from '../../test/fixtures';
 import { renderApp } from '../../test/renderApp';
@@ -151,3 +151,66 @@ it.each(['/city/아무도시', '/city/아무도시?q=탑'])(
     expect(url()).toBe('/city/타이베이');
   },
 );
+
+const KOREA = {
+  '/cities': () => [
+    travellers(city('타이베이', '대만', ['top']), 90),
+    travellers(city('가상시', '일본', ['top']), 80),
+    travellers(city('제주', '한국', ['top']), 70),
+    travellers(city('부산', '대한민국', ['top']), 60),
+  ],
+  '/picks': () => picks([]),
+};
+const regions = () =>
+  within(screen.getByRole('group', { name: '지역' }))
+    .getAllByRole('button')
+    .map((button) => button.textContent);
+const headings = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+
+it('has the cities at home first, without the name of the country', async () => {
+  mockApi(KOREA);
+  const { user } = renderApp('/cities');
+  await screen.findByRole('link', { name: '제주 장소 30곳' });
+  expect(regions()).toEqual(['전체', '국내', '일본', '중화권']);
+  expect(headings()).toEqual(['국내', '일본', '중화권']);
+  expect(screen.getByRole('link', { name: '부산 장소 30곳' })).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: '국내' }));
+  expect(names()).toEqual(['제주', '부산']);
+  // One group, however the API spells the country
+  expect(headings()).toEqual(['국내']);
+});
+
+it.each(['국내', '한국', '대한민국'])('finds the cities at home by %s', async (typed) => {
+  mockApi(KOREA);
+  const { user } = renderApp('/cities');
+  await screen.findByRole('link', { name: /제주/ });
+  await user.type(screen.getByRole('searchbox'), typed);
+  expect(names()).toEqual(['제주', '부산']);
+  expect(screen.getByRole('link', { name: '제주 장소 30곳' })).toBeVisible();
+});
+
+it('has no region at home while it has no city', async () => {
+  mockApi(API);
+  renderApp('/cities');
+  await screen.findByRole('link', { name: /타이베이/ });
+  expect(regions()).not.toContain('국내');
+});
+
+it('scrolls the row of regions to the chosen one', async () => {
+  // A row of 100 px with tabs of 60 px
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const row = this.parentElement;
+    const isTab = this.tagName === 'BUTTON' && row !== null;
+    const left = isTab ? [...row.children].indexOf(this) * 60 - row.scrollLeft : 0;
+    return new DOMRect(left, 0, isTab ? 60 : 100, 44);
+  });
+  mockApi(KOREA);
+  const { user } = renderApp('/cities');
+  await screen.findByRole('link', { name: /제주/ });
+  const row = screen.getByRole('group', { name: '지역' });
+  await user.click(screen.getByRole('button', { name: '중화권' }));
+  expect(row.scrollLeft).toBe(3 * 60 + 60 + 24 - 100);
+  await user.click(screen.getByRole('button', { name: '국내' }));
+  expect(row.scrollLeft).toBe(60 - 24);
+});

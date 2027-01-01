@@ -4,7 +4,10 @@ const EUROPE = '유럽';
 const AMERICA = '미주';
 const OCEANIA = '오세아니아';
 const OTHER = '그 밖';
+const HOME = '국내';
+const HOME_COUNTRIES = ['한국', '대한민국'];
 const REGIONS: Record<string, string[]> = {
+  [HOME]: HOME_COUNTRIES,
   일본: ['일본'],
   중화권: ['대만', '중국', '홍콩', '마카오'],
   동남아: [
@@ -51,6 +54,13 @@ export const regionOf = (city: City) =>
   Object.entries(REGIONS).find(([, countries]) => countries.includes(city.country ?? ''))?.[0] ??
   OTHER;
 
+/** At home the name of the country says nothing: it is not shown. */
+export const isHome = (city: City) => regionOf(city) === HOME;
+
+/** What a search finds a city by, besides its name */
+export const placesOf = (city: City) =>
+  isHome(city) ? [HOME, ...HOME_COUNTRIES] : [city.country ?? ''];
+
 /** Those with a city, in the order of the list */
 export const regionsOf = (cities: City[]) =>
   [...Object.keys(REGIONS), OTHER].filter((name) => cities.some((city) => regionOf(city) === name));
@@ -65,10 +75,11 @@ export interface Country {
  * twos: they share a row.
  */
 export function countriesOf(cities: City[]): Country[] {
-  const names = [...new Set(cities.map((city) => city.country ?? ''))];
+  const nameOf = (city: City) => (isHome(city) ? HOME : (city.country ?? ''));
+  const names = [...new Set(cities.map(nameOf))];
   const all = names.map((name) => ({
     name,
-    cities: cities.filter((city) => (city.country ?? '') === name),
+    cities: cities.filter((city) => nameOf(city) === name),
   }));
   const isSingle = ({ cities }: Country) => cities.length === 1;
   const singles = all.filter(isSingle);
