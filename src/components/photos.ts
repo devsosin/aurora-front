@@ -9,7 +9,7 @@ export interface Photo {
 
 export interface PhotoCredit {
   author: string;
-  /** As Commons names it, with the version */
+  /** As Commons names it, with the version, or the type of 공공누리 */
   licence: string;
   source: string;
   /** What we did to the photo: the licences ask to say so */
@@ -37,8 +37,12 @@ export const creditQuery = (placeId: number) =>
     staleTime: Infinity,
   });
 
+/** The one type of 공공누리 that lets us cut a photo: 3 forbids changes. */
+const KOGL_1 = '공공누리 제1유형';
+
 /** "CC BY-SA 3.0 de" → its page at Creative Commons */
 export function licenceUrl(licence: string) {
+  if (licence === KOGL_1) return 'https://www.kogl.or.kr/info/licenseType1.do';
   const [, kind, version, country] =
     /^CC (BY(?:-SA)?) (\d\.\d)(?: ([a-z]{2}))?$/.exec(licence) ?? [];
   if (kind && version) {
