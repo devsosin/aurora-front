@@ -11,6 +11,7 @@ import {
   splitDay,
   splitHint,
 } from './days';
+import type { TripPlace } from './types';
 
 const [a, b, c, d] = [stop(1, 'a'), stop(2, 'b'), stop(3, 'c'), stop(4, 'd')];
 const ids = (days: { id: number }[][]) => days.map((day) => day.map((place) => place.id));
@@ -132,11 +133,41 @@ describe('a day through several cities', () => {
     expect(splitHint([osaka(1), osaka(2), tokyo])).toMatch(/^하루에 돌기엔 멀어요/);
   });
 
+  it('is not too far when every stop is in another city and they are near', () => {
+    const nara = stop(8, '공원', { city: '나라', lat: 34.685, lng: 135.843 });
+    expect(splitHint([osaka(1), kyoto(2), nara])).toBeNull();
+  });
+
   it('keeps the city of a place that moves to another day', () => {
     const moved = putPlace([[osaka(1)], [kyoto(2), osaka(3)]], kyoto(2), { day: 0, index: 1 });
     expect(moved.map((day) => day.map((place) => place.city))).toEqual([
       ['오사카', '교토'],
       ['오사카'],
     ]);
+  });
+});
+
+describe('the way of a day within 제주', () => {
+  const at = (id: number, city: string, lat: number, lng: number) =>
+    stop(id, '곳', { city, lat, lng });
+  // 공항 → 성산일출봉 → 우도, 47 km
+  const east = (city: string) => [
+    at(1, city, 33.507, 126.493),
+    at(2, city, 33.458, 126.942),
+    at(3, city, 33.505, 126.954),
+  ];
+
+  it('may be 100 km long', () => {
+    expect(splitHint(east('제주'))).toBeNull();
+    // there, back and there again: 136 km
+    const [airport, peak] = east('제주') as [TripPlace, TripPlace];
+    expect(splitHint([airport, peak, { ...airport, id: 4 }, { ...peak, id: 5 }])).toMatch(
+      /^하루에 돌기엔 멀어요/,
+    );
+  });
+
+  it('is measured as before in every other city', () => {
+    expect(splitHint(east('후쿠오카'))).toMatch(/^하루에 돌기엔 멀어요/);
+    expect(splitHint(east('부산'))).toMatch(/^하루에 돌기엔 멀어요/);
   });
 });

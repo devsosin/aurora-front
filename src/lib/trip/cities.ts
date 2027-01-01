@@ -1,5 +1,6 @@
 import type { PlacePin } from '../api/types';
 import { direction, distanceKm } from '../geo';
+import { limitsOf } from './cityLimits';
 import { monthLabel } from './dates';
 import type { Trip, TripPlace } from './types';
 
@@ -9,8 +10,6 @@ export interface CityCentre {
   lng: number;
 }
 
-/** So far around its middle a place is surely in the city. Kyoto is 43 km from Osaka. */
-const IN_CITY_KM = 20;
 /** More cities than this make no name. */
 const NAMED = 3;
 /** Characters of a name */
@@ -63,7 +62,7 @@ export function tripName(trip: Named, trips: readonly Named[] = []) {
 export function cityAt(place: PlacePin, centres: readonly CityCentre[], open: string) {
   const [nearest] = centres
     .map((centre) => ({ city: centre.city, km: distanceKm(centre, place) }))
-    .filter(({ km }) => km <= IN_CITY_KM)
+    .filter(({ city, km }) => km <= limitsOf(city).inCityKm)
     .sort((a, b) => a.km - b.km);
   return nearest?.city ?? open;
 }
@@ -76,6 +75,6 @@ export function whereIs(place: TripPlace, centres: readonly CityCentre[]) {
   const nearest = [...centres].sort((a, b) => distanceKm(a, place) - distanceKm(b, place))[0];
   if (!nearest) return place.city;
   const km = distanceKm(nearest, place);
-  if (km <= IN_CITY_KM) return nearest.city;
+  if (km <= limitsOf(nearest.city).inCityKm) return nearest.city;
   return `${nearest.city}에서 ${direction(nearest, place)}으로 ${Math.round(km)}km`;
 }
