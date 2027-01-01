@@ -17,7 +17,7 @@ import type { ListSearch } from '../../lib/search';
 import { useTrip } from '../../lib/trip/store';
 import { ASK_CITY, CITY_SEARCH } from '../../lib/words';
 import styles from './city.module.css';
-import { ALL, countriesOf, inView, regionOf, regionsOf } from './regions';
+import { ALL, countriesOf, inView, isHome, placesOf, regionOf, regionsOf } from './regions';
 
 const ONLY_WITH_REVIEWS = '여행 후기가 모인 도시만 보여 드려요.';
 const NONE: City[] = [];
@@ -26,6 +26,8 @@ const NONE: City[] = [];
 const MAIN = 6;
 /** The API is asked for another spelling once the typing pauses. */
 const WAIT_MS = 300;
+/** As the row of tabs has at its ends */
+const TAB_ROOM = 24;
 /** A Korean syllable that is not finished */
 const LONE_LETTER = /[ㄱ-ㅎㅏ-ㅣ]/;
 
@@ -48,6 +50,7 @@ export function CityPicker({ missing }: CityPickerProps): ReactNode {
   const [chosen, setChosen] = useState<string>();
   const [name, setName] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
+  const regionTabs = useRef<HTMLDivElement>(null);
   usePageTitle(last || missing ? '도시 고르기' : undefined);
   usePanelPage('cities', { title: ASK_CITY });
 
@@ -69,10 +72,18 @@ export function CityPicker({ missing }: CityPickerProps): ReactNode {
 
   const typed = name.trim();
   const byName = typed
-    ? all.filter((city) => hasTyped(city.city, typed) || hasTyped(city.country ?? '', typed))
+    ? all.filter((city) => [city.city, ...placesOf(city)].some((name) => hasTyped(name, typed)))
     : NONE;
   const spelled = useSpelledCity(typed && byName.length === 0 ? typed : '', all);
   const found = spelled.city ? [spelled.city] : byName;
+
+  const pressed = typed ? ALL : region;
+  // The row is wider than a phone, and the open city can be in one of its last regions.
+  useEffect(() => {
+    const row = regionTabs.current;
+    const tab = row?.querySelector('[aria-pressed="true"]');
+    if (row && tab) showInRow(row, tab);
+  }, [pressed, all]);
 
   const choose = (one: string) => {
     setChosen(one);
@@ -125,12 +136,12 @@ export function CityPicker({ missing }: CityPickerProps): ReactNode {
         </label>
       </div>
       {all.length > 0 && (
-        <div className={tabs} role="group" aria-label="지역">
+        <div ref={regionTabs} className={tabs} role="group" aria-label="지역">
           {[ALL, ...regionsOf(all)].map((one) => (
             <button
               key={one}
               type="button"
-              aria-pressed={typed ? one === ALL : one === region}
+              aria-pressed={one === pressed}
               onClick={() => {
                 choose(one);
               }}
@@ -199,6 +210,16 @@ export function CityPicker({ missing }: CityPickerProps): ReactNode {
   );
 }
 
+/** Scrolls the row alone, not the page or the panel around it, to all of the tab and a bit more. */
+function showInRow(row: Element, tab: Element) {
+  const around = row.getBoundingClientRect();
+  const own = tab.getBoundingClientRect();
+  const before = own.left - around.left - TAB_ROOM;
+  const after = own.right - around.right + TAB_ROOM;
+  if (before < 0) row.scrollLeft += before;
+  else if (after > 0) row.scrollLeft += after;
+}
+
 /** Nothing in the list has this name. The API knows other spellings: 상해 is 상하이. */
 function useSpelledCity(typed: string, cities: City[]) {
   const [asked, setAsked] = useState('');
@@ -238,7 +259,7 @@ function CityTile({ pinId, city, search, isOpen, tells }: TileProps) {
   const leave = () => {
     setHovered(null);
   };
-  const isOwnCountry = !city.country || city.country === city.city;
+  const isCountrySaid = !city.country || city.country === city.city || isHome(city);
   return (
     <li>
       <Link
@@ -267,7 +288,7 @@ function CityTile({ pinId, city, search, isOpen, tells }: TileProps) {
           <small>
             {added > 0
               ? `내 일정에 ${added}곳`
-              : tells === 'country' && !isOwnCountry
+              : tells === 'country' && !isCountrySaid
                 ? city.country
                 : `장소 ${city.placeCount}곳`}
           </small>
