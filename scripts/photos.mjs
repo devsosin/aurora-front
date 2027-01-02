@@ -1,9 +1,10 @@
 // Finds free photos on Wikimedia Commons for places that have none. A person or an agent chooses.
+// `add` also takes photos of 한국관광공사 (공공누리 type 1) by the address of the picture.
 // Usage, step by step (work files are in photos.local/, which git ignores):
 //   node scripts/photos.mjs places [city...]  places people see first, from the live API → places.json
 //   node scripts/photos.mjs search [city...]  reads the Commons categories in queries.json → found.json, thumbs/
 //   node scripts/photos.mjs sheet [city...]   contact sheets of the candidates → sheets/
-//   node scripts/photos.mjs add               photos in choices.json → public/photos/, credits
+//   node scripts/photos.mjs add [choices [ids]]  photos in choices.json → public/photos/, credits
 //   node scripts/photos.mjs done [city...]    contact sheets of the photos in use → done/
 /* global URL, console, fetch */
 import { Buffer } from 'node:buffer';
@@ -12,6 +13,7 @@ import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { URLSearchParams, fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { byPlaceId, checkWidth, encode, isKogl, koglFile } from './photosKorea.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const WORK = `${ROOT}photos.local/`;
@@ -22,6 +24,8 @@ const IDS = `${ROOT}src/components/photoIds.json`;
 const AURORA = { base: 'https://aurora.sosin.biz/v1', gapMs: 1050 };
 const COMMONS = { base: 'https://commons.wikimedia.org/w/api.php', gapMs: 50 };
 const FLICKR = 'https://www.flickr.com/';
+/** Between two pictures from 한국관광공사 */
+const KOGL_GAP_MS = 400;
 /** Commons asks every client to say what it is and where its code is. */
 const HEADERS = {
   'User-Agent': 'aurora-front-photos/1.0 (https://github.com/devsosin/aurora-front)',
@@ -37,11 +41,8 @@ const CANDIDATES = 7;
 const MAX_KM = 15;
 const MIN_WIDTH = 900;
 
-/** The place page shows it 376 pixels wide: enough for two device pixels each. */
+/** Commons thumbnails are asked for so wide that a crop still covers this. */
 const LARGE = { width: 800, height: 600 };
-/** Lists show it at 80 pixels, pins at 40. */
-const SMALL = { width: 240, height: 240 };
-const WEBP = { quality: 65, effort: 6 };
 /** The thumbnail widths we ask Commons for. It answers 429 to other than its standard ones. */
 const THUMB_WIDTHS = [1920, 3840];
 
@@ -393,18 +394,22 @@ async function done(cities) {
  * choices.json: { "<place ID>": 3 } for the third candidate, or { "file": "File:….jpg", "crop":
  * [left, top, width, height] } with the crop in parts of 1. "file" can be the page of a Flickr photo. null keeps the icon. The licence is read again from Commons.
  * "author" is the name to credit where Commons has none, or has something other than a name.
+ * For 한국관광공사 see `koglFile`; "smallCrop" is the part for the square of lists and pins.
+ * A key that is no place ID yet needs its ID in `ids` ({ "제주-0006": 1234 }), or waits.
  */
-async function add() {
+async function add([choicesPath = `${WORK}choices.json`, idsPath = `${WORK}place-ids.json`]) {
   const found = readJson(`${WORK}found.json`, {});
   const credits = readJson(CREDITS, {});
-  const choices = Object.entries(readJson(`${WORK}choices.json`, {}));
-  const chosen = choices
+  const { known, waiting } = byPlaceId(readJson(choicesPath, {}), readJson(idsPath, {}));
+  if (waiting.length > 0) console.log(`Without an ID yet, not added: ${waiting.length}`);
+  const chosen = Object.entries(known)
     .filter(([, choice]) => choice !== null)
     .map(([id, choice]) => {
-      const { file = choice, crop, author } = typeof choice === 'object' ? choice : {};
+      const { file = choice, crop, smallCrop, author } = typeof choice === 'object' ? choice : {};
       const title = typeof file === 'number' ? found[id]?.files[file - 1]?.title : file;
       if (!title) throw new Error(`${id}: no candidate ${file}`);
-      return { id, title, crop, author };
+      const kogl = isKogl(title) ? koglFile(choice) : undefined;
+      return { id, title, crop, smallCrop, author, kogl };
     });
   // To change a crop, remove the file first.
   const todo = chosen.filter(
@@ -412,7 +417,7 @@ async function add() {
   );
   for (let i = 0; i < todo.length; i += 50) {
     const batch = todo.slice(i, i + 50);
-    const titles = batch.map(({ title }) => title);
+    const titles = batch.filter(({ kogl }) => !kogl).map(({ title }) => title);
     const files = await Promise.all(titles.filter(isFlickr).map(flickrFile));
     const onCommons = titles.filter((title) => !isFlickr(title)).join('|');
     if (onCommons) {
@@ -425,19 +430,21 @@ async function add() {
       files.push(...query.pages.filter((page) => page.imageinfo).map(toFile));
     }
     // While one photo is encoded, the next is on its way.
-    const save = async ({ id, title, crop, author }) => {
-      const file = files.find(({ source }) => isFrom(source, title));
+    const save = async ({ id, title, crop, smallCrop, author, kogl }) => {
+      const file = kogl ?? files.find(({ source }) => isFrom(source, title));
       if (!file) throw new Error(`${id}: not found: ${title}`);
       const name = author ?? file.author;
-      if (!FREE.test(file.licence) || !name) {
+      if (!(kogl || FREE.test(file.licence)) || !name) {
         throw new Error(`${id}: ${file.licence} ${title}`);
       }
       const other = Object.keys(credits).find((k) => k !== id && credits[k].source === file.source);
       if (other) throw new Error(`${id}: ${title} is the photo of ${other}`);
 
-      const url = isFlickr(title) ? file.thumb : await downloadUrl(file, crop);
-      const response = await request(url, COMMONS.gapMs);
-      await encode(id, await response.arrayBuffer(), crop);
+      const url = kogl || isFlickr(title) ? file.thumb : await downloadUrl(file, crop);
+      const response = await request(url, kogl ? KOGL_GAP_MS : COMMONS.gapMs);
+      const original = new Uint8Array(await response.arrayBuffer());
+      if (kogl) await checkWidth(title, original);
+      await encode(PHOTOS, id, original, crop, smallCrop);
       const changes = crop ? '잘라 냄, 크기 조정' : '크기 조정';
       credits[id] = { author: name, licence: file.licence, source: file.source, changes };
       writeJson(CREDITS, credits);
@@ -481,29 +488,6 @@ async function flickrFile(page) {
     licence: answer.license.replace(/^Public Domain Dedication \(CC0\)$/, 'CC0'),
     thumb: answer.url,
   };
-}
-
-async function encode(id, original, crop) {
-  let image = sharp(original).rotate();
-  if (crop) {
-    const { width, height } = await sharp(await image.toBuffer()).metadata();
-    const [left, top, w, h] = crop;
-    image = sharp(await image.toBuffer()).extract({
-      left: Math.round(left * width),
-      top: Math.round(top * height),
-      width: Math.round(w * width),
-      height: Math.round(h * height),
-    });
-  }
-  mkdirSync(`${PHOTOS}small`, { recursive: true });
-  const save = (size, path) =>
-    image
-      .clone()
-      .resize({ ...size, fit: 'outside', withoutEnlargement: true })
-      .webp(WEBP)
-      .toFile(PHOTOS + path);
-  await save(LARGE, `${id}.webp`);
-  await save(SMALL, `small/${id}.webp`);
 }
 
 const [step, ...cities] = process.argv.slice(2);
