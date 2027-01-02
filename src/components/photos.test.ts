@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { cityPhoto } from './cityPhotos';
 import credits from './photoCredits.json';
 import ids from './photoIds.json';
 import type { PhotoCredit } from './photos';
@@ -71,4 +72,8 @@ it.each([
   ['공공누리 제1유형', 'https://www.kogl.or.kr/info/licenseType1.do'],
 ])('links %s to its text', (licence, url) => {
   expect(licenceUrl(licence)).toBe(url);
+});
+
+it.each(['제주', '부산', '경주', '전주', '강릉'])('has a photo for the city %s', (city) => {
+  expect(cityPhoto(city)).toBeDefined();
 });
