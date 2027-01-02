@@ -56,8 +56,15 @@ const focusOn = (element: HTMLElement | null) => {
   element?.focus({ preventScroll: true });
 };
 
+interface ReportProps {
+  placeId: number;
+  about: keyof typeof QUESTIONS;
+  /** Says so above the question: see `isUnconfirmed` */
+  isUnconfirmed?: boolean;
+}
+
 /** One tap sends an answer. */
-export function Report({ placeId, about }: { placeId: number; about: keyof typeof QUESTIONS }) {
+export function Report({ placeId, about, isUnconfirmed = false }: ReportProps) {
   const questionId = useId();
   const report = useMutation({
     mutationFn: (answer: ReportAnswer) => sendReport(placeId, answer),
@@ -67,15 +74,12 @@ export function Report({ placeId, about }: { placeId: number; about: keyof typeo
   const { text, answers } = QUESTIONS[about];
   const isQuiet = about === 'unknown';
   const className = isQuiet ? `${styles.report} ${styles.quiet}` : styles.report;
-  if (report.isSuccess) {
-    return (
-      <p ref={focusOn} tabIndex={-1} className={`${className} ${styles.thanks}`}>
-        <Icon name="check" />
-        알려 주셔서 고마워요. 확인해 볼게요.
-      </p>
-    );
-  }
-  return (
+  const block = report.isSuccess ? (
+    <p ref={focusOn} tabIndex={-1} className={`${className} ${styles.thanks}`}>
+      <Icon name="check" />
+      알려 주셔서 고마워요. 확인해 볼게요.
+    </p>
+  ) : (
     <div className={className} role="group" aria-labelledby={questionId}>
       {isQuiet ? <p id={questionId}>{text}</p> : <h3 id={questionId}>{text}</h3>}
       <div className={styles.answers}>
@@ -93,5 +97,15 @@ export function Report({ placeId, about }: { placeId: number; about: keyof typeo
       </div>
       {report.isError && <p role="alert">보내지 못했어요. 잠시 뒤에 다시 눌러 주세요.</p>}
     </div>
+  );
+  return (
+    <>
+      {isUnconfirmed && (
+        <p className={styles.unconfirmed}>
+          영업하는지 아직 확인하지 못했어요. 가기 전에 한 번 확인해 주세요.
+        </p>
+      )}
+      {block}
+    </>
   );
 }

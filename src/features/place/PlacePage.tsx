@@ -34,7 +34,7 @@ import type {
   Reason,
 } from '../../lib/api/types';
 import { formatView } from '../../lib/area';
-import { stateOf } from '../../lib/facts';
+import { isUnconfirmed, stateOf } from '../../lib/facts';
 import { distanceKm, distanceLabel } from '../../lib/geo';
 import { bySeason, seasonKey, seasonName, seasonNote } from '../../lib/seasons';
 import type { ListSearch } from '../../lib/search';
@@ -158,6 +158,7 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
   const facts = place.facts ?? [];
   const state = stateOf(facts);
   const isClosed = state?.kind === 'closed';
+  const unconfirmed = isUnconfirmed(place.category, facts);
   const trip = useTrip();
   const isKept = isPlanned(trip) && isInTrip(trip, place.id);
   const nearby = <Nearby place={place} city={city} search={search} around={around} />;
@@ -232,7 +233,12 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
       {isClosed ? (
         nearby
       ) : (
-        <Facts placeId={place.id} facts={facts.filter((fact) => fact !== state)} asks={!state} />
+        <Facts
+          placeId={place.id}
+          facts={facts.filter((fact) => fact !== state)}
+          asks={!state}
+          isUnconfirmed={unconfirmed}
+        />
       )}
       {warnings.map((warning) => (
         <section key={warning.companion} className={styles.warning}>
@@ -278,7 +284,9 @@ function PlaceBody({ place, city, search, companion, around }: PlaceBodyProps) {
           </ul>
         </section>
       )}
-      {place.facts?.length === 0 && <Report placeId={place.id} about="unknown" />}
+      {place.facts?.length === 0 && (
+        <Report placeId={place.id} about="unknown" isUnconfirmed={unconfirmed} />
+      )}
       {!isClosed && nearby}
     </>
   );

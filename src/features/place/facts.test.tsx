@@ -143,3 +143,46 @@ it('asks nothing of a server from before the facts', async () => {
   expect(screen.queryByText(/나요\?/)).not.toBeInTheDocument();
   expect(screen.queryByText('가기 전에 알아 두세요')).not.toBeInTheDocument();
 });
+
+const UNCONFIRMED = '영업하는지 아직 확인하지 못했어요. 가기 전에 한 번 확인해 주세요.';
+
+it.each(['식당', '카페'])(
+  'says of a %s that no one looked up that it may not run',
+  async (category) => {
+    const { user } = open({ category, facts: [] });
+
+    const line = await screen.findByText(UNCONFIRMED);
+    expect(isBefore(line, button('폐업했어요'))).toBe(true);
+    await user.click(button('폐업했어요'));
+    expect(await screen.findByText(/알려 주셔서 고마워요/)).toBeVisible();
+    expect(screen.getByText(UNCONFIRMED)).toBeVisible();
+  },
+);
+
+it('says it too when only the hours are known, above the button there', async () => {
+  open({ category: '식당', facts: [fact({ kind: 'hours', text: '월요일은 쉬어요.' })] });
+
+  const line = await screen.findByText(UNCONFIRMED);
+  expect(isBefore(screen.getByText(/월요일은 쉬어요/), line)).toBe(true);
+  expect(isBefore(line, button('폐업했어요'))).toBe(true);
+});
+
+it.each(['open', 'closed', 'paused', 'partial'] as const)(
+  'does not say it of a restaurant that is known to be %s',
+  async (kind) => {
+    open({ category: '식당', facts: [fact({ kind })] });
+
+    await screen.findByText('바다가 보이는 언덕');
+    expect(screen.queryByText(UNCONFIRMED)).not.toBeInTheDocument();
+  },
+);
+
+it.each([
+  ['a sight', { category: '관광명소', facts: [] }],
+  ['a server from before the facts', { category: '식당' }],
+])('does not say it of %s', async (_name, over) => {
+  open(over);
+
+  await screen.findByText('바다가 보이는 언덕');
+  expect(screen.queryByText(UNCONFIRMED)).not.toBeInTheDocument();
+});
