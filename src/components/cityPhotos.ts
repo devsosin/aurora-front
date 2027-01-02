@@ -103,6 +103,11 @@ const PLACE_OF: Record<string, number | undefined> = {
   가고시마: 1192,
   시안: 6094,
   부다페스트: 462,
+  제주: 15557,
+  부산: 15924,
+  경주: 10919,
+  전주: 777,
+  강릉: 9176,
 };
 
 export function cityPhoto(city: string): Photo | undefined {
