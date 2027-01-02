@@ -13,6 +13,14 @@ export const stateOf = (facts: PlaceFact[]): StateFact | undefined => {
   return STATES.flatMap((kind) => states.filter((fact) => fact.kind === kind))[0];
 };
 
+/**
+ * A restaurant or a cafe about which no one has looked up whether it still runs: hours, a fee or a
+ * booking alone do not say so.
+ */
+export const isUnconfirmed = (category: string, facts: PlaceFact[]) =>
+  (category === '식당' || category === '카페') &&
+  !facts.some((fact) => fact.kind === 'open' || isState(fact));
+
 /** "12월 27일", with the year when it is not this one. */
 export function dateText(date: string, today = new Date()) {
   const [year = 0, month = 0, day = 0] = date.split('-').map(Number);

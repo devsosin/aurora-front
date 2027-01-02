@@ -39,9 +39,10 @@ interface FactsProps {
   facts: PlaceFact[];
   /** Not when the notice has already asked */
   asks: boolean;
+  isUnconfirmed: boolean;
 }
 
-export function Facts({ placeId, facts, asks }: FactsProps) {
+export function Facts({ placeId, facts, asks, isUnconfirmed }: FactsProps) {
   if (facts.length === 0) return null;
   return (
     <section className={styles.section}>
@@ -59,7 +60,7 @@ export function Facts({ placeId, facts, asks }: FactsProps) {
           {group[0] && <Source fact={group[0]} />}
         </div>
       ))}
-      {asks && <Report placeId={placeId} about="open" />}
+      {asks && <Report placeId={placeId} about="open" isUnconfirmed={isUnconfirmed} />}
     </section>
   );
 }
